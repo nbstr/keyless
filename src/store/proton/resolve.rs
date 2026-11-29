@@ -5,9 +5,9 @@ use crate::store::exec::{capture, strip_one_newline, summarise};
 use crate::store::proton_session;
 
 use super::STORE_ID;
-use super::commands::TempEnvFile;
 use super::environment::REFERENCE_SCHEME;
 use super::listing::{Matched, match_title};
+use super::probe_file::TempEnvFile;
 use super::routing::{Address, ItemAddress};
 use super::session_dir::{interrupted_write, interrupted_write_detail};
 use super::store::{ProtonStore, resolve_executable};

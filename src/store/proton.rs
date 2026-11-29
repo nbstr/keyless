@@ -171,6 +171,7 @@ mod environment;
 mod failure;
 mod item_view;
 mod listing;
+mod probe_file;
 mod reason;
 mod resolve;
 mod routing;

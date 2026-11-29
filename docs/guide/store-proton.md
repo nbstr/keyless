@@ -4,6 +4,10 @@ Same shape, same reason: `pass-cli item view --field` prints plaintext, and
 `pass-cli run --env-file FILE -- CMD` prints nothing. A lookup writes a one-line
 env file holding a `pass://SHARE_ID/ITEM_ID/FIELD` reference — a reference,
 never a value — at mode 0600, runs the probe under it, and deletes the file.
+The deletion survives a `SIGTERM`, `SIGINT`, `SIGHUP` or `SIGQUIT` mid-lookup:
+the signal is held until the file is gone, then takes effect as sent. A `SIGKILL`
+cannot be held, so a file it strands is removed by the next lookup on the machine
+once its creator is gone and the file is ten minutes old.
 
 Observed on macOS against a live account on 2026-08-08, with disposable decoy
 items in a throwaway vault: the `run --env-file … --no-masking -- <COMMAND>`

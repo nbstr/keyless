@@ -134,11 +134,16 @@ pub(super) fn gather(
 /// A backend that the OS will not give a thread for is resolved on this thread
 /// instead: slower is not a failure, and [`thread::Builder`] is what makes that
 /// a branch rather than a panic.
+///
+/// Terminating signals are held off for the whole of it, on this thread and so
+/// on every lookup thread spawned below, so a lookup's cleanup runs before a
+/// `SIGTERM` takes effect. See [`crate::termination`].
 fn resolve_all(
     registry: &Registry,
     bindings: &[Binding],
     notes: &mut dyn Write,
 ) -> Vec<Resolution> {
+    let _held = crate::termination::defer();
     if bindings.len() < 2 {
         return bindings
             .iter()

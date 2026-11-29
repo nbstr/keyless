@@ -1,8 +1,9 @@
 use super::{SCOPED, ambient, argv_of, list_argv, record, store_from};
 use crate::store::Store;
-use crate::store::proton::commands::{PROBE_VAR, TempEnvFile};
+use crate::store::proton::commands::PROBE_VAR;
 use crate::store::proton::environment::{REASON_VAR, SESSION_DIR_VAR, assert_vendor_switch_offs};
 use crate::store::proton::listing::ItemRecord;
+use crate::store::proton::probe_file::TempEnvFile;
 use crate::store::proton::store::resolve_executable;
 use std::path::Path;
 

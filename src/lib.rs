@@ -77,6 +77,7 @@ pub mod paths;
 pub mod random;
 pub mod secret;
 pub mod store;
+pub mod termination;
 pub mod time;
 pub mod tty;
 
