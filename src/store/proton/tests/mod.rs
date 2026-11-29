@@ -4,6 +4,7 @@ mod generations;
 mod invocation;
 mod listing;
 mod probe;
+mod probe_file;
 mod routing;
 mod token;
 

@@ -132,9 +132,18 @@ fn a_name_run_resolves_through_the_daemon_is_proven_by_the_probe() {
         !report.contains(DECOY_VALUE),
         "the value reached the report"
     );
+    // The socket path is removed first: its name is a random hex hash, so a
+    // digit run in it equals the value's length by chance — `kl35e4…` against
+    // a 35-character decoy failed this assertion with nothing leaked.
     let length = DECOY_VALUE.len().to_string();
+    let socket = running.socket().display().to_string();
+    let scanned = report.replace(&socket, "<socket>");
     assert!(
-        !report
+        report.contains(&socket),
+        "the control: the report names the socket, so removing it removes something"
+    );
+    assert!(
+        !scanned
             .split(|c: char| !c.is_ascii_digit())
             .any(|digits| digits == length),
         "the value's length reached the report:\n{report}"

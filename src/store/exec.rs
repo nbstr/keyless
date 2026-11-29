@@ -235,6 +235,9 @@ pub fn spawn_persistently(
     command: &mut Command,
     until: Option<Instant>,
 ) -> io::Result<std::process::Child> {
+    // A lookup holds terminating signals off; its vendor CLI must not inherit
+    // that. See `crate::termination`.
+    crate::termination::release_in_child(command);
     persisting(
         || {
             // Held across `spawn` and released before the wait, so lookups still

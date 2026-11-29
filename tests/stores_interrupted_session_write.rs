@@ -27,7 +27,7 @@ use stores_support::{
 //
 // `pass-cli` owns that write: `session.tmp.` and `session.json` are both string
 // literals in the vendor binary (2.2.5), and `keyless` writes its only temp file
-// — `keyless-probe-<pid>-<n>.env` — into `std::env::temp_dir()`. So keyless
+// — `keyless-probe-<pid>-<nonce>.env` — into `std::env::temp_dir()`. So keyless
 // cannot make the rename atomic. What it CAN do is recognise the shape and say
 // which command actually reaches this directory.
 // ---------------------------------------------------------------------------

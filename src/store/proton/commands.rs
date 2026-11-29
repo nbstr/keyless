@@ -1,8 +1,5 @@
-use std::fs;
-use std::io;
-use std::path::{Path, PathBuf};
+use std::path::Path;
 use std::process::Command;
-use std::sync::atomic::{AtomicU64, Ordering};
 
 use crate::secret::Secret;
 
@@ -17,9 +14,6 @@ use super::store::ProtonStore;
 /// process. Fixing it also keeps a name with awkward characters from having to
 /// be a valid environment variable on the way through.
 pub(super) const PROBE_VAR: &str = "KEYLESS_PROBE";
-
-/// Distinguishes concurrent probes within one process.
-static PROBE_SEQUENCE: AtomicU64 = AtomicU64::new(0);
 
 /// Attach `--flag=value` as ONE argument, because a value may begin with `-`.
 ///
@@ -66,56 +60,6 @@ pub(crate) fn flag_value(command: &mut Command, flag: &str, value: impl AsRef<st
     joined.push("=");
     joined.push(value);
     command.arg(joined);
-}
-
-/// Deletes the env file it names, on every exit path including a panic.
-pub(super) struct TempEnvFile {
-    pub(super) path: PathBuf,
-}
-
-impl TempEnvFile {
-    /// Write `KEYLESS_PROBE=<reference>` to a fresh 0600 file.
-    ///
-    /// The contents are a reference — vault, item and field names — never a
-    /// value. It is still written 0600, because those names describe where a
-    /// credential lives and a directory shared with every other process on the
-    /// machine is no place to publish that.
-    pub(super) fn create(directory: &Path, reference: &str) -> io::Result<Self> {
-        let unique = format!(
-            "{}-probe-{}-{}.env",
-            crate::NAME,
-            std::process::id(),
-            PROBE_SEQUENCE.fetch_add(1, Ordering::Relaxed)
-        );
-        let path = directory.join(unique);
-        let body = format!("{PROBE_VAR}={reference}\n");
-
-        #[cfg(unix)]
-        {
-            use std::io::Write;
-            use std::os::unix::fs::OpenOptionsExt;
-            // Created with the mode rather than chmod'd after: between a create
-            // and a chmod there is a window in which the file is world-readable.
-            let mut file = fs::OpenOptions::new()
-                .write(true)
-                .create_new(true)
-                .mode(0o600)
-                .open(&path)?;
-            file.write_all(body.as_bytes())?;
-        }
-        #[cfg(not(unix))]
-        {
-            fs::write(&path, body)?;
-        }
-
-        Ok(TempEnvFile { path })
-    }
-}
-
-impl Drop for TempEnvFile {
-    fn drop(&mut self) {
-        let _ = fs::remove_file(&self.path);
-    }
 }
 
 impl ProtonStore {

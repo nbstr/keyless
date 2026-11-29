@@ -125,7 +125,13 @@ pub(super) fn report_names(
             continue;
         }
 
-        let (mark, state, detail, next) = match registry.resolve(name) {
+        // Held off for the lookup, so its cleanup runs before a `SIGTERM`
+        // lands; see `crate::termination`.
+        let resolution = {
+            let _held = crate::termination::defer();
+            registry.resolve(name)
+        };
+        let (mark, state, detail, next) = match resolution {
             // Never `ok`. `ok` is a verdict on the credential and this is a
             // verdict on the lookup: an expired token, an account-wide one, and
             // somebody else's all resolve identically.
