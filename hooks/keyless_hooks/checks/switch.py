@@ -56,16 +56,23 @@ judge, and a gate that guesses is wrong in the direction that ships.
 `NotebookEdit` is refused for the reason it always was: it addresses a cell, not
 this file's text.
 
+Repointing, removing and declaring a name all have a sanctioned route that is
+not a file write: `keyless declare` and `keyless undeclare` (`src/cmd/declare.rs`).
+They edit `secrets.<NAME>` and nothing else, prove a new address resolves before
+writing it, need `--retarget` to move a name already declared, and record the old
+and new pointer. So every refusal of a write to `config.json` names them — the
+act refused has a spelling that is not refused, and saying so is what stops a
+session asking a person to run the edit by hand.
+
 Anything undeterminable is refused — an absent file, either side unparseable, an
 `old_string` that is missing or matches more than once, a document past the size
 the CLI's own loader will read. That is the call `secretpaths` already makes for
 the credential list, one level up.
 
 Why the allowance exists rather than being tidier without it: declaring a name
-is the one act this file is FOR, the CLI has no verb that performs it, and the
-refusal sat in front of a change that cannot weaken anything. A gate that
-refuses correct work is a gate its owner switches off, and then it protects
-nothing.
+is the one act this file is FOR, and the refusal sat in front of a change that
+cannot weaken anything. A gate that refuses correct work is a gate its owner
+switches off, and then it protects nothing.
 
 A *read* of the config is not this check's business; the reader heads below
 are the ones a person or an agent legitimately reaches for to see what is
@@ -497,7 +504,7 @@ def _scan_statements_for_guard(text, payload, cfg, targets, dirs):
         for cand, _tok_start in file_operands_spanned(stmt, head, cfg.interpreters):
             if _is_guard_path(cand, cwd, targets):
                 if cand in redirected or not reader:
-                    return ("deny", _message("shell-write"), {"head": head})
+                    return _shell_write_refusal(cand, cwd, head)
                 continue
             # Entering or creating the directory writes nothing in it; whatever
             # writes a guard file there afterwards is judged on its own statement.
@@ -505,6 +512,21 @@ def _scan_statements_for_guard(text, payload, cfg, targets, dirs):
                     and secretpaths.resolve(cand, cwd) in dirs):
                 return ("deny", _message("shell-write"), {"head": head, "dir": True})
     return None
+
+
+def _shell_write_refusal(candidate, cwd, head):
+    """The refusal for a shell write that names one of the pack's own files.
+
+    Refused whichever file it names — see the module docstring for why a
+    redirect's content cannot be judged. Only the WORDING depends on which:
+    aimed at the declarations file, the refusal names the verb that performs
+    that edit, because the act refused has a sanctioned spelling and a message
+    that withheld it would teach a reader to retry blind.
+    """
+    guard, declared = _guard_target_sets()
+    role = _guard_role(candidate, cwd, guard, declared)
+    kind = "declarations-shell-write" if role == _ROLE_DECLARATIONS else "shell-write"
+    return ("deny", _message(kind), {"head": head, "role": role or _ROLE_GUARD})
 
 
 # ── the message ─────────────────────────────────────────────────────────────
@@ -524,44 +546,54 @@ _READS = ("\n\nReading those files is not refused — `cat` or `jq` show what is
           "configured, and `keyless ls` and `keyless doctor` report it.")
 
 
-# The declarations file gets its own refusal, because the generic one above is
-# wrong about it twice over: that file configures no guard, and there IS one act
-# on it this session reaches. Saying which is not a recipe for undoing anything
-# — it is the act that was just refused, described precisely enough to be
-# retried correctly — and a refusal that withholds it teaches a reader to retry
-# blind, which is how a gate earns the reputation that gets it removed.
+# The declarations file gets its own refusals, because the generic one above is
+# wrong about it twice over: that file configures no guard, and the edits a
+# session legitimately needs to make to it have a sanctioned spelling. Saying
+# which is not a recipe for undoing anything — `keyless declare` touches one
+# name's coordinates and nothing else, never `stores` and never a guard file —
+# and a refusal that withheld it would teach a reader to retry blind, which is
+# how a gate earns the reputation that gets it removed.
 #
-# It still names no way to switch a guard OFF, which is the property the generic
-# message has and this one must keep.
+# They still name no way to switch a guard OFF, which is the property the
+# generic message has and these must keep.
+_DECLARE_ROUTE = (
+    "Declaring, moving or removing a name is what `keyless declare` and "
+    "`keyless undeclare` are for, and they are the route:\n\n"
+    "  keyless declare NAME --store proton --vault Personal --item Router "
+    "--field password\n"
+    "  keyless declare NAME ... --retarget   (moving a name already declared)\n"
+    "  keyless undeclare NAME\n\n"
+    "They touch that one name and nothing else, prove the new address answers "
+    "before writing it, print the old and the new pointer, and record both. "
+    "`keyless fields` names an item's fields, and `keyless ls` shows what is "
+    "declared — none of them prints a value.\n\n"
+    "Anything else about this file — every store's settings, including the "
+    "binary path `keyless run` executes — is a person's decision, made at a "
+    "terminal outside this session.")
+
 _DECLARATIONS = (
     "[%s] This write changes more of keyless's own `config.json` than the "
     "`secrets` map. Refused.\n\n"
-    "That file holds no credential value — it holds coordinates — so DECLARING "
-    "a name in it is not refused. A write that adds names under `secrets`, "
-    "leaves every name already declared pointing exactly where it pointed, and "
-    "leaves every other part of the document alone, goes through. This one does "
-    "not.\n\n"
-    "What is refused, and why each one is not a detail:\n"
-    "  * anything outside `secrets`. Every backend's binary path lives there, "
-    "and `keyless run` executes it.\n"
-    "  * a name removed, or one already declared whose route moves. Either "
-    "changes where a credential is read from.\n"
-    "  * a write whose result cannot be computed from here — a shell redirect, "
-    "an absent or unparseable file, an `old_string` that is missing or matches "
-    "more than once. Undecidable is refused, never guessed.\n\n"
-    "Reading the file is not refused: `cat` or `jq` show what is declared, and "
-    "`keyless ls` reports it with `keyless items` and `keyless fields` naming "
-    "what a store calls an item and a field — none of the three prints a "
-    "value.\n\n"
-    "Everything else about this file is a person's decision, made at a terminal "
-    "outside this session. This refusal does not name another way to do it, "
-    "because there is not meant to be one this session can reach."
-    % CHECK)
+    "That file holds no credential value — it holds coordinates — so a write "
+    "that only ADDS names under `secrets`, leaving every name already declared "
+    "pointing exactly where it pointed and every other part of the document "
+    "alone, goes through. This one does not: it reaches outside `secrets`, "
+    "removes a name, moves one, or cannot be computed from here.\n\n"
+    % CHECK) + _DECLARE_ROUTE
+
+_DECLARATIONS_SHELL = (
+    "[%s] This command writes keyless's own `config.json` from the shell. "
+    "Refused.\n\n"
+    "A redirect's content does not exist yet when this check has to decide, so "
+    "a shell write to that file is refused whatever it would have written.\n\n"
+    % CHECK) + _DECLARE_ROUTE
 
 
 def _message(kind):
     if kind == "declarations-write":
         return _DECLARATIONS
+    if kind == "declarations-shell-write":
+        return _DECLARATIONS_SHELL
     return (
         "[%s] %s Refused.\n\n"
         "Switching the guards off, or changing the files that configure them, "

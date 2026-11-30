@@ -1149,7 +1149,7 @@
  },
  {
   "id": "KV-bound-conditional-assignment-trusted",
-  "why": "KL-VAULT: an assignment after `&&`, in a pipeline or backgrounded may never bind the current shell, and is trusted anyway — the inherited value reaches `--raw` unjudged.",
+  "why": "KL-VAULT: an assignment after `&&`, in a pipeline or backgrounded may never bind the current shell, and is trusted anyway \u2014 the inherited value reaches `--raw` unjudged.",
   "file": "keyless_hooks/bindings.py",
   "find": "        unconditional = (_left_separator(view, start) in (\"\", \";\", \"\\n\")\n                         and _right_separator(view, end) in (\"\", \";\", \"\\n\", \"&&\", \"||\"))\n",
   "replace": "        unconditional = True\n"
@@ -1167,5 +1167,19 @@
   "file": "keyless_hooks/bindings.py",
   "find": "if end <= before}",
   "replace": "if True}"
+ },
+ {
+  "id": "M141-declarations-shell-write-names-no-route",
+  "why": "A shell write to `config.json` gets the generic guard-file refusal instead of its own. Still refused, so every verdict stays `deny` \u2014 but the message no longer names `keyless declare`, and a session that was refused learns nothing but to ask a person to run the edit by hand, which is the request the verb exists to end.",
+  "file": "keyless_hooks/checks/switch.py",
+  "find": "    kind = \"declarations-shell-write\" if role == _ROLE_DECLARATIONS else \"shell-write\"\n",
+  "replace": "    kind = \"shell-write\"\n"
+ },
+ {
+  "id": "M142-declarations-tool-write-names-no-route",
+  "why": "The tool-write refusal on `config.json` drops the sanctioned route from its text. Still refused, but a repoint by `Edit` is answered with no way to make it, which is how the hand-run edit comes back.",
+  "file": "keyless_hooks/checks/switch.py",
+  "find": "    % CHECK) + _DECLARE_ROUTE\n\n_DECLARATIONS_SHELL",
+  "replace": "    % CHECK)\n\n_DECLARATIONS_SHELL"
  }
 ]

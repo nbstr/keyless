@@ -36,6 +36,13 @@ name, kind, type, path — and the `name` column is what goes in a config entry'
 **Neither prints a value. Neither prints a value's length either** — a length is
 information about a secret, and `doctor --probe` has always refused to print one.
 
+`keyless declare` writes that entry for you, after proving the address returns a
+non-empty value — see [Declaring a name](declaring-a-name.md#declaring-a-name):
+
+```console
+$ keyless declare DEMO_KEY --store proton --vault personal --item "demo api key" --field "API Key"
+```
+
 ## A trashed item is shown, and `fields` on one is refused
 
 Both halves are deliberate. Hiding a trashed item leaves you hunting for

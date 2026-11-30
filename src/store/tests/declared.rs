@@ -27,7 +27,7 @@ fn a_name_the_config_never_declared_says_so_rather_than_reading_as_absent() {
         "an undeclared name must say which file is missing the line: {reason}"
     );
     assert!(
-        reason.contains("Declare it under \"secrets\""),
+        reason.contains("Declare where it lives with `keyless declare`"),
         "a diagnosis with no next action is the shape this report used to have: {reason}"
     );
     // The one thing it cannot know. Nothing was asked of any store on this

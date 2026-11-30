@@ -234,7 +234,7 @@ fn a_name_the_config_never_declared_says_so_and_a_declared_one_does_not() {
         "the undeclared name did not name the file that is missing the line: {stderr}"
     );
     assert!(
-        undeclared.contains("Declare it under \"secrets\""),
+        undeclared.contains("Declare where it lives with `keyless declare`"),
         "the diagnosis carried no next action: {stderr}"
     );
 

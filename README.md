@@ -50,6 +50,7 @@ macOS today. MIT licensed.
   - [Proton Pass — verified against `pass-cli` 2.7.0](docs/guide/store-proton.md)
   - [1Password — one vault, named once](docs/guide/store-1password.md)
 - [Finding what to put in the config](docs/guide/finding-names.md)
+- [Declaring a name — `keyless declare`, never a hand edit](docs/guide/declaring-a-name.md)
 - [Storing a secret](docs/guide/storing-a-secret.md)
 - [What this protects you from, and what it does not](docs/guide/threat-model.md)
 - [`keylessd` — the uid boundary](docs/guide/keylessd.md)

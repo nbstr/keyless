@@ -176,7 +176,7 @@ succeed:
 ```console
 $ keyless run -s NO_SUCH_NAME -- sh -c 'echo "got [${NO_SUCH_NAME}]"'
 keyless: REFUSED — 1 of 1 names refused; the command was not run
-keyless:   `NO_SUCH_NAME`: not declared in your config, so nothing says where its value lives; no store had one under the name itself. Declare it under "secrets", or write it there with `keyless put`
+keyless:   `NO_SUCH_NAME`: not declared in your config, so nothing says where its value lives; no store had one under the name itself. Declare where it lives with `keyless declare`, or write it there with `keyless put`
 $ echo $?
 64
 ```

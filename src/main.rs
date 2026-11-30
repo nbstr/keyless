@@ -30,6 +30,8 @@ use keyless::{NAME, store};
 
 #[path = "main/args.rs"]
 mod args;
+#[path = "main/declare.rs"]
+mod declare;
 #[path = "main/switch.rs"]
 mod switch;
 #[path = "main/writes.rs"]
@@ -294,6 +296,9 @@ fn dispatch() -> i32 {
                 cli.no_audit,
             )
         }
+
+        Verb::Declare(args) => declare::run_declare(&args, &paths),
+        Verb::Undeclare(args) => declare::run_undeclare(&args, &paths),
 
         Verb::Doctor(args) => {
             let verb = if args.probe {

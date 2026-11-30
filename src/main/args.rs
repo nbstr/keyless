@@ -9,6 +9,10 @@ use clap::{Args, Parser, Subcommand};
 use keyless::NAME;
 use keyless::random::DEFAULT_LENGTH;
 
+#[path = "declare_args.rs"]
+mod declare_args;
+pub(crate) use declare_args::{DeclareArgs, UndeclareArgs};
+
 /// Use a secret without ever holding one.
 #[derive(Parser)]
 #[command(
@@ -42,6 +46,9 @@ use keyless::random::DEFAULT_LENGTH;
                   \x20 fields   the field names on one item — never a value, never a length\n\
                   \x20 new      generate a credential and store it, showing it to nobody\n\
                   \x20 put      read a credential on stdin and store it, echoing nothing\n\
+                  \x20 declare  point a name at a store, vault, item and field, once the \
+                  lookup is proven\n\
+                  \x20 undeclare  remove a name's pointer; the stored value is untouched\n\
                   \x20 run      run a command with named secrets in its environment",
     after_help = "START HERE\n\
                   \x20 keyless setup                   one command; it names every file it touches\n\
@@ -67,7 +74,8 @@ pub(crate) struct Cli {
 
     /// Do not record this invocation.
     ///
-    /// `disable`, `enable` and `uninstall` ignore this: every switch of the
+    /// `disable`, `enable`, `uninstall`, `declare` and `undeclare` ignore
+    /// this. Every switch of the
     /// guards is recorded whether it ran or was refused, because the record
     /// is what makes "when did the guards stop firing" answerable later —
     /// the one question a flag that suppressed it would make unanswerable
@@ -93,6 +101,14 @@ pub(crate) enum Verb {
     New(NewArgs),
     /// Read a value from stdin and store it. Never echoes it.
     Put(PutArgs),
+    /// Say where a name's value lives, after proving it is there. Never prints
+    /// the value.
+    //
+    // Boxed because it carries every store's coordinate flags, which makes it
+    // several times the size of any other variant.
+    Declare(Box<DeclareArgs>),
+    /// Remove a name's declaration. The value in its store is untouched.
+    Undeclare(UndeclareArgs),
     /// Say what is proven right now, what is not, and what to do next.
     Doctor(DoctorArgs),
     /// Detect your stores, write a config, and prove one works.

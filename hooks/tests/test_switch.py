@@ -197,6 +197,26 @@ def run():
         s.check("KL-SWITCH shell-write fires: %s" % cmd,
                 drive(bash(cmd, cwd=root), env=env).kind, "deny")
 
+    # ── which refusal a shell write gets: the route is named for config.json ─
+    # Both files are refused whatever is written; only the wording differs. The
+    # declarations file's refusal names the verb that performs the edit, and the
+    # guard file's names nothing — a person's decision, made outside the session.
+    for cmd in (
+        "jq '.secrets.X.field = \"y\"' ~/.config/keyless/config.json > /tmp/c"
+        " && mv /tmp/c ~/.config/keyless/config.json",
+        "cd ~/.config/keyless && tee config.json <<< '{}'",
+    ):
+        verdict = drive(bash(cmd, cwd=root), env=env)
+        s.check("KL-SWITCH shell-write to config.json denies: %s" % cmd,
+                verdict.kind, "deny")
+        s.check_in("and names the verb that performs it: %s" % cmd,
+                   "keyless declare", verdict.message)
+    verdict = drive(bash("echo '{}' > ~/.config/keyless/hooks.json", cwd=root), env=env)
+    s.check_in("a shell write to hooks.json gets the guard-config refusal",
+               "files that configure the guards", verdict.message)
+    s.check("and it names no verb that edits a file",
+            "keyless declare" in verdict.message, False)
+
     # ── reading a guard file passes, whatever door it comes through ─────────
     for cmd in (
         "cat ~/.config/keyless/hooks.json",
@@ -483,6 +503,8 @@ def _declarations_gate(s):
                    "[KL-SWITCH]", verdict.message)
         s.check_in("and the refusal is the declarations one (%s)" % label,
                    "`secrets` map", verdict.message)
+        s.check_in("and it names the verb that does this instead (%s)" % label,
+                   "keyless declare", verdict.message)
     s.check("an empty document denies — it takes every name away",
             drive(write(config, "{}"), env=env).kind, "deny")
 

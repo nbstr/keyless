@@ -101,6 +101,12 @@ fn the_help_verb_list_does_not_grow_a_reading_verb() {
     // pack, `disable`/`enable` flip one boolean in the pack's own config, and
     // `uninstall` deletes what a receipt says was created. Not one of them can
     // reach a credential, so none of them can print one.
+    //
+    // `declare` and `undeclare` write a POINTER into the config. `declare`
+    // reads the value once to prove the address answers, and the function that
+    // reads it returns a verdict with no field a value or a length fits in —
+    // see `src/cmd/declare/verify.rs` and the case in `tests/cli_declare.rs`
+    // that greps both streams and the audit log for the decoy.
     assert_eq!(
         listed,
         [
@@ -110,6 +116,8 @@ fn the_help_verb_list_does_not_grow_a_reading_verb() {
             "fields",
             "new",
             "put",
+            "declare",
+            "undeclare",
             "doctor",
             "init",
             "setup",

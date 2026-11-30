@@ -899,7 +899,11 @@ const MAX_CONFIG_BYTES: u64 = 1024 * 1024;
 /// of blocking, so the file type can be checked from the **descriptor** rather
 /// than from a `stat` that a rename could invalidate before the `open`. Regular
 /// files ignore the flag for reads, so it costs the ordinary path nothing.
-fn read_config_file(path: &Path) -> Result<Option<String>, ConfigError> {
+///
+/// `pub(crate)` because [`crate::cmd::declare`] edits this file, and an editor
+/// that read it through any other door would accept a FIFO or a device the
+/// loader refuses.
+pub(crate) fn read_config_file(path: &Path) -> Result<Option<String>, ConfigError> {
     use std::io::Read as _;
     use std::os::unix::fs::OpenOptionsExt as _;
 
