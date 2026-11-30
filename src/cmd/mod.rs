@@ -1,5 +1,5 @@
-//! The complete verb set: [`run`], [`ls`], [`discover`], [`write`], [`doctor`],
-//! [`init`].
+//! The complete verb set: [`run`], [`ls`], [`discover`], [`write`],
+//! [`declare`], [`doctor`], [`init`].
 //!
 //! There is no `get`, no `read`, no `export`, no `show`, no `--reveal` and no
 //! `--print`. This is the tool's defining constraint, and it is structural
@@ -19,6 +19,11 @@
 //! *shortest* path wins — and a single verb that prints a value is always the
 //! shortest path.
 //!
+//! [`declare`] edits the config's pointers — which store, vault, item and field
+//! a name is read from — and adds nothing to that surface either. It proves a
+//! new pointer by making the same lookup `run` would and keeping only whether a
+//! non-empty value came back; the value never leaves that one function.
+//!
 //! [`init`] adds nothing to that surface. It detects which backends are
 //! installed, writes a `stores` block, and proves it — it never asks for a value,
 //! never accepts one, and there is no field in what it writes that a value fits
@@ -37,6 +42,7 @@
 //! feature that has not been written yet. That module answers those words with
 //! the reason, so the design states itself at the moment somebody tests it.
 
+pub mod declare;
 pub mod discover;
 pub mod doctor;
 pub mod init;

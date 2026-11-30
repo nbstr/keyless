@@ -17,7 +17,10 @@ as its own account under the default keychain service. What a config buys is
 enumerability — a name `keyless` has been told about is one `ls` can list and
 `doctor --probe` can check, and an undeclared name is invisible to both even
 though `run` resolves it perfectly well. Declaring is also what lets one name
-point somewhere other than the default:
+point somewhere other than the default. `keyless declare` writes a declaration,
+proves it resolves first, and is the one route an agent session has — see
+[Declaring a name](declaring-a-name.md#declaring-a-name). The file it edits looks
+like this:
 
 ```json
 {

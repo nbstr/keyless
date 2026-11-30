@@ -39,6 +39,13 @@ pub(super) fn skill_file(setup: &SetupPaths) -> PathBuf {
 /// saying what to do next.
 /// There is no mechanism that can teach that at the moment it matters, because
 /// at that moment nothing has gone wrong yet.
+///
+/// The same is true of `declare`. The hook pack names it when it refuses a
+/// shell write to the config, but a session told "point this name at the other
+/// field" reaches for the file first, and a refusal is a turn spent learning
+/// what one line here says up front. And `--retarget` is a judgement no refusal
+/// can make for the reader: whether moving the name is the task, or a mistake
+/// the refusal just caught.
 pub(super) const SKILL: &str = concat!(
     "---\n",
     "name: keyless\n",
@@ -83,6 +90,22 @@ pub(super) const SKILL: &str = concat!(
     "\n",
     "Single-quote the body. Double quotes let YOUR shell expand `$TOKEN` first,\n",
     "where it is unset, and an empty credential is sent instead of a missing one.\n",
+    "\n",
+    "## Where a name points\n",
+    "\n",
+    "A name's declaration says which store, vault, item and field it reads. To add\n",
+    "or change one, use the verb: a shell write to the config file is refused.\n",
+    "\n",
+    "```\n",
+    "keyless fields --store proton --vault Personal --item Router     field names\n",
+    "keyless declare DEMO_KEY --store proton --vault Personal --item Router --field password\n",
+    "keyless declare DEMO_KEY ... --retarget     move a name already declared\n",
+    "keyless undeclare DEMO_KEY\n",
+    "```\n",
+    "\n",
+    "It writes only once that address returns a non-empty value, and prints the old\n",
+    "and the new pointer. Pass `--retarget` only when moving the name is the task:\n",
+    "everyone who uses that name gets the new credential.\n",
     "\n",
     "## There is no way to see the value\n",
     "\n",

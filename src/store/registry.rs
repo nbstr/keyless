@@ -39,8 +39,8 @@ impl Resolution {
             // lookup for an undeclared name can have established.
             Resolution::NotFound { undeclared: false } => "not found in any store".to_owned(),
             Resolution::NotFound { undeclared: true } => "not declared in your config, so nothing \
-                 says where its value lives; no store had one under the name itself. Declare it \
-                 under \"secrets\", or write it there with `keyless put`"
+                 says where its value lives; no store had one under the name itself. Declare where \
+                 it lives with `keyless declare`, or write it there with `keyless put`"
                 .to_owned(),
             Resolution::Failed(errors) => errors
                 .iter()
