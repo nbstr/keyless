@@ -67,12 +67,20 @@ pub fn stub_security(dir: &Path, behaviour: &Stub) -> PathBuf {
         "\x20 add-generic-password) cat > '{}'; exit 0 ;;\n",
         dir.join("security.stdin").display()
     );
+    // Once something was written, a lookup answers with it, the way a keychain
+    // does: the first line `security` was fed. The manager reads every write back
+    // and refuses one that does not hold what it wrote, so a stub that kept
+    // answering its fixed value would refuse every write but one.
+    let written = format!(
+        "[ -f '{stdin}' ] && {{ head -n 1 '{stdin}'; exit 0; }}; ",
+        stdin = dir.join("security.stdin").display()
+    );
     let body = match behaviour {
         Stub::Returns(value) => format!(
             "#!/bin/sh\n\
              case \"$1\" in\n\
              \x20 list-keychains) echo '\"/tmp/stub.keychain-db\"'; exit 0 ;;\n\
-             \x20 find-generic-password) printf '%s\\n' '{value}'; exit 0 ;;\n\
+             \x20 find-generic-password) {written}printf '%s\\n' '{value}'; exit 0 ;;\n\
              {write}\
              esac\n\
              exit 1\n"
@@ -81,7 +89,7 @@ pub fn stub_security(dir: &Path, behaviour: &Stub) -> PathBuf {
             "#!/bin/sh\n\
              case \"$1\" in\n\
              \x20 list-keychains) echo '\"/tmp/stub.keychain-db\"'; exit 0 ;;\n\
-             \x20 find-generic-password) exit 44 ;;\n\
+             \x20 find-generic-password) {written}exit 44 ;;\n\
              {write}\
              esac\n\
              exit 1\n"
