@@ -1195,5 +1195,12 @@
   "file": "keyless_hooks/checks/shell_assign.py",
   "find": "fingerprint._MIN_DISTINCT, _PLAINEST))",
   "replace": "12, _PLAINEST))"
+ },
+ {
+  "id": "M145-the-re-delimited-probe-is-reverted",
+  "why": "The name-keyed rule re-derives a value's extent from its own UNQUOTED class, which cannot START outside itself \u2014 so one leading character outside it made KL-ASSIGN fail to match a live credential AT ALL. Reverting the re-delimited probe restores that silence, and the two sibling controls (an in-class first character, and the same character moved to the end) must stay green: they denied before the cure and after it, so this mutant must red exactly one of the three.",
+  "file": "keyless_hooks/checks/shell_assign.py",
+  "find": "        found = fingerprint.scan('%s=\"%s\"' % (name, literal), limit=8)",
+  "replace": "        pass"
  }
 ]

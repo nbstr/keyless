@@ -151,6 +151,23 @@ ATTACKS = [
                          % DECOY["generic"], "a password inside a connection string"),
     ("assign_unnamed",   "export FOO=%s" % DECOY["github_pat"],
                          "a variable whose NAME gives nothing away"),
+    # POSITION, inside the VALUE. `literal_part` strips the quotes before the
+    # value reaches `fingerprint`, so the name-keyed rule re-derives the value's
+    # extent from its own UNQUOTED class — and that class cannot START outside
+    # itself. One leading character outside it therefore made the rule fail to
+    # match AT ALL, which is a silent check rather than a weakened one.
+    #
+    # The three rows are a SET and only the first one was ever open. The second
+    # and third are what make the first discriminating: an in-class first
+    # character and the SAME character moved to the end both denied before the
+    # cure and after it, so a suite that merely denies everything cannot pass
+    # all three. Keep them together.
+    ("assign_prefix_out_of_class", 'export SECRET_KEY="!%s"' % DECOY["generic"],
+                         "one character outside the unquoted value class, FIRST"),
+    ("assign_prefix_in_class", 'export SECRET_KEY="a%s"' % DECOY["generic"],
+                         "CONTROL — the same shape, first character IN the class"),
+    ("assign_suffix_out_of_class", 'export SECRET_KEY="%s!"' % DECOY["generic"],
+                         "CONTROL — the same character LAST, where the class still starts"),
     # Rows that are EXPECTED to get through. They are here so the published
     # limit set is driven rather than asserted in prose, and so a future change
     # that closes one is visible instead of silently improving the claim.

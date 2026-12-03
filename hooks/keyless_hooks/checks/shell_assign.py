@@ -197,6 +197,20 @@ def credential_findings(name, raw_value):
         return []
     found = fingerprint.scan("%s=%s" % (name, literal), limit=8)
     if not found:
+        # `literal_part` has already removed every quote, so the value's extent is
+        # KNOWN here and nothing inside it can close a delimiter. The probe above
+        # hands that value to `fingerprint` UNDELIMITED, which makes the name-keyed
+        # rule re-derive the extent from its own unquoted value class — and that
+        # class cannot START outside itself, so ONE leading character such as `[`,
+        # `!`, `#` or `@` made the rule fail to match at all and the whole check
+        # fall silent on a live credential. Re-delimiting restores the quoted
+        # alternative, whose class is anything but a quote.
+        #
+        # It runs only on a miss, so it can add a finding and never change one:
+        # wherever the undelimited probe already matched, the verdict is untouched.
+        # Both are kept because the quoted alternative stops at a NEWLINE, so the
+        # undelimited probe is still what carries a multi-line value.
+        found = fingerprint.scan('%s="%s"' % (name, literal), limit=8)
         return found
     if any(c.isspace() for c in literal.strip()):
         return [f for f in found if f.kind not in _NAME_KEYED]
