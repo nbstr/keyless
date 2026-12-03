@@ -91,6 +91,15 @@ _EXPANSION = re.compile(
 # opaque value, rather than from the value's own shape. Withheld inside prose.
 _NAME_KEYED = frozenset(["named_credential"])
 
+# The plainest value `fingerprint` accepts, and the one the refusal shows. ONE
+# character repeated has exactly one distinct character, so it sits under
+# `_MIN_DISTINCT` whatever that floor is set to and the example cannot go stale
+# against the predicate it illustrates. `tests/test_false_positive.py` drives
+# both halves — that the refusal still names it, and that the scanner still
+# accepts it — because a remedy printed in prose and a predicate in code are two
+# things that can disagree in silence.
+_PLAINEST = "z" * 12
+
 
 def _normalise(token):
     """A word as a command name: quotes, a leading backslash and a path removed."""
@@ -223,7 +232,14 @@ def run(payload, cfg):
 
 
 def _message(names, shapes):
-    """The refusal. It carries variable NAMES and shape labels, never a value."""
+    """The refusal. It carries variable NAMES and shape labels, never a value.
+
+    The variety floor is READ off `fingerprint` rather than retyped here. A
+    number spelled into prose beside a predicate that holds a different one is a
+    remedy that fails for the reader who follows it, and nothing announces the
+    disagreement; there is no public accessor for that floor, so the private
+    name is the honest spelling of "the same object the scan decides on".
+    """
     var = names[0]
     return (
         "[%s] A credential-shaped literal is being assigned to a shell variable "
@@ -245,9 +261,18 @@ def _message(names, shapes):
         "libpq's PG* variables, or `printf '%%s' \"$%s\" | cmd --password-stdin`. "
         "`cmd \"$%s\"` puts the value in that process's argv, which `ps` shows "
         "to every process on the machine.\n\n"
-        "`keyless ls` names what it can resolve. If this value is not a "
-        "credential — a fixture, a public identifier, a test vector — spell it so "
-        "it is not credential-shaped. An operator can disable this pack for a "
-        "session with KEYLESS_HOOKS_DISABLE=1 in the settings file's `env` block."
+        "If this value IS a credential, the `keyless run` form above is the "
+        "remedy and nothing here replaces it; `keyless ls` names what it can "
+        "resolve. If it is NOT one — a fixture, a public identifier, a test "
+        "vector — the discrimination is the value's own VARIETY, so give the "
+        "value less of it than a credential has: a literal built from fewer "
+        "than %d distinct characters is not credential-shaped here, and one "
+        "character repeated (`%s`) is the plainest spelling of that. It is not "
+        "a way around this refusal and cannot become one — a value shaped to "
+        "carry no information cannot carry a credential either. Nor does it "
+        "reach a VENDOR shape, where the prefix is proof of a credential on its "
+        "own and no amount of plainness clears it. An operator can disable this "
+        "pack for a session with KEYLESS_HOOKS_DISABLE=1 in the settings file's "
+        "`env` block."
         % (CHECK, ", ".join(names[:4]), ", ".join(sorted(shapes)), var, var, var,
-           var, var, var, var))
+           var, var, var, var, fingerprint._MIN_DISTINCT, _PLAINEST))

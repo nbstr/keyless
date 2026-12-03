@@ -1181,5 +1181,19 @@
   "file": "keyless_hooks/checks/switch.py",
   "find": "    % CHECK) + _DECLARE_ROUTE\n\n_DECLARATIONS_SHELL",
   "replace": "    % CHECK)\n\n_DECLARATIONS_SHELL"
+ },
+ {
+  "id": "M143-the-variety-floor-is-removed",
+  "why": "The variety floor is what lets a fixture through: a value drawn from too few distinct characters is a word, a version string or a hostname rather than a credential, and KL-ASSIGN's remediation names that property as the form to spell a fixture in. Without the floor every generic shape fires again, so the remedy the refusal prints is refused by the scanner that printed it.",
+  "file": "keyless_hooks/fingerprint.py",
+  "find": "    \"\"\"A generic match needs real variety, or every hostname is a credential.\"\"\"\n    return len(set(value)) < _MIN_DISTINCT",
+  "replace": "    \"\"\"A generic match needs real variety, or every hostname is a credential.\"\"\"\n    return False"
+ },
+ {
+  "id": "M144-the-remediation-retypes-the-variety-floor",
+  "why": "The refusal prints the floor the scan actually decides on. Retyping it as a literal lets the prose and the predicate hold different values with nothing announcing it, and the reader who follows the printed number is refused a second time with no way to tell that the text was wrong rather than their value.",
+  "file": "keyless_hooks/checks/shell_assign.py",
+  "find": "fingerprint._MIN_DISTINCT, _PLAINEST))",
+  "replace": "12, _PLAINEST))"
  }
 ]

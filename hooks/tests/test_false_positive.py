@@ -28,17 +28,24 @@ is replayed against it through the real config file, and the run asserts that it
 refuses a named set of them. If that control ever comes back clean, the case list
 has drifted somewhere harmless and none of the assertions above mean anything.
 
-Four controls now, and each pins a different way this file could go vacuous:
+Five controls now, and each pins a different way this file could go vacuous:
 
     PREFIX_RULES             the vault TABLE shape that refused safe verbs
     HELP_CONTROL             the row still matches; `is_help` is why it is silent
     ASSIGN_VALUE_CONTROL     the walk reaches the assignment; the VALUE clears it
     ASSIGN_POSITION_CONTROL  the value WOULD fire; the POSITION is why it does not
+    ASSIGN_REMEDIATION_*     the form the refusal PRINTS is still accepted, and
+                             one distinct character more is still refused
 
-The last two are a pair on purpose. A KL-ASSIGN whose walk silently stopped
-finding assignments would keep every allow-case in this file green while
-protecting nothing at all, and no assertion of the form "it is silent" can tell
-those two apart.
+ASSIGN_VALUE_CONTROL and ASSIGN_POSITION_CONTROL are a pair on purpose. A
+KL-ASSIGN whose walk silently stopped finding assignments would keep every
+allow-case in this file green while protecting nothing at all, and no assertion
+of the form "it is silent" can tell those two apart.
+
+The remediation pair is the same discipline pointed at PROSE. A refusal that
+tells the reader how to spell a fixture is making a promise about another
+module's predicate, and a promise that has gone false reads to that reader as a
+broken gate rather than as stale text.
 """
 
 import json
@@ -1011,6 +1018,37 @@ ASSIGN_POSITION_CONTROL = [
     ("npm run build -- --token=%s" % DECOY["npm"], "token", DECOY["npm"]),
 ]
 
+# ── the remediation names a form, and the form has to stay accepted ──────────
+#
+# KL-ASSIGN's refusal tells a reader who genuinely has a fixture how to spell it
+# so the scanner passes it. That sentence is a promise about `fingerprint`'s
+# behaviour, written in prose, in a different module — the exact shape that goes
+# wrong without anyone noticing, because a reader who follows a stale remedy sees
+# only another refusal and concludes the gate is broken.
+#
+# So the remedy is read OUT OF THE REFUSAL and then driven. Nothing here retypes
+# the floor or the example: the floor comes from the message, the form comes from
+# the message, and both are then handed back to the real hook. A floor that moves
+# takes the message with it, because the message reads `fingerprint`'s own
+# constant; a message that stops naming a form, or names one the scanner no
+# longer accepts, is what reds.
+#
+# These two patterns are deliberately coupled to the remedy SENTENCE. Rewording
+# it reds this arm, which is the point: whoever rewrites the promise re-proves it.
+ASSIGN_REMEDIATION_FLOOR = re.compile(r"fewer than (\d+) distinct characters")
+ASSIGN_REMEDIATION_FORM = re.compile(r"repeated \(`([^`\s]+)`\)")
+
+# A deterministic value holding exactly `k` distinct characters. The alphabet is
+# ordinary lower-case letters so the result matches no vendor prefix and no entry
+# in `_PLACEHOLDER` — which is what makes the pair below a boundary reading of
+# the variety floor and nothing else.
+_VARIETY_ALPHABET = "abcdefghijklmnop"
+
+
+def _variety(k, length=40):
+    return "".join(_VARIETY_ALPHABET[i % k] for i in range(length))
+
+
 # len(SAFE) allow-assertions + len(PREFIX_REFUSES) table-control assertions
 # + 1 table-control-total + 3 per HELP_CONTROL case + 2 per ARGV_SECRET case
 # + the count check itself.
@@ -1029,6 +1067,11 @@ EXPECTED_CHECKS = (len(SAFE) + len(PREFIX_REFUSES) + 1 + 3 * len(HELP_CONTROL)
                    + len(ASSIGN_FALSE_POSITIVES) + len(ASSIGN_FALSE_POSITIVES_ARGV)
                    + len(ASSIGN_TRUE_POSITIVES)
                    + 2 * len(ASSIGN_VALUE_CONTROL) + 2 * len(ASSIGN_POSITION_CONTROL)
+                   # the remediation's form, read out of the refusal: the deny,
+                   # the floor and the form are named, the floor is the
+                   # scanner's, the form has the property and is accepted, the
+                   # boundary one under it is accepted, and the at-floor control
+                   + 8
                    # references: silent + unchanged per row, then the residual
                    # shape — warn and untouched in source, the scanner
                    # reachability control, then warn and untouched where a
@@ -1197,6 +1240,37 @@ def run():
                 [n for n, _v in _assignments_in(cmd) if n == name], [])
         s.check("assign control: but that value would fire: %s" % name,
                 bool(credential_findings(name, value)), True)
+
+    # ── the remediation's own form, driven out of the refusal that prints it ──
+    from keyless_hooks import fingerprint
+    refusal = drive(bash("export SECRET_KEY=%s" % DECOY["generic"]))
+    s.check("remediation: the refusal that carries it is a deny", refusal.kind, "deny")
+    floor_m = ASSIGN_REMEDIATION_FLOOR.search(refusal.message)
+    form_m = ASSIGN_REMEDIATION_FORM.search(refusal.message)
+    s.check("remediation: the refusal names a distinct-character floor",
+            floor_m is not None, True)
+    s.check("remediation: the refusal shows a concrete form", form_m is not None, True)
+    # The floor it PRINTS is the one the scan DECIDES on. A number retyped into
+    # prose can hold a different value from the predicate beside it, and the
+    # reader who follows the prose is the only one who finds out.
+    s.check("remediation: the printed floor is the scanner's own",
+            int(floor_m.group(1)) if floor_m else None, fingerprint._MIN_DISTINCT)
+    floor = int(floor_m.group(1)) if floor_m else fingerprint._MIN_DISTINCT
+    form = form_m.group(1) if form_m else "<not named>"
+    # The form it names has the property it claims, and is accepted.
+    s.check("remediation: the form it names is under the floor it names",
+            len(set(form)) < floor, True)
+    s.check("remediation: the form it names is accepted",
+            drive(bash("export SECRET_KEY=%s" % form)).kind, "silent")
+    # And the property generalises past that one literal, at the boundary.
+    s.check("remediation: a value one under the named floor is accepted",
+            drive(bash("export SECRET_KEY=%s" % _variety(floor - 1))).kind, "silent")
+    # control 5: the silences above are the FLOOR's doing. The same alphabet, the
+    # same length, one more distinct character — a scanner that had stopped
+    # reading values at all would pass this too, and every assertion above would
+    # still be green.
+    s.check("remediation control: a value AT the named floor is still refused",
+            drive(bash("export SECRET_KEY=%s" % _variety(floor))).kind, "deny")
 
     # ── KL-WRITE: a reference is not a literal ───────────────────────────────
     #
