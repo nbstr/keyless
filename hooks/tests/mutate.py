@@ -231,6 +231,53 @@ def anchor_census(spec, read_text):
     return {"dead": dead, "ambiguous": ambiguous}
 
 
+def parse_census(spec, read_text):
+    """Every row's MUTANT, parsed. A mutant that cannot be parsed is a defect.
+
+    `anchor_census` answers whether a row still points at something. This
+    answers whether what it would WRITE is still Python, and the two are
+    independent: a `find` that resolves exactly once can carry a `replace`
+    that does not compose with the text FOLLOWING the match, because that
+    text is carried through verbatim and no field of the row mentions it.
+
+    THE FAILURE DIRECTION IS WHY THIS EXISTS. An unparsable mutant LANDS.
+    `_apply` proves landing by the target's digest moving, which it does, and
+    by the replacement being present, which it is. The suite then fails on
+    import — every row at once — and the driver scores the mutation `caught`,
+    because the verdict is derived from the suite's exit code alone. So a row
+    whose anchor has stopped composing reports as a successful kill, on a gate
+    that goes green. Measured: a coined mutant whose only property was a
+    dropped parenthesis scored `caught`, its only tell the detail column
+    reading `failed with no FAIL line`.
+
+    A row `anchor_census` already owns is left to it. Judging it here would
+    report one defect twice and, worse, report THIS defect about a row whose
+    actual defect is its anchor.
+
+    Scoped to Python from the row's own extension, and a row this census
+    cannot judge is reported BY NAME rather than scored either way, so adding
+    a non-Python entry to the spec cannot quietly shrink what is checked.
+
+    `read_text` is passed in rather than opened here, so the arms can drive
+    this over a fixture exactly as `anchor_census` is driven.
+    """
+    unparsable = []
+    skipped = []
+    for mutation in spec:
+        if not mutation["file"].endswith(".py"):
+            skipped.append((mutation["id"], mutation["file"]))
+            continue
+        before = read_text(mutation["file"])
+        if before.count(mutation["find"]) != 1:
+            continue
+        after = before.replace(mutation["find"], mutation["replace"], 1)
+        try:
+            compile(after, mutation["file"], "exec")
+        except SyntaxError as exc:
+            unparsable.append((mutation["id"], "%s at line %s" % (exc.msg, exc.lineno)))
+    return {"unparsable": unparsable, "skipped": skipped}
+
+
 class _Parser(argparse.ArgumentParser):
     """argparse, with its usage exit moved off a code that means a result.
 

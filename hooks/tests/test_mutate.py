@@ -267,6 +267,45 @@ def run():
     s.check("a row resolving twice is reported AMBIGUOUS, with its count",
             mutate.anchor_census(twice, read), {"dead": [], "ambiguous": [("TWICE", 2)]})
 
+    # ---- the mutant must still be Python, and these fixtures sit ABOVE the
+    # ---- scope gate below for the same reason the census fixtures do ----
+    #
+    # A row can resolve exactly once and still write a file that does not
+    # parse, because the text after the match is carried through verbatim and
+    # no field of the row mentions it. Such a mutant LANDS, reds the whole
+    # suite on import, and is scored `caught` — a kill the row never earned.
+    #
+    # These are FIXTURE arms on purpose. The live arm over the real spec is
+    # below the scope gate, where it belongs; but a mutation of `parse_census`
+    # itself runs in a mutated COPY, so an arm that only existed down there
+    # could never refuse it, and the row guarding this census would be
+    # uncatchable by construction — the exact shape the gate below was cured
+    # for, met one layer in.
+    pfix = "ALPHA = 1\nBETA = (1, 2)\nTWICE = 0\nTWICE = 0\n"
+    pread = lambda _name: pfix
+    good = [{"id": "GOOD", "file": "t.py", "find": "ALPHA = 1",
+             "replace": "ALPHA = 2"}]
+    broken = [{"id": "BROKEN", "file": "t.py", "find": "BETA = (1, 2)",
+               "replace": "BETA = (1, 2"}]
+    s.check("a row whose mutant parses is not reported",
+            mutate.parse_census(good, pread), {"unparsable": [], "skipped": []})
+    s.check("a row whose mutant does NOT parse is reported, by name",
+            [rid for rid, _why in mutate.parse_census(broken, pread)["unparsable"]],
+            ["BROKEN"])
+    # A non-Python row is SKIPPED BY NAME rather than silently passed, so
+    # adding a Rust entry to this spec cannot shrink the census in silence.
+    rust = [{"id": "RUST", "file": "src/lib.rs", "find": "a", "replace": "b"}]
+    s.check("a non-python row is skipped by name, never scored",
+            mutate.parse_census(rust, pread),
+            {"unparsable": [], "skipped": [("RUST", "src/lib.rs")]})
+    # A row whose anchor is ambiguous belongs to `anchor_census`. Judging it
+    # here would report THIS defect about a row whose real defect is its
+    # anchor — and the mutant below is unparsable, so the arm is not vacuous.
+    amb = [{"id": "TWICE", "file": "t.py", "find": "TWICE = 0",
+            "replace": "TWICE = ("}]
+    s.check("a row with an ambiguous anchor is left to anchor_census",
+            mutate.parse_census(amb, pread), {"unparsable": [], "skipped": []})
+
     # ---- the live arms are SCOPED, and the scope is the whole of this cure ----
     #
     # 🚨 `mutate.py` copies `hooks/` ALONE into a temporary directory and runs the
@@ -341,6 +380,22 @@ def run():
                                    "find": "a-string-no-source-file-contains"}],
                                  _read),
             {"dead": [("COINED", 0)], "ambiguous": []})
+
+    # ---- the same spec, asked whether each mutant is still parsable ----
+    parses = mutate.parse_census(spec, _read)
+    s.check("every spec row's mutant is still parsable python",
+            [rid for rid, _why in parses["unparsable"]], [])
+    # The coined control is pinned to the FIRST ROW'S OWN `find`, which the
+    # arms above have just asserted resolves exactly once. The obvious
+    # spelling — the first LINE of that file — voids silently whenever that
+    # line is not unique, because the census's own count clause then skips the
+    # row and an empty result reads as a pass.
+    s.check("CONTROL: a coined unparsable mutant over the same reader IS reported",
+            [rid for rid, _why in mutate.parse_census(
+                [{"id": "COINED", "file": spec[0]["file"],
+                  "find": spec[0]["find"], "replace": "("}],
+                _read)["unparsable"]],
+            ["COINED"])
 
     return s
 

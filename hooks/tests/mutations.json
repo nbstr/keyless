@@ -1258,5 +1258,12 @@
   "file": "keyless_hooks/pattern_token.py",
   "find": "            return received is not None and \"\\\\\" in received",
   "replace": "            return received is not None"
+ },
+ {
+  "id": "M151-an-unparsable-mutant-is-not-a-defect",
+  "why": "The parse census is the only thing any layer of `tests/run.py` can see a row through whose `replace` has stopped composing with the text after its match. `_apply` proves landing by a moved digest and by the replacement being present, and an unparsable mutant satisfies both: it lands, reds the whole suite on import, and is scored `caught` \u2014 a kill the row never earned, reported on a gate that goes green. Measured before this census existed: a coined mutant whose only property was a dropped parenthesis scored `caught`, its one tell the detail column reading `failed with no FAIL line`. Swallowing the SyntaxError leaves that unguarded, and the arm it reds is `a row whose mutant does NOT parse is reported, by name` \u2014 a FIXTURE arm, which is why it sits above the checkout scope gate: this row's own mutant runs in a mutated copy, where the live arm does not run at all.",
+  "file": "tests/mutate.py",
+  "find": "        except SyntaxError as exc:\n            unparsable.append((mutation[\"id\"], \"%s at line %s\" % (exc.msg, exc.lineno)))",
+  "replace": "        except SyntaxError:\n            pass"
  }
 ]
