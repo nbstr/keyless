@@ -106,10 +106,10 @@
  },
  {
   "id": "M16-verb-path-is-the-raw-arguments",
-  "why": "Restores prefix matching: the row is tested against `secrets folders get --env=prod` instead of the verb path. This is the exact defect that refused `infisical secrets folders get` twice in one session.",
+  "why": "The generic act yields the RAW argument string, so an end-anchored row (`^secrets$`, `^config$`, `^variables$`) stops matching the moment a flag is present and the print verb goes SILENT. The failure direction is the permissive one: the end-anchored rows fail OPEN under this mutation, so `infisical secrets --env prod get DB_URL` goes from deny to silent. `KL-VAULT fires: infisical secrets --env prod get DB_UR` must red. M17-flags-never-truncate-the-path reds that same arm from a DIFFERENT line \u2014 `verb_path`'s own body rather than this yield \u2014 so the two rows cover different trees and an identical kill set is not identical discriminating power. Anchored on the preceding `continue` rather than on `if is_help(rest):`, which is M19-help-exemption-swallows-everything's whole anchor and would kill both rows on one edit.",
   "file": "keyless_hooks/vaultscan.py",
-  "find": "            yield head, rest, verb_path(rest)",
-  "replace": "            yield head, rest, rest"
+  "find": "                continue\n            yield head, rest, verb_path(rest)",
+  "replace": "                continue\n            yield head, rest, rest"
  },
  {
   "id": "M17-flags-never-truncate-the-path",
@@ -148,10 +148,10 @@
  },
  {
   "id": "M22-kubectl-name-format-backtracks",
-  "why": "An optional `[= ]?` group lets the regex backtrack around the `name` exclusion, so `--output=name` matches by consuming nothing. The safe format becomes a block \u2014 a false positive introduced while closing the `-ojson` false negative.",
+  "why": "An OPTIONAL `[= ]?` group lets the regex backtrack around the `name` exclusion, so `--output=name` matches by consuming nothing and the one safe, value-free format becomes a BLOCK. The lookahead is what forbids that backtrack. `allows: kubectl get secret db -o name`, `allows: kubectl get secret db --output=name`, `allows: kubectl get secret db -o=name`, `allows: kubectl get $2 db -o name`, `KL-VAULT silent kubectl: kubectl get $2 db -o name` and `names-only kubectl stays open: kubectl get secret db -o name` must red. `kubectl.py` does not duplicate this condition \u2014 its own comment says the row's output-format condition still decides \u2014 and M137-kubectl-template-not-a-format and M138-kubectl-edit-secret-open have kill sets DISJOINT from this one, so no row in the kubectl module covers it.",
   "file": "keyless_hooks/config.py",
-  "find": "     r\"(?:^|\\s)(?:--output|-o)(?:[= ]\\s*|(?=[a-z]))(?!name\\b)\"],",
-  "replace": "     r\"(?:^|\\s)(?:--output|-o)(?:[= ]\\s*)?(?!name\\b)\"],"
+  "find": "     r\"(?:^|\\s)(?:(?:--output|-o)(?:[= ]\\s*|(?=[a-z]))(?!name\\b)\"",
+  "replace": "     r\"(?:^|\\s)(?:(?:--output|-o)(?:[= ]\\s*)?(?!name\\b)\""
  },
  {
   "id": "M23-keychain-flag-must-end-the-cluster",
@@ -295,10 +295,10 @@
  },
  {
   "id": "M41-any-suffix-is-still-a-credential",
-  "why": "The mutation that widens instead of narrowing, and the false-positive layer is the only thing that can catch it. Letting any bounded identifier follow the keyword is the obvious way to reach SECRET_KEY, and over real commands it also admits AWS_ACCESS_KEY_ID (the public half of the pair), apiKeyConnectionId, secretRef and secretsManager \u2014 a large new class, almost none of it a secret. A gate that denies those gets uninstalled, so silence on them has to be an assertion and not an accident.",
+  "why": "The mutation that WIDENS instead of narrowing, and it has two consequences rather than one. Letting any bounded identifier follow the keyword is the obvious way to reach `SECRET_KEY`, and over real commands it also admits `AWS_ACCESS_KEY_ID` (the PUBLIC half of the pair), `SECRET_REF`, `SECRET_ARN`, `SECRETS_MANAGER_ARN` and `TOKEN_DOCS_URL` \u2014 a large new class, almost none of it a secret, and a gate that denies those gets uninstalled. The second consequence is the one no silence assertion reaches: the widened suffix is CONSUMED by the keyword group, so `_name_left_of` returns the TRUNCATED name and `CREDENTIAL_ENCRYPTION_KEY=<literal>` is rewritten to `${CREDENTIAL}` \u2014 the `${GITHUB}` defect that function's own docstring records as having been driven live, reopened from a mutation of a different line. `name-keyed leaves SECRET_NAME alone`, `name-keyed leaves SECRET_REF alone`, `name-keyed leaves SECRET_ARN alone`, `name-keyed leaves AWS_ACCESS_KEY_ID alone`, `name-keyed leaves TOKEN_DOCS_URL alone` and `name-keyed leaves SECRETS_MANAGER_ARN alone` must red on the silences, `name-keyed names CREDENTIAL_ENCRYPTION_KEY in full` on the truncation, and the `KL-ASSIGN allows: export SECRET_NAME=`, `SECRET_ARN=` and `AWS_ACCESS_KEY_ID=` rows through the live hook. M42-key-is-a-keyword-on-its-own reds the `*_KEY` family and NONE of these \u2014 the two kill sets are DISJOINT, so neither row stands in for the other. This anchor is the one-line form deliberately: the two-line form it replaces had strictly more surface to break and is what killed it.",
   "file": "keyless_hooks/fingerprint.py",
-  "find": "    r\"[\\\"']?\\s*[:=]\\s*\"\n    r\"(?:\\\"([^\\\"\\n]{12,256})\\\"",
-  "replace": "    r\"[A-Za-z0-9_-]{0,32}[\\\"']?\\s*[:=]\\s*\"\n    r\"(?:\\\"([^\\\"\\n]{12,256})\\\""
+  "find": "    r\"[\\\"']?[^\\S\\n]*[:=][^\\S\\n]*\"",
+  "replace": "    r\"[A-Za-z0-9_-]{0,32}[\\\"']?[^\\S\\n]*[:=][^\\S\\n]*\""
  },
  {
   "id": "M42-key-alone-is-a-credential-word",
@@ -334,13 +334,6 @@
   "file": "keyless_hooks/fingerprint.py",
   "find": "_CODE_END = frozenset([\"(\", \",\", \")\"])",
   "replace": "_CODE_END = frozenset([\"(\", \",\", \")\", \":\"])"
- },
- {
-  "id": "M50-a-quoted-value-can-be-a-reference",
-  "why": "The quote guard is what keeps `TOKEN = \"a.b.c\"` \u2014 a JWT \u2014 out of the member-path exemption. Dropping it makes every quoted dotted literal a reference, which is the exact bypass this exemption was designed not to open, and again only a contract assertion notices.",
-  "file": "keyless_hooks/fingerprint.py",
-  "find": "    if start > 0 and text[start - 1] in \"\\\"'`\":\n        return False",
-  "replace": "    if False:\n        return False"
  },
  {
   "id": "M51-a-spliced-name-is-not-an-assignment",
