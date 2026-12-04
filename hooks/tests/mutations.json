@@ -175,13 +175,6 @@
   "replace": "                                   expand_globs=(not in_code and not skip_glob))"
  },
  {
-  "id": "M24b-interpreter-code-is-glob-expanded",
-  "why": "`python3 -c \"re.findall('.*', s)\"` hands the interpreter that string verbatim; no shell expanded it. Expanding it against the real directory refuses a regex as a read of every dotfile, and the code arrives as a flag value so the positional rule cannot reach it.",
-  "file": "keyless_hooks/checks/file_read.py",
-  "find": "        in_code = head in cfg.interpreters",
-  "replace": "        in_code = False"
- },
- {
   "id": "M25b-a-flag-supplied-pattern-still-skips",
   "why": "`grep -f patterns.txt prod.env` reads BOTH files. Ignoring the flag that supplies the pattern makes the first positional look like a regex and drops a real read.",
   "file": "keyless_hooks/shellview.py",
@@ -1209,5 +1202,40 @@
   "file": "tests/mutate.py",
   "find": "    if digest_after == digest_before:\n        return False, \"the digest did not move (%s): nothing landed\" % digest_before[:12]\n",
   "replace": "    if find in after and find != mutation[\"replace\"]:\n        return False, \"find text survived the write\"\n"
+ },
+ {
+  "id": "MR1-every-head-runs-elsewhere",
+  "why": "REMOTE_FS is the WITHHOLDING set. Widening it to every head stops a glob being expanded anywhere, so `cat .n*` opens `.npmrc` with this check silent. tests/test_false_positive.py's FILE_TRUE_POSITIVES_REGEX_CWD is what must red, every row of it: this is the widest of the five and it silences the local-interpreter deny half wholesale.",
+  "file": "keyless_hooks/checks/file_read.py",
+  "find": "        remote_fs = head in REMOTE_FS",
+  "replace": "        remote_fs = True"
+ },
+ {
+  "id": "MR2-a-local-interpreter-runs-elsewhere",
+  "why": "Restores the whole-interpreter-list withholding. `python3 .n*` opens `.npmrc` and executes it and `bash deploy.sh .n*` hands `.env` to a local script; both go silent while the remote rows stay green, so the suite reads as a pass. FILE_TRUE_POSITIVES_REGEX_CWD must red and FILE_REMOTE_FS_GLOB_PASSES must stay GREEN. That split is the whole point of the pair: this row and MR3-remote-heads-read-this-cwd have DISJOINT kill sets, so either half alone lets the other's escape through.",
+  "file": "keyless_hooks/checks/file_read.py",
+  "find": "        remote_fs = head in REMOTE_FS",
+  "replace": "        remote_fs = head in cfg.interpreters"
+ },
+ {
+  "id": "MR3-remote-heads-read-this-cwd",
+  "why": "Drops the withholding entirely. `ssh host deploy.sh .n*` runs the REMOTE script and opens nothing here, and refusing it on this cwd's `.npmrc` is the false positive REMOTE_FS exists to prevent. FILE_REMOTE_FS_GLOB_PASSES is what must red, while FILE_TRUE_POSITIVES_REGEX_CWD stays GREEN \u2014 the exact complement of MR2-a-local-interpreter-runs-elsewhere. It is also the direct successor of the retired M24b row, which expressed this mutation against the symbol before the REMOTE_FS rename.",
+  "file": "keyless_hooks/checks/file_read.py",
+  "find": "        remote_fs = head in REMOTE_FS",
+  "replace": "        remote_fs = False"
+ },
+ {
+  "id": "MR5-a-remote-head-is-not-looked-at",
+  "why": "REMOTE_FS withholds the glob EXPANSION and nothing else. Skipping the candidate instead opens `ssh host cat .npmrc` - a protected path spelled as TEXT under a remote head - and it is what makes FILE_REMOTE_FS_GLOB_PASSES a real allow rather than a head KL-FILE stopped reading. FILE_REMOTE_FS_LITERAL_CONTROL is what must red, and it is the only arm that can: with the candidate skipped, FILE_REMOTE_FS_GLOB_PASSES passes IDENTICALLY, so without that control this mutant survives a green suite.",
+  "file": "keyless_hooks/checks/file_read.py",
+  "find": "            protection = is_protected(cand, payload.cwd, cfg,",
+  "replace": "            if remote_fs:\n                continue\n            protection = is_protected(cand, payload.cwd, cfg,"
+ },
+ {
+  "id": "MR4-an-interpreter-first-positional-is-a-pattern",
+  "why": "With the withholding narrowed to REMOTE_FS this guard is the only thing left holding `python3 .n*`: without it the first positional of a head on BOTH pattern_tools and interpreters earns the pattern exemption and its glob is never expanded. FILE_TRUE_POSITIVES_REGEX_CWD's `python3 .n*` and `node .n*` rows are what must red \u2014 the two heads that sit on pattern_tools. `make .n*` holds with this clause gone, so a kill read off that row alone proves nothing about this guard.",
+  "file": "keyless_hooks/pattern_token.py",
+  "find": "    if not head or head in cfg.interpreters:",
+  "replace": "    if not head:"
  }
 ]
