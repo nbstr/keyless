@@ -33,6 +33,7 @@ these arms are themselves under the campaign they serve.
 """
 
 import hashlib
+import json
 import os
 import shutil
 import sys
@@ -233,6 +234,67 @@ def run():
     s.check_in("the refusal names the id it could not find",
                "no-such-mutation-id", captured)
     s.check_in("the refusal says it is about --only", "--only", captured)
+
+
+    # ---- Every spec row's anchor must resolve EXACTLY ONCE in its own file ----
+    #
+    # `_apply` already refuses a row that resolves zero times or more than once,
+    # one row at a time, from inside this driver. But this driver is not one of
+    # `tests/run.py`'s layers, so the battery reports ALL GREEN over a spec whose
+    # rows have stopped pointing at anything. That is not a hypothetical: five
+    # separate refactors each shipped green while orphaning rows behind them, and
+    # every one was found by hand, afterwards, by somebody running this driver.
+    #
+    # The fixture arms come first and they are what make the live arm readable.
+    # A census that cannot report a dead anchor would pass the live arm by
+    # returning nothing, which is exactly the shape it exists to refuse — so the
+    # two directions are driven over a tree whose answers are known, and only
+    # then asked about the real spec.
+    one = [{"id": "ONE", "file": "t.py", "find": "ALPHA = 1"}]
+    gone = [{"id": "GONE", "file": "t.py", "find": "NOTHING_LIKE_THIS"}]
+    twice = [{"id": "TWICE", "file": "t.py", "find": "TWICE = 0"}]
+    read = lambda _name: FIXTURE
+    s.check("a row resolving once is neither dead nor ambiguous",
+            mutate.anchor_census(one, read), {"dead": [], "ambiguous": []})
+    s.check("a row resolving zero times is reported DEAD, with its count",
+            mutate.anchor_census(gone, read), {"dead": [("GONE", 0)], "ambiguous": []})
+    # The ambiguous direction is the one that hides. A row matching twice scores
+    # nothing, exactly as a dead row does, and the cheap repair is to lengthen
+    # the anchor until it resolves — which points it at whichever occurrence the
+    # author had in mind and reports green, leaving the other occurrence with
+    # whatever coverage it never had. One such row was a real escape.
+    s.check("a row resolving twice is reported AMBIGUOUS, with its count",
+            mutate.anchor_census(twice, read), {"dead": [], "ambiguous": [("TWICE", 2)]})
+
+    # ---- and now the real spec, against the real tree ----
+    spec_path = os.path.join(HERE, "mutations.json")
+    with open(spec_path) as fh:
+        spec = json.load(fh)
+    hooks = os.path.dirname(HERE)
+    cache = {}
+
+    def _read(name):
+        if name not in cache:
+            with open(os.path.join(hooks, name)) as fh:
+                cache[name] = fh.read()
+        return cache[name]
+
+    census = mutate.anchor_census(spec, _read)
+    # Reported BY NAME rather than as a count: two rows with the same count are
+    # not the same defect, and a tally gives whoever reads this nothing to act on.
+    s.check("every spec row's anchor resolves - none is DEAD",
+            [rid for rid, _n in census["dead"]], [])
+    s.check("every spec row's anchor is unambiguous - none resolves twice",
+            [rid for rid, _n in census["ambiguous"]], [])
+    # Two controls, because the arms above are satisfied by a census that read
+    # nothing at all. The first says there was a population; the second says the
+    # reader this census was handed actually reaches the files.
+    s.check("CONTROL: the spec is not empty", len(spec) > 0, True)
+    s.check("CONTROL: a coined anchor over the same reader IS reported dead",
+            mutate.anchor_census([{"id": "COINED", "file": spec[0]["file"],
+                                   "find": "a-string-no-source-file-contains"}],
+                                 _read),
+            {"dead": [("COINED", 0)], "ambiguous": []})
 
     return s
 

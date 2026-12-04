@@ -195,6 +195,42 @@ def _scope(spec, tree):
         len(files), os.path.basename(tree.rstrip(os.sep)) or tree, ", ".join(kinds))
 
 
+def anchor_census(spec, read_text):
+    """Every row's `find`, counted in its own file. EXACTLY ONCE or it is a defect.
+
+    `_apply` already refuses a row that resolves zero times or more than once,
+    but it refuses it one row at a time, from inside this driver — and this
+    driver is not one of `tests/run.py`'s layers. So the battery reports ALL
+    GREEN over a spec whose rows have stopped pointing at anything, which is how
+    five separate refactors each shipped green while orphaning rows behind them.
+    This is the same arithmetic, hoisted where a suite can ask it.
+
+    BOTH directions are defects and the second is the one that hides:
+
+        zero occurrences — the row scores nothing. It is rendered NOT APPLIED
+            and counted in `bad`, so it is loud HERE and silent in the suite.
+
+        more than once — the row is AMBIGUOUS, and it also scores nothing. The
+            cheap repair is to lengthen the anchor until it resolves, which
+            points it at whichever occurrence the author had in mind and
+            reports green; the other occurrence keeps whatever coverage it
+            never had. One such row was a real escape: the two occurrences
+            were not equivalent and only one of them was covered.
+
+    `read_text` is passed in rather than opened here so the arms can drive this
+    over a fixture. A reader that raises is the caller's problem; a file this
+    census cannot read is not a row this census can judge, and saying so is
+    better than scoring it either way.
+    """
+    dead = []
+    ambiguous = []
+    for mutation in spec:
+        count = read_text(mutation["file"]).count(mutation["find"])
+        if count != 1:
+            (dead if count == 0 else ambiguous).append((mutation["id"], count))
+    return {"dead": dead, "ambiguous": ambiguous}
+
+
 class _Parser(argparse.ArgumentParser):
     """argparse, with its usage exit moved off a code that means a result.
 

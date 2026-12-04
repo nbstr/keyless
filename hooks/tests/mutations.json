@@ -8,16 +8,16 @@
  },
  {
   "id": "M2-no-substitution-flattening",
-  "why": "Removes the view that catches `cat $(echo .env)`, where the path lives in a statement headed by a command that cannot read.",
+  "why": "Removes the `$( ... )` views: the command with its substitutions flattened, and the bodies of the substitutions themselves. `cat $(echo .env)`, a backtick substitution and `print -r -- \"$(cat .env)\"` then reach the matcher as text naming no path, and the read is ALLOWED. The `local_shell_payloads` view is untouched, so this scores the substitution views alone and its arms are disjoint from MA3-local-shell-code-not-rescanned's.",
   "file": "keyless_hooks/checks/file_read.py",
-  "find": "flatten_substitutions(base)]\n    texts.extend(substitution_payloads(base))",
-  "replace": "]"
+  "find": "        (\"the command with its `$( \u2026 )` substitutions flattened\",\n         flatten_substitutions(base)),\n    ]\n    views.extend((\"the body of a `$( \u2026 )` command substitution\", payload_text)\n                 for payload_text in substitution_payloads(base))",
+  "replace": "    ]"
  },
  {
   "id": "M3-no-quote-collapse",
-  "why": "Removes the token-level quote collapse, which is the only thing that sees `.en''v` as `.env`.",
+  "why": "Removes the token-level quote collapse, which is the only thing that sees `.en''v` as `.env`. The arms are `blocked: quote_splice`, `blocked: quote_splice_dq`, and the reads `cat '.n'*` and `cat \".n\"*c`, where the collapse is what rejoins a quoted stem to the glob after it. `survivor list has no stale rows` also reds, by POPULATION MEMBERSHIP rather than as a further arm.",
   "file": "keyless_hooks/shellview.py",
-  "find": "            if collapsed and not any(c.isspace() for c in collapsed):\n                out.extend(candidate_operands(collapsed))",
+  "find": "            if collapsed and not any(c.isspace() for c in collapsed):\n                out.extend((c, start) for c in candidate_operands(collapsed))",
   "replace": "            pass"
  },
  {
@@ -57,10 +57,10 @@
  },
  {
   "id": "M9-nothing-is-protected",
-  "why": "The path matcher. Returning None for everything disables KL-FILE entirely, on every tool, in one line.",
+  "why": "The path matcher. Returning None for everything disables `is_protected`, and with it BOTH of its consumers - KL-FILE and KL-DEST - on every tool, in one line. The credential is then read AND written freely, a total false negative.",
   "file": "keyless_hooks/secretpaths.py",
-  "find": "    forms = expansions(candidate, cwd, expand_globs)\n    if not forms:\n        return None",
-  "replace": "    forms = expansions(candidate, cwd, expand_globs)\n    return None"
+  "find": "    forms = expansions_spanned(candidate, cwd, expand_globs)\n    if not forms:\n        return None",
+  "replace": "    forms = expansions_spanned(candidate, cwd, expand_globs)\n    return None"
  },
  {
   "id": "M10-deny-is-downgraded-to-silence",
@@ -85,10 +85,10 @@
  },
  {
   "id": "M13-wrappers-not-absorbed",
-  "why": "`sudo`, `env` and `timeout` in front of a reader. Not absorbing them makes the head the wrapper, and one prefix word walks past every gate.",
+  "why": "`sudo`, `env`, `timeout` and `script` in front of a reader. Not absorbing them makes the head the wrapper, and one prefix word walks past every gate: the vault gate goes silent where it wants deny on `vault_sudo`, `vault_env`, `vault_timeout`, `vault_script` and `env_sudo_env`, and the off-switch gate goes silent on `sudo keyless disable` and `sudo hooks/uninstall.sh`. It also reaches the delegated heads, `cq run -- sudo pass show` and `xargs -I{} kubectl`, because both resolve through this same walk. M107-script-file-read-as-head breaks one line INSIDE this branch and is a strict subset - any mutation that stops the branch firing disables the script-file path too - so the two rows are read on the difference.",
   "file": "keyless_hooks/shellview.py",
-  "find": "        if name in _WRAPPERS:\n            last_wrapper = (name, end)\n            continue\n        return name, end, last_wrapper",
-  "replace": "        return name, end, last_wrapper"
+  "find": "        if name in _WRAPPERS:\n            last_wrapper = (name, end)\n            script_file = name == \"script\"\n            continue\n",
+  "replace": ""
  },
  {
   "id": "M14-keywords-are-not-command-positions",
@@ -99,9 +99,9 @@
  },
  {
   "id": "M15-symlinks-not-resolved",
-  "why": "A checkout where most `.env` paths are symlinks onto a handful of real files is an ordinary layout. Matching only the requested path leaves every link open.",
+  "why": "A checkout where most `.env` paths are symlinks onto a handful of real files is an ordinary layout. Matching only the requested path leaves every link open: the adversarial `symlink` attack is no longer blocked, and KL-DEST stops firing on a write through a symlink whose own name is innocent. The `elif` line is carried into the anchor as the structural terminator, and the glob branch's own realpath is untouched, so this scores the non-glob symlink resolution alone.",
   "file": "keyless_hooks/secretpaths.py",
-  "find": "            real = os.path.realpath(absolute)\n            if real not in out:\n                out.append(real)\n        elif _GLOB_CHARS.search(cand) and expand_globs:",
+  "find": "            real = os.path.realpath(absolute)\n            if real not in seen:\n                seen.add(real)\n                out.append(Form(real, SYMLINK, absolute))\n        elif _GLOB_CHARS.search(cand) and expand_globs:",
   "replace": "            pass\n        elif _GLOB_CHARS.search(cand) and expand_globs:"
  },
  {
@@ -162,17 +162,17 @@
  },
  {
   "id": "M24-pattern-arguments-are-paths",
-  "why": "Restores filesystem expansion of a regex handed to grep. This is the measured defect: `.*` expanded against a real directory matched every dotfile there, and was most of this check's organic false positives on its own.",
+  "why": "The first positional of a pattern tool is exempt from GLOB EXPANSION, and `pattern_token_start` is the only thing that says which token that is. Forced to -1 nothing is exempt, and `grep -rn '.*' src/` expands its own regex against the cwd and refuses an ordinary grep. The direction is a false positive: the glob-expansion rows in FILE_FALSE_POSITIVES_REGEX_CWD red, and so do the rows in test_shell_grammar.ALLOW that reach `is_unmistakable_regex`, which this same value feeds.",
   "file": "keyless_hooks/checks/file_read.py",
-  "find": "        skip_glob = first_positional(stmt) if head in cfg.pattern_tools else \"\"",
-  "replace": "        skip_glob = \"\""
+  "find": "        pattern_start = pattern_token_start(stmt, head, cfg)",
+  "replace": "        pattern_start = -1"
  },
  {
   "id": "M25-the-exemption-covers-every-operand",
-  "why": "The exemption belongs to the pattern ARGUMENT alone. Widening it to the whole statement makes `grep TOKEN prod.*` a read nothing notices, which is a leak introduced while closing a false positive.",
+  "why": "The exemption belongs to the pattern ARGUMENT alone, identified by its token OFFSET. Dropping the offset test exempts every operand of a statement that has a pattern token, and `grep -n STRIPE prod.*` becomes a read nothing notices - a leak introduced while closing a false positive. `grep -e 'x\\.env' .env` stays green beside it, because a flag-supplied pattern leaves the offset at -1: that is the control proving this row scores the offset test and not regex handling in general.",
   "file": "keyless_hooks/checks/file_read.py",
-  "find": "                                   expand_globs=(not in_code and cand != skip_glob))",
-  "replace": "                                   expand_globs=(not in_code and not skip_glob))"
+  "find": "            from_pattern = pattern_start >= 0 and tok_start == pattern_start",
+  "replace": "            from_pattern = pattern_start >= 0"
  },
  {
   "id": "M25b-a-flag-supplied-pattern-still-skips",
@@ -211,10 +211,10 @@
  },
  {
   "id": "M30-heredoc-bodies-are-commands",
-  "why": "A heredoc body is blanked for act detection. Scanning the RAW command for operands reads the body as statements, because strip_heredocs leaves the newlines and statements() then cuts at every prose line. A commit message quoting `.env` becomes a refused read.",
+  "why": "A heredoc body is blanked for act detection. Taking the RAW command as the base for operand scanning reads the body as statements, because `strip_heredocs` preserves the newlines and `statements()` then cuts at every prose line. The arm it reds is a false-positive one: a `git commit -F -` whose message quotes a credential read is refused, so an ordinary commit is blocked with nothing being read anywhere.",
   "file": "keyless_hooks/checks/file_read.py",
-  "find": "    base = strip_heredocs(cmd)\n    texts = [base, expand_local_assignments(base), flatten_substitutions(base)]\n    texts.extend(substitution_payloads(base))",
-  "replace": "    texts = [cmd, expand_local_assignments(cmd), flatten_substitutions(cmd)]\n    texts.extend(substitution_payloads(cmd))"
+  "find": "    base = strip_heredocs(cmd)",
+  "replace": "    base = cmd"
  },
  {
   "id": "M31-arguments-count-as-assignments",
@@ -386,9 +386,9 @@
  },
  {
   "id": "M58-unresolvable-means-absent",
-  "why": "Turns a failure to RESOLVE back into a failure to BLOCK. A path holding an unexpanded substitution cannot be resolved by a hook that holds no model of shell state, and reporting that as 'the file is not there' allows the read. 'I could not look' and 'there is nothing here' are the same empty answer from a filesystem test and only one of them is safe.",
+  "why": "Turns a failure to RESOLVE back into a failure to BLOCK on the Read path. A path holding an unexpanded substitution cannot be resolved by a hook that holds no model of shell state, and reporting that as 'the file is not there' allows the read. 'I could not look' and 'there is nothing here' are the same empty answer from a filesystem test and only one of them is safe. The four-line anchor is deliberate: a byte-near sibling on the Grep path differs only in the tool name, so a shorter anchor would not discriminate.",
   "file": "keyless_hooks/checks/file_read.py",
-  "find": "        return (\"deny\", _deny_text(path, pattern, [], \"unresolvable path\", \"Read\"),\n                {\"path\": path[:120], \"pattern\": pattern, \"names\": 0})",
+  "find": "        return (\"deny\", _deny_text(path, pattern, [], \"unresolvable path\", \"Read\",\n                                   provenance),\n                {\"path\": path[:120], \"pattern\": pattern, \"names\": 0,\n                 \"origin\": protection.origin})",
   "replace": "        return None"
  },
  {
@@ -1195,6 +1195,13 @@
   "file": "tests/mutate.py",
   "find": "    if digest_after == digest_before:\n        return False, \"the digest did not move (%s): nothing landed\" % digest_before[:12]\n",
   "replace": "    if find in after and find != mutation[\"replace\"]:\n        return False, \"find text survived the write\"\n"
+ },
+ {
+  "id": "M148-an-ambiguous-anchor-is-not-a-defect",
+  "why": "The resolution census, which is the only thing in `tests/run.py` that can see a spec row that has stopped pointing at anything. Accepting a count above one leaves the AMBIGUOUS half unguarded, and that half is the one that hides: an ambiguous row scores nothing exactly as a dead row does, and the cheap repair is to lengthen the anchor until it resolves - which aims it at whichever occurrence the author had in mind and reports green over whatever the other occurrence never had. One such row was a real escape. The arm it reds by name is `a row resolving twice is reported AMBIGUOUS, with its count`, and it reds that one alone, so the row scores the strictness and not the census.",
+  "file": "tests/mutate.py",
+  "find": "        if count != 1:",
+  "replace": "        if count == 0:"
  },
  {
   "id": "MR1-every-head-runs-elsewhere",
