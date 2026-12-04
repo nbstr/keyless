@@ -392,6 +392,13 @@
   "replace": "        return None"
  },
  {
+  "id": "M149-grep-unresolvable-means-absent",
+  "why": "Turns a failure to RESOLVE back into a failure to BLOCK on the GREP path, where M58-unresolvable-means-absent covers only the Read one. The two branches are byte-near and differ in the tool name alone, so a refactor rewriting one and leaving the other is the shape that opens this with the whole gate green. Deleting it allows a Grep over a protected file whose path this process cannot expand -- 'I could not look' reported as 'there is nothing here'. It reds exactly one arm, `KL-FILE Grep on an unresolvable path denies` in test_contract.py, which flips deny to silent; the two `unresolvable alone does not deny` rows beside it stay green, which is what makes that arm a statement about the conjunction rather than about any path this process cannot expand. The four-line anchor is required and not stylistic: the Read sibling differs only in the tool name, and the continuation line alone resolves three times in this file.",
+  "file": "keyless_hooks/checks/file_read.py",
+  "find": "        return (\"deny\", _deny_text(path, pattern, [], \"unresolvable path\", \"Grep\",\n                                   provenance),\n                {\"path\": path[:120], \"pattern\": pattern, \"names\": 0,\n                 \"origin\": protection.origin})",
+  "replace": "        return None"
+ },
+ {
   "id": "M59-braces-are-content",
   "why": "Counts a JSON document's structure lines against its key/value ratio. A nested `.json` runs about one brace line to every two key lines, which drags it under the threshold on punctuation alone \u2014 so every `.json` in the protected list reported `names: 0`, which is most of that list. The PEM property the ratio exists for is unaffected either way: a private key's body is base64, not punctuation.",
   "file": "keyless_hooks/secretpaths.py",

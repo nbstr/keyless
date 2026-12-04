@@ -62,6 +62,26 @@ def run():
     s.check("KL-FILE Read on an unresolvable path denies",
             drive(read("$SECRETS_DIR/.env", cwd=root), env=home).kind, "deny")
 
+    # The same trap on the sibling tool, which had nothing watching it. A Grep
+    # whose path cannot be resolved is a Grep this process cannot describe, and
+    # allowing it is the Read defect above on the other half of the check.
+    s.check("KL-FILE Grep on an unresolvable path denies",
+            drive({"hook_event_name": "PreToolUse", "tool_name": "Grep",
+                   "tool_input": {"pattern": "key", "path": "$SECRETS_DIR/.env"},
+                   "cwd": root, "session_id": "test-session"}, env=home).kind, "deny")
+
+    # CONTROL for both arms above: unresolvability ALONE does not deny. Each
+    # branch fires on protected AND unresolvable, so a path nothing protects and
+    # an ALLOWED look-alike must stay silent even though neither can be resolved.
+    # Without this, an arm asserting `deny` on an unexpandable string would pass
+    # just as well against a check that refused every path it could not expand.
+    for p in ("$SECRETS_DIR/notes.md", "$SECRETS_DIR/.env.example"):
+        s.check("KL-FILE unresolvable alone does not deny: %s" % p,
+                drive({"hook_event_name": "PreToolUse", "tool_name": "Grep",
+                       "tool_input": {"pattern": "key", "path": p},
+                       "cwd": root, "session_id": "test-session"}, env=home).kind,
+                "silent")
+
     # The courtesy half: the refusal says WHICH credentials the session was
     # reaching for. Both halves had to be fixed for this to work — the tilde, and
     # a key/value ratio that counted a JSON file's brace lines against it and so
