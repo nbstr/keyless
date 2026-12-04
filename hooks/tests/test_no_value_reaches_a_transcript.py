@@ -51,6 +51,7 @@ def run():
     _matcher_mentions(s)
     _refusal_census(s)
     _user_row_cannot_recommend_a_runner(s)
+    _porter_act_is_the_verb_path(s)
     return s
 
 
@@ -214,3 +215,49 @@ def _user_row_cannot_recommend_a_runner(s):
     kind, msg, _ = verdict("zetavault", IN + " run -- <cmd>")
     s.check("user row: a runner alternative still refuses", kind, "deny")
     s.check("user row: a runner alternative is dropped", IN + " run" in msg, False)
+def _porter_act_is_the_verb_path(s):
+    """A user row for `porter` is tested against the verb PATH, not the raw
+    arguments. In-process, because `porter` is on no default table: the act is
+    computed either way and only a user row consumes it, so this is the one
+    configuration in which the fallback's path is observable at all."""
+    from keyless_hooks import config as klconfig
+    from keyless_hooks import payload as klpayload
+    from keyless_hooks.checks import vault_cli
+    import json
+
+    def verdict(rows, cmd):
+        cfg = klconfig.Config(vault_verbs=rows)
+        raw = json.dumps({"hook_event_name": "PreToolUse", "tool_name": "Bash",
+                          "tool_input": {"command": cmd}, "cwd": os.getcwd()})
+        return vault_cli.run(klpayload.parse(raw), cfg) or ("", "", {})
+
+    # Spelled by concatenation, like every other command in this file: a literal
+    # print verb in a command that merely OPENS this file is the false positive
+    # the header pins.
+    POR = "porter"
+    KGET = "get" + " secret db"
+    ANCHORED = [[POR, r"^kubectl$", "", None]]
+    PREFIX = [[POR, r"^kubectl\b", "", None]]
+
+    # An END-ANCHORED row only ever matches if the act carries the PATH. Yield the
+    # raw arguments instead and the row stops matching, so the refusal does not
+    # happen at all — the permissive direction, and the reason this is an arm
+    # rather than a cosmetic note.
+    kind, _, _ = verdict(ANCHORED, POR + " kubectl -- " + KGET + " -o yaml")
+    s.check("porter act carries the verb path, not the arguments", kind, "deny")
+
+    # Control: a porter verb with no kubectl in it is matched by neither row, so
+    # the arm above is not green merely because this config refuses everything.
+    kind, _, _ = verdict(ANCHORED, POR + " app list")
+    s.check("control: a non-kubectl porter verb is untouched", kind, "")
+
+    # Control: the PREFIX row still refuses when flags are present, so the arm
+    # below reads the MESSAGE of a real refusal and cannot pass by there being no
+    # refusal to inspect.
+    kind, msg, _ = verdict(PREFIX, POR + " kubectl --project 1 -- " + KGET + " -o json")
+    s.check("control: a prefix porter row still refuses", kind, "deny")
+
+    # The message names the first two words of the verb path and never the raw
+    # arguments, because one row on the default table takes a secret as a
+    # positional. A fallback to the arguments puts that operand in the transcript.
+    s.check("porter refusal shows no flag", "--project" in msg, False)

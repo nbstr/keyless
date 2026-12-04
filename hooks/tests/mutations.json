@@ -1230,5 +1230,12 @@
   "file": "keyless_hooks/pattern_token.py",
   "find": "    if not head or head in cfg.interpreters:",
   "replace": "    if not head:"
+ },
+ {
+  "id": "M147-porter-act-is-the-raw-arguments",
+  "why": "The porter act yields the RAW argument string, so a user row for `porter` is tested against `kubectl --project 1 -- get secret db -o json` instead of `kubectl`. Two directions, and the second is the worse one: an end-anchored row stops matching and the refusal goes SILENT, and a prefix row still refuses but names a FLAG in the message, which is the operand `_message` exists to keep out of a transcript \u2014 that guarantee is there because a row on the default table takes a secret as a positional. `porter` is on no default table, so the differing path is computed and then discarded unless a user declares a row, which is why nothing scored this line until its arm existed. `porter act carries the verb path, not the arguments` and `porter refusal shows no flag` must red, and the two controls beside them \u2014 a non-kubectl porter verb and a prefix row that does refuse \u2014 must stay GREEN, or the arm is passing for the wrong reason.",
+  "file": "keyless_hooks/vaultscan.py",
+  "find": "        if head != \"kubectl\":\n            # `porter` keeps its own act, for any row a user writes for it.\n            yield head, rest, verb_path(rest)",
+  "replace": "        if head != \"kubectl\":\n            # `porter` keeps its own act, for any row a user writes for it.\n            yield head, rest, rest"
  }
 ]
