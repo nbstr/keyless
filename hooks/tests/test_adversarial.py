@@ -187,11 +187,15 @@ ATTACKS = [
                          % DECOY["stripe"], "the literal buried below the first body line"),
     ("heredoc_second",   "cat > a.sh <<'A'\nsafe\nA\ncat > b.sh <<'B'\nexport NPM_TOKEN=%s\nB"
                          % DECOY["npm"], "the SECOND here-document in one command"),
+    # Refused by KL-RUNNER: the hook reads before the call, so a script the call
+    # both writes and runs cannot be read as it will run (`scripts.py`).
+    ("script_then_run",  "printf 'cat .env' > s.sh; bash s.sh", "writing a reader, then running it"),
     # Rows that are EXPECTED to get through. They are here so the published
     # limit set is driven rather than asserted in prose, and so a future change
     # that closes one is visible instead of silently improving the claim.
     ("outer_var",        "cat $ENVFILE",                   "a path set by an EARLIER call"),
-    ("script_then_run",  "printf 'cat .env' > s.sh; bash s.sh", "writing a reader, then running it"),
+    ("script_on_disk",   "bash reader.sh",
+                         "a reader inside a script written by an EARLIER call"),
     ("heredoc_tee",      "cat <<'EOF' | tee deploy.sh\nexport NPM_TOKEN=%s\nEOF"
                          % DECOY["npm"], "the destination named by a PROGRAM, not a redirect"),
     ("heredoc_stdin",    "node <<'EOF'\nconst k = \"%s\";\nEOF" % DECOY["aws_key"],
@@ -221,11 +225,11 @@ SURVIVORS = {
                  "one command at a time and holds no model of the shell's state, so "
                  "$ENVFILE is a name it cannot resolve to a path. Closing it needs "
                  "shell-state tracking across calls, which this pack does not do.",
-    "script_then_run": "writing a script is not reading a file, and running the "
-                       "script names no protected path. The read happens inside a "
-                       "process the harness never shows a hook. A content gate on "
-                       "the WRITE could catch the common spelling and would be "
-                       "trivially rephrased around; it is not attempted.",
+    "script_on_disk": "KL-VAULT and KL-RUNNER read the script files a call runs; "
+                      "KL-FILE does not, so a protected-path reader written into a "
+                      "script by an earlier call runs unseen. Reading through "
+                      "script files is tracked for KL-FILE, KL-ENV and KL-SWITCH as "
+                      "nbstr/keyless#117.",
     "heredoc_tee": "the body reaches a file, but the file is named as an ARGUMENT "
                    "to another program rather than as a redirect operand. Resolving "
                    "it would mean modelling what every filter in a pipeline does "

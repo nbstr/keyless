@@ -4,19 +4,25 @@ KL-VAULT and KL-RUNNER ask the same question of a command — which vault binary
 does it invoke, with which subcommand — and differ only in the table they look
 the answer up in. So the answer is computed here, once, from every text
 `executed.command_texts` says the shell will run, plus the child command each
-`keyless run … --` hands its process. The help exemption and the verb-path rule
+`keyless run … --` hands its process, the body of each `alias` the call defines,
+the call with its own literal variables substituted (`X=<vault>; $X …`), and the
+text of every script FILE it runs (`scripts.py`), followed to a bound. The help exemption and the verb-path rule
 live here for the same reason: a gate that disagreed with its sibling about what
 `--help` means would refuse a manual page one of them had already cleared.
 """
+
+import re
 
 from .bindings import literal_bindings, resolve
 from .executed import command_texts
 from .kubectl import (HEADS as KUBECTL_HEADS, kubectl_args, kubectl_path,
                       opaque_substitutions)
-from .shellview import (head_of, rest_after_head, statement_spans, statements,
-                        tokens, words)
+from .scripts import Reading, scripts_in
+from .shellview import (expand_local_assignments, head_of, rest_after_head,
+                        statement_spans, statements, tokens, unquote, words)
 
-__all__ = ["is_help", "verb_path", "per_config", "acts"]
+__all__ = ["is_help", "verb_path", "per_config", "acts", "located_acts",
+           "unread_scripts"]
 
 
 _HELP_FLAGS = frozenset(["--help", "-h", "-?", "help"])
@@ -138,44 +144,161 @@ def _keyless_run_tail(stmt):
     return ""
 
 
-def _texts(cmd, cfg):
-    """Every command line this tool call runs, keyless-run children included."""
+# How many script FILES deep `_texts` follows: a script run by the call is depth
+# one, a script that script runs is depth two. `scripts.py` carries the debt.
+_SCRIPT_DEPTH = 3
+
+
+def _alias_bodies(stmt):
+    """The command text each `alias name='…'` in this statement defines.
+
+    An alias body is a command line the shell runs wherever the name is used —
+    in zsh, on the next line of the same call — so it is scanned as one.
+    """
+    if head_of(stmt) != "alias":
+        return []
+    out = []
+    rest = rest_after_head(stmt)
+    for a, b in words(rest):
+        tok = rest[a:b]
+        eq = tok.find("=")
+        if eq > 0 and not tok.startswith("-"):
+            body = unquote(tok[eq + 1:])
+            if body.strip():
+                out.append(body)
+    return out
+
+
+def _texts(cmd, cfg, cwd=None, reading=None):
+    """[(text, origin)] — every command line this tool call runs.
+
+    `origin` is None for a text inside the call itself and the PATH of the
+    script file for a text read out of one, so a refusal can say where the act
+    it refuses actually sits. Script files are read only when `reading` is
+    given; its `unread` collects the ones the shell would run and this could not
+    read as they will run.
+    """
     out = []
     seen = set()
-    pending = [cmd]
+    pending = [(cmd, None, cwd, 0)]
     while pending and len(out) < _DELEGATION_LIMIT:
-        for text in command_texts(pending.pop(0), cfg.interpreters):
+        top, origin, where, depth = pending.pop(0)
+        for text in command_texts(top, cfg.interpreters):
             if text in seen:
                 continue
             seen.add(text)
-            out.append(text)
+            out.append((text, origin))
             for stmt in statements(text):
                 tail = _keyless_run_tail(stmt)
                 if tail:
-                    pending.append(tail)
+                    pending.append((tail, origin, where, depth))
+                for body in _alias_bodies(stmt):
+                    pending.append((body, origin, where, depth))
+            # The call's OWN literal variables only. Substituted into a script —
+            # hundreds of lines reusing one name for unrelated values — a value
+            # carrying a quote unbalances the text, and prose inside a later
+            # string lands in command position: measured, `pass the served URL`
+            # read as the `pass` vault verb.
+            expanded = expand_local_assignments(text) if origin is None else text
+            if expanded != text:
+                pending.append((expanded, origin, where, depth))
+            if reading is not None and depth < _SCRIPT_DEPTH:
+                for body, path, at in scripts_in(text, where, reading,
+                                                 outer=origin is None,
+                                                 origin=origin):
+                    pending.append((body, path, at, depth + 1))
     return out
+
+
+# A shell function definition: `name()` or `function name`. Inside a script a
+# statement headed by a name the script defines runs the FUNCTION — keyless's own
+# `verify.sh` defines `pass()` and calls `pass "suite size …"`, which read as the
+# `pass` vault verb the moment scripts were scanned.
+_FUNCTION_DEF = re.compile(
+    r"(?m)^[ \t]*(?:function[ \t]+([A-Za-z_][\w.:-]*)|([A-Za-z_][\w.:-]*)[ \t]*\(\))")
+
+
+def _defined_functions(texts):
+    out = set()
+    for text, origin in texts:
+        if origin is None:
+            continue
+        for m in _FUNCTION_DEF.finditer(text):
+            out.add(m.group(1) or m.group(2))
+    return out
+
+
+def _calls_function(stmt, functions):
+    """True when this statement's FIRST word is a function the scripts define.
+
+    The first word, never the absorbed head: `command pass …`, `builtin`, `exec`,
+    `env`, a path or a leading backslash all bypass a function and reach the
+    binary, so each of those keeps its act.
+    """
+    toks = tokens(stmt)
+    return bool(toks) and toks[0] in functions
+
+
+# One scan per tool call, shared by KL-VAULT and KL-RUNNER: reading the scripts
+# is file I/O, and both gates must see the SAME files — a script edited between
+# two reads must not clear one gate and not the other. Keyed on the payload and
+# config OBJECTS, held, for the reason `per_config` gives.
+_SCAN = {}
+
+
+def _scan(payload, cfg):
+    if _SCAN.get("payload") is payload and _SCAN.get("cfg") is cfg:
+        return _SCAN["acts"], _SCAN["reading"]
+    found = []
+    reading = Reading()
+    if payload.event == "PreToolUse" and payload.tool == "Bash":
+        cmd = payload.command
+        if cmd and cmd.strip():
+            texts = _texts(cmd, cfg, payload.cwd or None, reading)
+            functions = _defined_functions(texts)
+            for text, origin in texts:
+                skip = functions if origin is not None else frozenset()
+                for act in _text_acts(text, skip):
+                    found.append(act + (origin,))
+    _SCAN.clear()
+    _SCAN.update(payload=payload, cfg=cfg, acts=found, reading=reading)
+    return found, reading
+
+
+def located_acts(payload, cfg):
+    """(head, rest, verb path, origin) — `acts`, with the script file each act
+    was read from, or None when it sits in the tool call itself."""
+    return list(_scan(payload, cfg)[0])
+
+
+def unread_scripts(payload, cfg):
+    """[(path, reason)] — script files this Bash call would run and that could
+    not be read as they will run: "oversize", or "written" by the same call."""
+    return list(_scan(payload, cfg)[1].unread)
 
 
 def acts(payload, cfg):
     """(head, rest, verb path) for every statement this Bash call runs whose
     head could be a vault binary. Help invocations are dropped here, for every
     binary in both tables — a manual page is documentation, never a value."""
-    if payload.event != "PreToolUse" or payload.tool != "Bash":
-        return
-    cmd = payload.command
-    if not cmd or not cmd.strip():
-        return
-    for text in _texts(cmd, cfg):
-        for stmt in statements(text):
-            head = head_of(stmt)
-            if not head or head in KUBECTL_HEADS:
-                continue
-            rest = rest_after_head(stmt)
-            if is_help(rest):
-                continue
-            yield head, rest, verb_path(rest)
-        for act in _kubectl_acts(text):
-            yield act
+    for head, rest, path, _origin in _scan(payload, cfg)[0]:
+        yield head, rest, path
+
+
+def _text_acts(text, functions=frozenset()):
+    out = []
+    for stmt in statements(text):
+        if functions and _calls_function(stmt, functions):
+            continue
+        head = head_of(stmt)
+        if not head or head in KUBECTL_HEADS:
+            continue
+        rest = rest_after_head(stmt)
+        if is_help(rest):
+            continue
+        out.append((head, rest, verb_path(rest)))
+    out.extend(_kubectl_acts(text))
+    return out
 
 
 def _kubectl_acts(text):

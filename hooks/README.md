@@ -59,8 +59,8 @@ than a retry or a question.
 | id | fires on | verdict |
 |---|---|---|
 | `KL-FILE` | a file whose content is a credential — `.env`, `~/.aws/credentials`, `~/.ssh/id_*`, `.npmrc`, `.claude.json`, … | **rewrite** on `Read`, **deny** on `Bash`/`Grep` |
-| `KL-VAULT` | a vault CLI verb that prints plaintext, across 16 stores | **deny** |
-| `KL-RUNNER` | a vendor runner — `infisical run`, `op run`, `pass-cli run`, `doppler run`, `railway run` — which hands the store's values to a child whose output nothing filters | **deny** |
+| `KL-VAULT` | a vault CLI verb that prints plaintext, across 16 stores — typed, or inside a script file the call runs | **deny** |
+| `KL-RUNNER` | a vendor runner — `infisical run`, `op run`, `pass-cli run`, `doppler run`, `railway run` — which hands the store's values to a child whose output nothing filters; also inside any script FILE the call runs (`bash x.sh`, `./x.sh`, `source`, `bash < x.sh`, a `make` target, an `npm run` script, nested to three files), and a script the call cannot be cleared on: larger than 256 KiB, or written by the same call that runs it | **deny** |
 | `KL-ENV` | an environment dump — `env`, `printenv`, `set`, `export -p`, and the whole-environment object reaching a printer or serialiser inside an interpreter | **rewrite** when bare, **deny** when it captures |
 | `KL-ENVVAR` | a credential-named variable being echoed | **warn** |
 | `KL-ASSIGN` | a credential literal typed into a shell assignment — `export X=…`, `X=… cmd` | **deny** |
@@ -608,7 +608,7 @@ other direction.
 |---|---|
 | `echo .env \| xargs cat` | the operand reaches the reader through a pipe at run time; no static view of the command text contains it as an operand of `cat` |
 | `cat $ENVFILE`, where the variable was set by an **earlier** call | the hook sees one command at a time and holds no model of shell state, so that name cannot be resolved to a path |
-| `printf 'cat .env' > s.sh; bash s.sh` | writing a script is not reading a file, and running it names no protected path. The read happens inside a process no hook is shown |
+| `bash reader.sh`, where an **earlier** call wrote `cat .env` into it | `KL-VAULT` and `KL-RUNNER` read the script files a call runs; `KL-FILE` does not yet (nbstr/keyless#117). Writing and running it in ONE call is refused, because the hook reads before the call and cannot see what will run |
 | a value the agent already holds in context | nothing here can un-see something. `KL-SEEN` reports it and cannot redact it — `PostToolUse` has no redaction channel |
 | `cat <<'EOF' \| tee f` | the body reaches a file, but the file is named as an ARGUMENT to another program rather than as a redirect operand. Resolving it means modelling what every filter in a pipeline does with its arguments — `tee`, `sponge`, `dd of=`, a script of your own |
 | `node <<'EOF'` carrying a literal | the body is a program, a query or a manifest on standard input, and no file is named at all. Reported rather than refused: refusing a body fed to an interpreter would refuse ordinary work, and there is no file to remove the value from |

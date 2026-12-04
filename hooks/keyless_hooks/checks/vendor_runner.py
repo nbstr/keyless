@@ -12,11 +12,16 @@ streams, the value's encodings, and a value split across writes. The recipes
 below, which both vault gates end their refusals on, answer what the agent was
 actually asking — is it set, how long, is it the same in two places — with a
 verdict and never a value.
+
+A runner written into a FILE the call runs — `bash x.sh`, `./x.sh`, `source`,
+`make`, `npm run` — is the same act one indirection away, and is refused the same
+way; the refusal names the file. A script the call both WRITES and runs is
+refused too: the hook reads before the call, so it cannot see what will run.
 """
 
 import re
 
-from ..vaultscan import acts, per_config
+from ..vaultscan import located_acts, per_config, unread_scripts
 
 
 CHECK = "KL-RUNNER"
@@ -56,11 +61,17 @@ def run(payload, cfg):
     output reaches the transcript unfiltered, so the leak is whatever the child
     prints — and a presence check spelled `${VAR:-ABSENT}` prints the value.
     """
-    for head, _rest, path in acts(payload, cfg):
+    for head, _rest, path, origin in located_acts(payload, cfg):
         pattern = runner_hit(head, path, cfg)
         if pattern:
-            return ("deny", _runner_message(head),
-                    {"binary": head, "pattern": pattern})
+            extra = {"binary": head, "pattern": pattern}
+            if origin:
+                extra["script"] = origin
+            return ("deny", _runner_message(head, origin), extra)
+    unread = unread_scripts(payload, cfg)
+    if unread:
+        path, _reason = unread[0]
+        return ("deny", _written_message(path), {"written": path})
     return None
 
 
@@ -87,14 +98,32 @@ RECIPES = (
     "the person running the session.")
 
 
-def _runner_message(binary):
+def _runner_message(binary, origin=None):
+    where = ""
+    if origin:
+        where = ("It is in %s, which this command runs — a runner inside a "
+                 "script is the same act as one typed here.\n\n" % origin)
     return (
         "[%s] `%s run` spawns a command with this store's values in its "
         "environment and passes the command's output straight into this "
         "transcript. Whatever the command prints lands here in plaintext — a "
         "debug line, an error that quotes its config, or a presence check spelled "
         "`${VAR:-unset}`, which prints the value whenever it is set. Refused.\n\n"
-        "%s\n\n"
+        "%s%s\n\n"
         "The person running this session can change the rule in "
         "~/.config/keyless/hooks.json, which is not writable from inside a session."
-        % (CHECK, binary, RECIPES))
+        % (CHECK, binary, where, RECIPES))
+
+
+def _written_message(path):
+    return (
+        "[%s] This command writes %s and runs it in the same call. This gate reads "
+        "every script a command runs, to refuse a vendor runner inside one — "
+        "`infisical run`, `op run` and their siblings, which pass a store's values "
+        "to a child whose output reaches this transcript unfiltered — and it reads "
+        "before the call, so it would see the file as it was, not as it will run. "
+        "Refused.\n\n"
+        "Write the file in one call and run it in the next; it is read then, like "
+        "any other script. A script that needs a secret runs under keyless:\n"
+        "    keyless run -s <NAME> -- <the command that needs it>"
+        % (CHECK, path))

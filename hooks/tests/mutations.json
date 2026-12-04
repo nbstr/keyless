@@ -108,8 +108,8 @@
   "id": "M16-verb-path-is-the-raw-arguments",
   "why": "The generic act yields the RAW argument string, so an end-anchored row (`^secrets$`, `^config$`, `^variables$`) stops matching the moment a flag is present and the print verb goes SILENT. The failure direction is the permissive one: the end-anchored rows fail OPEN under this mutation, so `infisical secrets --env prod get DB_URL` goes from deny to silent. `KL-VAULT fires: infisical secrets --env prod get DB_UR` must red. M17-flags-never-truncate-the-path reds that same arm from a DIFFERENT line \u2014 `verb_path`'s own body rather than this yield \u2014 so the two rows cover different trees and an identical kill set is not identical discriminating power. Anchored on the preceding `continue` rather than on `if is_help(rest):`, which is M19-help-exemption-swallows-everything's whole anchor and would kill both rows on one edit.",
   "file": "keyless_hooks/vaultscan.py",
-  "find": "                continue\n            yield head, rest, verb_path(rest)",
-  "replace": "                continue\n            yield head, rest, rest"
+  "find": "            continue\n        out.append((head, rest, verb_path(rest)))",
+  "replace": "            continue\n        out.append((head, rest, rest))"
  },
  {
   "id": "M17-flags-never-truncate-the-path",
@@ -129,8 +129,8 @@
   "id": "M19-help-exemption-swallows-everything",
   "why": "The opposite direction of M18, and the more dangerous one: an exemption that always fires disables all fourteen stores at once while the table still looks populated and every row still compiles.",
   "file": "keyless_hooks/vaultscan.py",
-  "find": "            if is_help(rest):",
-  "replace": "            if True or is_help(rest):"
+  "find": "        if is_help(rest):\n            continue\n        out.append(",
+  "replace": "        if True or is_help(rest):\n            continue\n        out.append("
  },
  {
   "id": "M20-refusal-echoes-the-arguments",
@@ -1060,8 +1060,8 @@
   "id": "M139-kubectl-acts-never-yielded",
   "why": "The wiring: `_kubectl_acts` is the only place a kubectl statement becomes an act. Unhooking it silences every kubectl row while the table still looks populated.",
   "file": "keyless_hooks/vaultscan.py",
-  "find": "        for act in _kubectl_acts(text):\n            yield act",
-  "replace": "        pass"
+  "find": "    out.extend(_kubectl_acts(text))",
+  "replace": "    pass"
  },
  {
   "id": "M140-kubectl-secret-not-first",
@@ -1265,5 +1265,243 @@
   "file": "tests/mutate.py",
   "find": "        except SyntaxError as exc:\n            unparsable.append((mutation[\"id\"], \"%s at line %s\" % (exc.msg, exc.lineno)))",
   "replace": "        except SyntaxError:\n            pass"
+ },
+ {
+  "id": "MS1-interpreter-operand-ignored",
+  "why": "The interpreter's script operand is the measured walk-past itself: `bash /tmp/x.sh`. Dropping it must red the planted-bypass arm.",
+  "file": "keyless_hooks/scripts.py",
+  "find": "        if kind == \"file\":\n            return [(word, False)]",
+  "replace": "        if False:\n            return [(word, False)]"
+ },
+ {
+  "id": "MS2-path-run-directly-ignored",
+  "why": "`./x.sh` hands the shell a file with no interpreter word in front of it. `fires: ./FILE` must red.",
+  "file": "keyless_hooks/scripts.py",
+  "find": "    return [(raw, True)] if \"/\" in raw else []",
+  "replace": "    return []"
+ },
+ {
+  "id": "MS3-source-ignored",
+  "why": "`source`/`.` read a file into the running shell. `fires: source FILE` must red.",
+  "file": "keyless_hooks/scripts.py",
+  "find": "    if head in (\"source\", \".\"):",
+  "replace": "    if head in (\"source-never\",):"
+ },
+ {
+  "id": "MS4-stdin-redirect-ignored",
+  "why": "`bash < x.sh` puts the script on stdin, where no operand names it. `fires: bash < FILE` must red.",
+  "file": "keyless_hooks/scripts.py",
+  "find": "        redirected = _stdin_file(stmt)",
+  "replace": "        redirected = None"
+ },
+ {
+  "id": "MS5-cat-pipe-ignored",
+  "why": "`cat x.sh | bash` is the pipe spelling of the same stdin. `fires: cat FILE | bash` must red.",
+  "file": "keyless_hooks/scripts.py",
+  "find": "        return [(w, False) for w in _piped_from_cat(text, view, spans, idx)]",
+  "replace": "        return []"
+ },
+ {
+  "id": "MS6-any-shebang-is-shell",
+  "why": "A path-run file is shell only by its `#!` line. Calling every shebang shell reads Python as shell, and `silent: a python script run by path` must red.",
+  "file": "keyless_hooks/scripts.py",
+  "find": "        return prog in SHELLS",
+  "replace": "        return True"
+ },
+ {
+  "id": "MS7-no-shebang-is-not-run",
+  "why": "A text file with no `#!` is run by the shell as `sh`. Treating it as a binary must red `fires: a path run directly with no #! line`.",
+  "file": "keyless_hooks/scripts.py",
+  "find": "    return b\"\\0\" not in head_bytes",
+  "replace": "    return False"
+ },
+ {
+  "id": "MS8-comments-not-blanked",
+  "why": "A comment quoting a runner in backticks, with a `;`, is prose. Without the blanking its backticks read as a substitution: `silent: a script that only MENTIONS a runner` must red.",
+  "file": "keyless_hooks/scripts.py",
+  "find": "    return blank_comments(raw.decode(\"utf-8\", \"replace\"))",
+  "replace": "    return raw.decode(\"utf-8\", \"replace\")"
+ },
+ {
+  "id": "MS9-parse-only-runs",
+  "why": "`bash -n` parses and runs nothing. Reading its operand refuses a syntax check: `silent: parse only, nothing runs` must red.",
+  "file": "keyless_hooks/scripts.py",
+  "find": "            if tok[0] == \"-\" and \"n\" in letters:\n                return \"none\", \"\"",
+  "replace": "            if False:\n                return \"none\", \"\""
+ },
+ {
+  "id": "MS10-valued-option-is-the-script",
+  "why": "`-o pipefail` consumes `pipefail`. Without the skip the option value is read as the script and the real one is missed: `fires: bash with a valued option before FILE` must red.",
+  "file": "keyless_hooks/scripts.py",
+  "find": "            skip = letters[-1:] in (\"o\", \"O\")",
+  "replace": "            skip = False"
+ },
+ {
+  "id": "MS11-cd-not-followed",
+  "why": "`cd sub && bash only-here.sh` runs sub/only-here.sh. Resolving against the call's cwd alone finds nothing: `fires: cd to a literal dir, then a relative script` must red.",
+  "file": "keyless_hooks/scripts.py",
+  "find": "            cwd = _cd(stmt, cwd)",
+  "replace": "            pass"
+ },
+ {
+  "id": "MS12-unquoted-c-word-ignored",
+  "why": "`bash -c ./x.sh` runs ./x.sh, and a quoted-only payload scan never sees an unquoted word. `fires: an unquoted -c word naming the script` must red.",
+  "file": "keyless_hooks/scripts.py",
+  "find": "        if kind == \"inline\":\n            return [(word, True)]",
+  "replace": "        if False:\n            return [(word, True)]"
+ },
+ {
+  "id": "MS13-fifo-opened",
+  "why": "A FIFO must never be opened: `open()` blocks and the hook hangs. With every path called regular, `silent: a FIFO, which must never be opened` hangs past the harness timeout, which is a red.",
+  "file": "keyless_hooks/scriptpaths.py",
+  "find": "        return stat.S_ISREG(os.stat(path).st_mode)",
+  "replace": "        return True"
+ },
+ {
+  "id": "MS16-scripts-unwired",
+  "why": "The wiring: `scripts_in` is the only place a script file becomes a text to scan. Unhooking it reopens the planted bypass.",
+  "file": "keyless_hooks/vaultscan.py",
+  "find": "                for body, path, at in scripts_in(text, where, reading,",
+  "replace": "                for body, path, at in [] if True else scripts_in(text, where, reading,"
+ },
+ {
+  "id": "MS17-nested-scripts-not-followed",
+  "why": "A script that runs a script is depth two. Stopping at depth one must red `fires: a script that runs a script`.",
+  "file": "keyless_hooks/vaultscan.py",
+  "find": "            if reading is not None and depth < _SCRIPT_DEPTH:",
+  "replace": "            if reading is not None and depth < 1:"
+ },
+ {
+  "id": "MS18-alias-bodies-unread",
+  "why": "An alias body is a command line the shell runs under another name. `fires: an alias body` must red.",
+  "file": "keyless_hooks/vaultscan.py",
+  "find": "                for body in _alias_bodies(stmt):",
+  "replace": "                for body in []:"
+ },
+ {
+  "id": "MS19-literal-variables-unexpanded",
+  "why": "`X=<runner binary>; $X run` names the binary through a literal variable. `fires: a variable standing for the binary` must red.",
+  "file": "keyless_hooks/vaultscan.py",
+  "find": "            if expanded != text:",
+  "replace": "            if False:"
+ },
+ {
+  "id": "MS20-refusal-hides-the-script",
+  "why": "A refusal for a runner inside a file must say which file, or the reader is told to stop typing a command they never typed. `planted bypass: the refusal names the script` must red.",
+  "file": "keyless_hooks/checks/vendor_runner.py",
+  "find": "    if origin:\n        where = (",
+  "replace": "    if False:\n        where = ("
+ },
+ {
+  "id": "MS21-npm-unwired",
+  "why": "`npm run X` runs package.json's scripts.X through the shell. `fires: npm run SCRIPT` must red.",
+  "file": "keyless_hooks/scripts.py",
+  "find": "            out.extend(npm_lines(stmt, head, cwd))",
+  "replace": "            pass"
+ },
+ {
+  "id": "MS22-npm-hooks-skipped",
+  "why": "npm runs `preX` before X. `fires: npm run SCRIPT whose pre-hook runs it` must red.",
+  "file": "keyless_hooks/manifests.py",
+  "find": "    for key in (\"pre\" + name, name, \"post\" + name):",
+  "replace": "    for key in (name,):"
+ },
+ {
+  "id": "MS23-npm-reads-every-script",
+  "why": "Only the named script runs. Reading every script refuses `npm run build` for a sibling's runner: `silent: npm run SCRIPT that does not run it` must red.",
+  "file": "keyless_hooks/manifests.py",
+  "find": "    for key in (\"pre\" + name, name, \"post\" + name):",
+  "replace": "    for key in scripts:"
+ },
+ {
+  "id": "MS24-make-unwired",
+  "why": "`make T` runs T's recipe through the shell. `fires: make TARGET whose recipe runs it` must red.",
+  "file": "keyless_hooks/scripts.py",
+  "find": "            out.extend(make_lines(stmt, cwd))",
+  "replace": "            pass"
+ },
+ {
+  "id": "MS25-make-prerequisites-skipped",
+  "why": "make builds a target's prerequisites first. `fires: make TARGET whose PREREQUISITE runs it` must red.",
+  "file": "keyless_hooks/manifests.py",
+  "find": "        pending.extend(prereqs)",
+  "replace": "        pass"
+ },
+ {
+  "id": "MS26-make-reads-every-target",
+  "why": "Only the named target and its prerequisites run. Reading every rule refuses `make build` for `release`'s runner: `silent: make TARGET that does not run it` must red.",
+  "file": "keyless_hooks/manifests.py",
+  "find": "    pending = list(targets) or ([first] if first else [])",
+  "replace": "    pending = list(rules)"
+ },
+ {
+  "id": "MS27-written-in-call-ignored",
+  "why": "A call that writes a script and runs it is read before the write, so it sees the old file or none. `written: a heredoc writes a script, then it runs` must red.",
+  "file": "keyless_hooks/scripts.py",
+  "find": "            if outer and _written(stmts, idx, path):",
+  "replace": "            if False:"
+ },
+ {
+  "id": "MS28-every-program-writes",
+  "why": "The closed set of non-writers is what keeps `chmod +x x.sh && ./x.sh` silent. Calling every head a writer must red `written silent: chmod, then run an existing script`.",
+  "file": "keyless_hooks/scripts.py",
+  "find": "        writer = head not in _NON_WRITERS",
+  "replace": "        writer = True"
+ },
+ {
+  "id": "MS29-redirect-target-not-a-write",
+  "why": "`cat > x.sh <<EOF` writes through a REDIRECT under a head that only reads. Without the redirect arm `written: a heredoc writes a script, then it runs` must red.",
+  "file": "keyless_hooks/scripts.py",
+  "find": "                if target and resolve(target, at) == path:\n                    return True",
+  "replace": "                if False:\n                    return True"
+ },
+ {
+  "id": "MS30-running-twice-is-a-write",
+  "why": "Running the same script twice is two runs. Without the skip the second run reads as a write: `written silent: the same script run twice` must red.",
+  "file": "keyless_hooks/scripts.py",
+  "find": "        if resolve(_raw_head(stmt), at) == path:\n            # Running the same file again is a run, not a write.\n            continue",
+  "replace": "        if False:\n            continue"
+ },
+ {
+  "id": "MS31-script-writes-read-as-the-calls",
+  "why": "A script read out of a file was read whole before anything ran; its own writes are not the tool call's. Applying the write-then-run arm to script text refused a dispatcher that writes and sources its own state file live on 2026-12-04, on a call that wrote only a log. `written silent: a script that writes and sources its own file, the call only a log` must red.",
+  "file": "keyless_hooks/vaultscan.py",
+  "find": "                                                 outer=origin is None,",
+  "replace": "                                                 outer=True,"
+ },
+ {
+  "id": "MS32-execute-bit-ignored",
+  "why": "The shell refuses to run a path without the execute bit. Ignoring it read a quoted data path in a heredoc as a script; `precision: a file without the execute bit is not run by path` must red.",
+  "file": "keyless_hooks/scripts.py",
+  "find": "        if not executable(path):\n            return None",
+  "replace": "        if False:\n            return None"
+ },
+ {
+  "id": "MS33-script-dir-idioms-unresolved",
+  "why": "`cd \"$(dirname \"${BASH_SOURCE[0]}\")/..\"` is static inside a script read from a known path. Without it the sourced library is never read: `precision: $(dirname ${BASH_SOURCE[0]}) resolves` must red.",
+  "file": "keyless_hooks/scripts.py",
+  "find": "    text = _script_dir(text, origin)",
+  "replace": "    pass"
+ },
+ {
+  "id": "MS34-functions-not-shadowing",
+  "why": "A script calling its own `pass()` runs the function. Without the shadowing it reads as the `pass` vault verb: `precision: a call to a function the scripts define is not the vault verb` must red.",
+  "file": "keyless_hooks/vaultscan.py",
+  "find": "                skip = functions if origin is not None else frozenset()",
+  "replace": "                skip = frozenset()"
+ },
+ {
+  "id": "MS35-shadow-by-absorbed-head",
+  "why": "`command pass \u2026` reaches the binary past any function. Testing the absorbed head instead of the first word lets a wrapper hide the verb: `precision: `command <verb>` bypasses the function and is still refused` must red.",
+  "file": "keyless_hooks/vaultscan.py",
+  "find": "    return bool(toks) and toks[0] in functions",
+  "replace": "    return head_of(stmt) in functions"
+ },
+ {
+  "id": "MS36-script-variables-substituted",
+  "why": "Substituting a script's own variables into its text unbalances quotes wherever a value carries one, and prose in a later string reads as a command \u2014 measured as the `pass` vault verb on two real scripts. `precision: a script's own variables are not substituted into its text` must red.",
+  "file": "keyless_hooks/vaultscan.py",
+  "find": "            expanded = expand_local_assignments(text) if origin is None else text",
+  "replace": "            expanded = expand_local_assignments(text) if True else text"
  }
 ]

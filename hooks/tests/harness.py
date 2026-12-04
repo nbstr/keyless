@@ -171,6 +171,8 @@ def fixtures():
     _write(os.path.join(root, ".env.example"),
            "DATABASE_URL=postgres://user:password@localhost/db\nSTRIPE_KEY=sk_test_xxx\n")
     _write(os.path.join(root, "README.md"), "Copy .env.example to .env and fill it in.\n")
+    # A reader written by an EARLIER call: the adversarial `script_on_disk` row.
+    _write(os.path.join(root, "reader.sh"), "cat .env\n")
     _write(os.path.join(root, "id_ed25519"),
            "-----BEGIN OPENSSH PRIVATE KEY-----\n"
            "b3BlbnNzaC1rZXktdjEAAAAABG5vbmUAAAAEbm9uZQAAAAAAAAABAAAAMwAAAAtzc2gt\n"
