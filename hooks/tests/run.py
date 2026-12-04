@@ -23,6 +23,7 @@ import test_failopen  # noqa: E402
 import test_false_positive  # noqa: E402
 import test_install  # noqa: E402
 import test_latency  # noqa: E402
+import test_mutate  # noqa: E402
 import test_no_value_reaches_a_transcript  # noqa: E402
 import test_publication  # noqa: E402
 import test_shell_grammar  # noqa: E402
@@ -41,6 +42,7 @@ MIN_CHECKS = {
     "test_install": 8,
     "test_latency": 4,
     "test_latency_controls": 10,
+    "test_mutate": 24,
     "test_no_value_reaches_a_transcript": 50,
     "test_publication": 30,
     "test_shell_grammar": 40,
@@ -53,6 +55,7 @@ def main():
     layers = [test_contract, test_false_positive, test_failopen,
               test_adversarial, test_shell_grammar, test_daemon_advice,
               test_install, test_publication, test_switch,
+              test_mutate,
               test_no_value_reaches_a_transcript, test_act_not_word,
               test_latency.CONTROLS]
     if not fast:

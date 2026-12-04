@@ -1202,5 +1202,12 @@
   "file": "keyless_hooks/checks/shell_assign.py",
   "find": "        found = fingerprint.scan('%s=\"%s\"' % (name, literal), limit=8)",
   "replace": "        pass"
+ },
+ {
+  "id": "M146-the-landing-proof-reverts-to-the-find-text",
+  "why": "The landing proof decides whether every other row in this file produced evidence at all. Phrased as a search for the find text it is false by construction for any mutation whose `replace` CONTAINS its `find`: a correct write leaves that text exactly where it was, so the driver reports NOT APPLIED about a mutation it had applied perfectly and discards the result \u2014 rendering identically to a DEAD ANCHOR. M111-runner-table-refuses-keyless is additive and was thrown away that way. tests/test_mutate.py holds the arms that must notice, and this mutant must red the additive ones by name.",
+  "file": "tests/mutate.py",
+  "find": "    if digest_after == digest_before:\n        return False, \"the digest did not move (%s): nothing landed\" % digest_before[:12]\n",
+  "replace": "    if find in after and find != mutation[\"replace\"]:\n        return False, \"find text survived the write\"\n"
  }
 ]
