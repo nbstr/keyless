@@ -45,6 +45,33 @@ FILE_QUOTED_GLOB_PASSES = [
     "python3 -c \"import re; re.findall('.*', s)\"",
 ]
 
+# The same expansion withheld, for the one reason the rows above cannot reach.
+# Every row above is QUOTED, so `shellglob.keeps_glob` already answers it: the
+# shell left the pattern alone and no program on the statement globs its own
+# arguments. These are UNQUOTED — this shell really does expand `.n*`, and
+# `keeps_glob` says so — and what withholds the expansion is `in_code` in
+# `checks/file_read`, keyed on the statement's head being an interpreter.
+#
+# Why these must pass: `ssh host ls .n*` lists the REMOTE directory and
+# `kubectl exec pod -- ls .n*` lists the container's. Whatever the local shell
+# makes of `.n*`, no local file is opened by either, and `ls` prints names and
+# no content on either machine. Matching the expansion against this cwd's
+# `.npmrc` refuses a call that reads nothing, here or there.
+#
+# Two heads rather than one on purpose: the rule is a property of the
+# interpreter LIST, and a later change that special-cases `ssh` and forgets
+# `kubectl` would leave one of them passing. Their kill sets are otherwise the
+# same, which is the cost of that.
+#
+# The literal half is NOT withheld, and FILE_GLOB_STILL_DENIES carries the
+# proof: `ssh host cat .npmrc` names a protected path as TEXT under the same
+# head and is still refused. So these rows are about the EXPANSION and not
+# about whether an interpreter head is looked at at all.
+FILE_REMOTE_GLOB_PASSES = [
+    "ssh deploy@host ls -la .n*",
+    "kubectl exec pod -- ls .n*",
+]
+
 FILE_GLOB_STILL_DENIES = [
     "cat .*",
     "cat .n*",
@@ -64,6 +91,13 @@ FILE_GLOB_STILL_DENIES = [
     "bash -c 'bash -c \"cat .n*\"'",
     # and the literal match never depended on expansion
     "cat '.npmrc'",
+    # nor on the head. An interpreter head withholds the GLOB expansion and
+    # nothing else, so a protected path spelled as text under one is still a
+    # read. These are the controls for FILE_REMOTE_GLOB_PASSES above: without
+    # them, silence there is indistinguishable from an interpreter statement
+    # nobody looks at.
+    "ssh host cat .npmrc",
+    "kubectl exec pod -- cat .npmrc",
 ]
 
 
@@ -191,7 +225,8 @@ def _post(output, root):
             "session_id": "test-session"}
 
 
-EXPECTED_CHECKS = (len(FILE_QUOTED_GLOB_PASSES) + len(FILE_GLOB_STILL_DENIES)
+EXPECTED_CHECKS = (len(FILE_QUOTED_GLOB_PASSES) + len(FILE_REMOTE_GLOB_PASSES)
+                   + len(FILE_GLOB_STILL_DENIES)
                    + len(VAULT_RAW_PASSES) + len(VAULT_RAW_STILL_DENIES)
                    + len(VAULT_RAW_BOUND_PASSES) + len(VAULT_RAW_BOUND_STILL_DENIES)
                    + len(SEEN_PASSES) + len(SEEN_STILL_WARNS)
@@ -214,6 +249,10 @@ def run():
     for cmd in FILE_QUOTED_GLOB_PASSES:
         s.check("KL-FILE passes a glob the shell never expands: %s" % cmd[:60],
                 drive(bash(cmd, cwd=cwd)).kind, "silent")
+    for cmd in FILE_REMOTE_GLOB_PASSES:
+        s.check("KL-FILE passes a glob whose head runs it on another "
+                "filesystem: %s" % cmd[:60], drive(bash(cmd, cwd=cwd)).kind,
+                "silent")
     for cmd in FILE_GLOB_STILL_DENIES:
         s.check("KL-FILE still denies: %s" % cmd[:60],
                 drive(bash(cmd, cwd=cwd)).kind, "deny")

@@ -545,7 +545,27 @@ def run():
             # The name says nothing and the value says everything. A check keyed
             # on the variable's name is silent here, which is the whole argument
             # for keying on the value instead.
-            ("uninformative name", "export FOO=%s" % DECOY["github_pat"])):
+            ("uninformative name", "export FOO=%s" % DECOY["github_pat"]),
+            # The row above with the vendor PREFIX spliced. All three marks are
+            # removed by the shell before the value exists, so `gh''p_`,
+            # `gh""p_` and `gh\p_` set exactly what `ghp_` sets, and
+            # `literal_part` has to collapse them for the vendor pattern to see
+            # a prefix at all.
+            #
+            # The uninformative NAME is what makes these discriminating. On a
+            # credential-named variable the name-keyed rule catches the same
+            # literal whether or not the marks were collapsed, so the verdict
+            # cannot see the collapse; `FOO` gives that rule nothing, the vendor
+            # shape is the only route to a finding, and without the collapse
+            # these are SILENT. The row above is the control — same value, no
+            # marks, refused either way — so a check that merely denies
+            # everything cannot pass the four together.
+            ("quote-spliced vendor prefix",
+             "export FOO=gh''p_%s" % DECOY["github_pat"][4:]),
+            ("double-quote-spliced vendor prefix",
+             'export FOO=gh""p_%s' % DECOY["github_pat"][4:]),
+            ("backslash-spliced vendor prefix",
+             "export FOO=gh\\p_%s" % DECOY["github_pat"][4:])):
         s.check("KL-ASSIGN fires: %s" % label, drive(bash(cmd)).kind, "deny")
 
     # silent when the value is a REFERENCE — the usage this pack asks for
@@ -584,6 +604,15 @@ def run():
     s.check_in("KL-ASSIGN teaches the inner command to read the variable",
                "--variable %GITHUB_TOKEN --expand-header", v.message)
     s.check_in("KL-ASSIGN names argv as where an argument leaks", "argv", v.message)
+
+    # On a credential-NAMED variable the splice above survives as a refusal —
+    # the name-keyed rule reaches the same literal — so the verdict is blind to
+    # the collapse there and the SHAPE is what is not. `gh''p_<body>` is the
+    # github pattern or it is nothing; reported as `named_credential` it means
+    # the marks were still in the value when `fingerprint` read it.
+    v = drive(bash("export GH_TOKEN=gh''p_%s" % DECOY["github_pat"][4:]))
+    s.check_in("KL-ASSIGN reads a spliced vendor prefix as the VENDOR shape",
+               "Shape(s) matched: github_pat", v.message)
 
     # ── KL-WRITE: rewrite, never refuse ─────────────────────────────────────
     for label, literal in (("github", DECOY["github_pat"]), ("aws", DECOY["aws_key"]),
