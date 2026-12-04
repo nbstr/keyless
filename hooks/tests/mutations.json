@@ -1251,5 +1251,12 @@
   "file": "keyless_hooks/vaultscan.py",
   "find": "        if head != \"kubectl\":\n            # `porter` keeps its own act, for any row a user writes for it.\n            yield head, rest, verb_path(rest)",
   "replace": "        if head != \"kubectl\":\n            # `porter` keeps its own act, for any row a user writes for it.\n            yield head, rest, rest"
+ },
+ {
+  "id": "M150-a-quoted-pattern-need-not-carry-a-backslash",
+  "why": "`is_unmistakable_regex` drops every candidate carved from the pattern token, literal match included, and the BACKSLASH test is the whole of its safety argument: a token that reaches the program carrying a backslash opens a file whose NAME holds that backslash, never the protected path the fragment spells. Without the test any wholly quoted pattern token earns the drop, and `grep EMAIL= '/tmp/e2e.env'` \u2014 where `positional_span` skips `EMAIL=` as an assignment and the FILE is then identified as the pattern \u2014 is a credential read silently allowed. The direction is a LEAK, not a false positive, which is why no existing row reaches it: `M24` forces `pattern_start` to -1 and returns False at the `start < 0` guard, switching the mechanism OFF, and the ALLOW rows already catch that direction. `unit: quoted, no backslash is not`, `unit: double-quote escape the shell removes is not` and the integration arm `still refuses: grep EMAIL= '/tmp/e2e.env'` red; those two units appear in no other row's kill set.",
+  "file": "keyless_hooks/pattern_token.py",
+  "find": "            return received is not None and \"\\\\\" in received",
+  "replace": "            return received is not None"
  }
 ]

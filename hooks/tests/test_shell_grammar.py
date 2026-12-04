@@ -68,6 +68,7 @@ REFUSE = [
     # `e2e.env`; a quoted regex never shields a real file operand beside it, nor
     # one supplied through a flag.
     "grep EMAIL= e2e\\.env",
+    "grep EMAIL= '/tmp/e2e.env'",
     "grep 'x\\.env' .env",
     "grep -e 'x\\.env' .env",
     "grep -n 'a\\|b' prod.env",
