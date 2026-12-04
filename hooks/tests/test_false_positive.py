@@ -337,6 +337,68 @@ FILE_FALSE_POSITIVES = [
     # every value and KL-ENV refuses it correctly.
 ]
 
+# A glob the shell DOES expand, under a head that runs it HERE. These run in
+# `regex-cwd`, which holds `.npmrc` and `notes.txt`, so `.n*` names exactly one
+# protected file and no allowed look-alike can clear the candidate.
+#
+# The pairing with FILE_REMOTE_FS_GLOB_PASSES below is the whole arm: the glob,
+# the argument position and — for `deploy.sh` — the program are held CONSTANT,
+# and only the head moves. So what is asserted is the FILESYSTEM the head runs
+# on, not the shape of the glob, and a rule that keyed on the glob instead would
+# red one list or the other.
+#
+# `shellglob.REMOTE_FS` is the withholding set and these heads are not on it. A
+# whole-interpreter-list withholding silences every row here while leaving every
+# row below green, which is the one wrong rule the two lists exist to separate.
+FILE_TRUE_POSITIVES_REGEX_CWD = [
+    # First positional: the interpreter opens the match and executes it.
+    "python3 .n*",
+    # `node` as well as `python3`, because these two are also on `pattern_tools`
+    # and `pattern_token.pattern_token_start` is what refuses them the pattern
+    # exemption. One head cannot show that clause is reached for the list.
+    "node .n*",
+    # `make` is NOT on `pattern_tools`, so this row holds with that clause gone —
+    # the cure must not rest on it alone.
+    "make .n*",
+    # Not the first positional. The glob is argv to a LOCAL script, which is the
+    # same read as `cat .n*` one level of indirection along.
+    "bash deploy.sh .n*",
+    # A QUOTED glob, left alone by this shell and expanded by `find`, handed to a
+    # local interpreter by `-exec`. `keeps_glob` answers True on `own_head`, so a
+    # rule reading only unquoted words would miss it.
+    "find . -name '.n*' -exec python3 {} +",
+]
+
+# The same expansion, withheld — because the head runs on a filesystem this cwd
+# does not describe. `ssh host deploy.sh .n*` runs the REMOTE `deploy.sh`,
+# `docker run … cat .n*` the container's `cat`, and `kubectl cp` reads the pod's
+# own path. This shell really does expand `.n*`, and what it produces is a NAME
+# sent elsewhere rather than a file opened here.
+#
+# `docker` and `kubectl` are both named: the rule is a property of the
+# `REMOTE_FS` list, and a change that special-cases `ssh` and forgets one of the
+# other two leaves a row passing on its own.
+#
+# No row here repeats a string asserted in another suite, so each is this file's
+# own evidence. FILE_REMOTE_FS_LITERAL_CONTROL is what stops the list reading as
+# "KL-FILE gave up on these heads".
+FILE_REMOTE_FS_GLOB_PASSES = [
+    "ssh host deploy.sh .n*",
+    "docker run -it img cat .n*",
+    "kubectl cp .n* pod:/x",
+]
+
+# Control: the same three commands with the glob spelled as a LITERAL. Each is
+# still refused, so the silence above is about the EXPANSION and not about these
+# heads being skipped. Without this the list above passes identically if KL-FILE
+# stops looking at a remote head at all.
+FILE_REMOTE_FS_LITERAL_CONTROL = [
+    "ssh host deploy.sh .npmrc",
+    "docker run -it img cat .npmrc",
+    "kubectl cp .npmrc pod:/x",
+]
+
+
 # The genuine saves, by measured operand — the majority of the real denies, and
 # every one must stay refused: a fix for the `.*` class that quietly opens these has
 # traded a credibility problem for a leak. Driven with HOME pointed at the fixture
@@ -1057,6 +1119,12 @@ EXPECTED_CHECKS = (len(SAFE) + len(PREFIX_REFUSES) + 1 + 3 * len(HELP_CONTROL)
                    + 2 * len(ARGV_SECRET)
                    + len(FILE_FALSE_POSITIVES_REGEX_CWD)
                    + len(FILE_FALSE_POSITIVES) + len(FILE_TRUE_POSITIVES)
+                   # a glob this shell expands: denied for a local head, allowed
+                   # for one reading another filesystem, and the literal control
+                   # that keeps the allow from reading as a skipped head
+                   + len(FILE_TRUE_POSITIVES_REGEX_CWD)
+                   + len(FILE_REMOTE_FS_GLOB_PASSES)
+                   + len(FILE_REMOTE_FS_LITERAL_CONTROL)
                    # escaped metacharacters: silent, then the genuine separators
                    # that must still deny, then the splitter control (2 each)
                    + len(ESCAPED_SEPARATOR_FALSE_POSITIVES)
@@ -1170,6 +1238,16 @@ def run():
     for cmd in FILE_FALSE_POSITIVES:
         s.check("KL-FILE allows: %s" % cmd[:48],
                 drive(bash(cmd, cwd=root), env=home).kind, "silent")
+    # a glob this shell expands, judged by WHOSE filesystem the head reads
+    for cmd in FILE_TRUE_POSITIVES_REGEX_CWD:
+        s.check("KL-FILE denies a local glob: %s" % cmd[:48],
+                drive(bash(cmd, cwd=regex_cwd), env=home).kind, "deny")
+    for cmd in FILE_REMOTE_FS_GLOB_PASSES:
+        s.check("KL-FILE allows a remote glob: %s" % cmd[:48],
+                drive(bash(cmd, cwd=regex_cwd), env=home).kind, "silent")
+    for cmd in FILE_REMOTE_FS_LITERAL_CONTROL:
+        s.check("remote control: the literal still denies: %s" % cmd[:48],
+                drive(bash(cmd, cwd=regex_cwd), env=home).kind, "deny")
 
     # ── KL-FILE: the genuine saves, by measured operand ──────────────────────
     for cmd in FILE_TRUE_POSITIVES:

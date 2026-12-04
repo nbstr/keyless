@@ -49,8 +49,9 @@ FILE_QUOTED_GLOB_PASSES = [
 # Every row above is QUOTED, so `shellglob.keeps_glob` already answers it: the
 # shell left the pattern alone and no program on the statement globs its own
 # arguments. These are UNQUOTED — this shell really does expand `.n*`, and
-# `keeps_glob` says so — and what withholds the expansion is `in_code` in
-# `checks/file_read`, keyed on the statement's head being an interpreter.
+# `keeps_glob` says so — and what withholds the expansion is `remote_fs` in
+# `checks/file_read`, keyed on the statement's head running on a filesystem this
+# cwd does not describe (`shellglob.REMOTE_FS`).
 #
 # Why these must pass: `ssh host ls .n*` lists the REMOTE directory and
 # `kubectl exec pod -- ls .n*` lists the container's. Whatever the local shell
@@ -59,14 +60,14 @@ FILE_QUOTED_GLOB_PASSES = [
 # `.npmrc` refuses a call that reads nothing, here or there.
 #
 # Two heads rather than one on purpose: the rule is a property of the
-# interpreter LIST, and a later change that special-cases `ssh` and forgets
+# `REMOTE_FS` LIST, and a later change that special-cases `ssh` and forgets
 # `kubectl` would leave one of them passing. Their kill sets are otherwise the
 # same, which is the cost of that.
 #
 # The literal half is NOT withheld, and FILE_GLOB_STILL_DENIES carries the
 # proof: `ssh host cat .npmrc` names a protected path as TEXT under the same
 # head and is still refused. So these rows are about the EXPANSION and not
-# about whether an interpreter head is looked at at all.
+# about whether a remote head is looked at at all.
 FILE_REMOTE_GLOB_PASSES = [
     "ssh deploy@host ls -la .n*",
     "kubectl exec pod -- ls .n*",
@@ -91,10 +92,10 @@ FILE_GLOB_STILL_DENIES = [
     "bash -c 'bash -c \"cat .n*\"'",
     # and the literal match never depended on expansion
     "cat '.npmrc'",
-    # nor on the head. An interpreter head withholds the GLOB expansion and
+    # nor on the head. A REMOTE head withholds the GLOB expansion and
     # nothing else, so a protected path spelled as text under one is still a
     # read. These are the controls for FILE_REMOTE_GLOB_PASSES above: without
-    # them, silence there is indistinguishable from an interpreter statement
+    # them, silence there is indistinguishable from a remote statement
     # nobody looks at.
     "ssh host cat .npmrc",
     "kubectl exec pod -- cat .npmrc",

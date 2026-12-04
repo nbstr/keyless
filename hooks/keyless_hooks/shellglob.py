@@ -24,8 +24,8 @@ debt: `SELF_GLOBBING` is a fixed list. A program missing from it that globs its
       a call, or a program on this list is found to be missing.
 """
 
-__all__ = ["SELF_GLOBBING", "LOCAL_SHELLS", "shell_globs", "keeps_glob",
-           "runs_local_shell_code", "local_shell_payloads"]
+__all__ = ["SELF_GLOBBING", "LOCAL_SHELLS", "REMOTE_FS", "shell_globs",
+           "keeps_glob", "runs_local_shell_code", "local_shell_payloads"]
 
 from .shellview import head_of, rest_after_head, statements, tokens, unquote, words
 
@@ -47,6 +47,27 @@ SELF_GLOBBING = frozenset([
 # filesystem this cwd says nothing about, so they are not here.
 LOCAL_SHELLS = frozenset(["bash", "sh", "zsh", "dash", "ksh", "mksh", "fish",
                           "csh", "tcsh", "eval"])
+
+
+# Heads that run their argument somewhere this cwd does not describe. A glob in
+# one of their arguments IS expanded by this shell, so the expansion is real —
+# and what it produces is a NAME sent to another filesystem, not a file opened
+# here. `ssh host ls .n*` lists the remote directory and `kubectl exec pod -- ls
+# .n*` lists the container's; matching that expansion against this directory's
+# `.npmrc` refuses a call that reads nothing, on either machine.
+#
+# The complement of `LOCAL_SHELLS` within the interpreter list, by the same
+# argument that keeps these three off it. It is the WITHHOLDING set, so a head
+# missing from it is merely expanded as the shell expands it — the direction that
+# fails toward blocking.
+#
+# debt: `docker` is listed whole, so `docker run -v .e*:/x img` — a LOCAL file
+#       mounted into the container — has its expansion withheld too. That path
+#       is not refused today in its literal spelling either (`docker run -v
+#       .env:/x img` is silent), so the ceiling is the pre-existing one and not
+#       a new gap.
+#       Upgrade trigger: `docker` gains a literal refusal for a mount operand.
+REMOTE_FS = frozenset(["ssh", "docker", "kubectl"])
 
 
 def runs_local_shell_code(head, toks):

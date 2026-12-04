@@ -25,7 +25,7 @@ import time
 from .. import served as served_mod
 from ..secretpaths import is_protected, match_sentence, names_in, resolve
 from ..pattern_token import is_unmistakable_regex, pattern_token_start
-from ..shellglob import keeps_glob, local_shell_payloads
+from ..shellglob import REMOTE_FS, keeps_glob, local_shell_payloads
 from ..shellview import (delegated_head, expand_local_assignments,
                          file_operands_spanned, flatten_substitutions,
                          head_of, statements, strip_heredocs,
@@ -391,15 +391,21 @@ def _scan_statements(text, payload, cfg, view=None):
         # of that shape opens a file whose NAME holds a backslash, which is not
         # the protected file the fragment spells.
         regex_only = is_unmistakable_regex(stmt, pattern_start)
-        # Nothing inside an interpreter's code is glob-expanded HERE, because no
-        # shell expanded it at this level — `python3 -c "re.findall('.*', s)"`
-        # hands the interpreter that string verbatim. The code arrives as a FLAG
-        # value, not a positional, so the rule above cannot reach it.
+        # A glob reaching a head that runs on ANOTHER filesystem is expanded by
+        # this shell and still opens nothing here: `ssh host ls .n*` lists the
+        # remote directory, `kubectl exec pod -- ls .n*` the container's.
+        # `shellglob.REMOTE_FS` carries that argument and the three heads it
+        # covers. The literal match is untouched, so `ssh host cat .npmrc` names
+        # a protected path as TEXT and is refused under the same head.
         #
-        # A local shell's code is globbed by THAT shell, so it is scanned again as
-        # a command of its own — the view built from `local_shell_payloads` above
-        # — where `cat .e*` is an unquoted glob and `./pq.sh '.*'` is not.
-        in_code = head in cfg.interpreters
+        # A LOCAL interpreter is not on that list, and its unquoted glob really
+        # does name a file on this machine: `python3 .n*` opens `.npmrc` and
+        # executes it. Its CODE needs no rule here — a `-c` payload reaches the
+        # program wholly quoted, so `keeps_glob` already answers False for it,
+        # and a local shell's code is scanned again as a command of its own
+        # through `local_shell_payloads`, where `cat .e*` is an unquoted glob and
+        # `./pq.sh '.*'` is not.
+        remote_fs = head in REMOTE_FS
         # A glob the SHELL leaves alone is a literal string to the program,
         # unless the program globs its own arguments — `shellglob` carries the
         # rule and its ceiling. `./pq.sh '{path=~".*webhook.*"}'` hands the
@@ -431,7 +437,7 @@ def _scan_statements(text, payload, cfg, view=None):
             word = body[tok_start:word_of[tok_start]] if tok_start in word_of else ""
             globbed = keeps_glob(word, (own_head, head))
             protection = is_protected(cand, payload.cwd, cfg,
-                                      expand_globs=(not in_code and not from_pattern
+                                      expand_globs=(not remote_fs and not from_pattern
                                                     and globbed))
             if not protection:
                 continue

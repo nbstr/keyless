@@ -23,9 +23,13 @@ def pattern_token_start(stmt, head, cfg):
 
     An INTERPRETER is refused the exemption because its first positional is a
     script path it opens and executes rather than a pattern — it sits on
-    `pattern_tools` for its `-c`/`-e` payload alone. The caller already forces
-    expansion off for interpreters, so today this is belt-and-braces rather than
-    the only thing holding `python3 .env`.
+    `pattern_tools` for its `-c`/`-e` payload alone. This clause is the only
+    thing holding `python3 .n*`: the caller withholds glob expansion for a head
+    that runs on ANOTHER filesystem (`shellglob.REMOTE_FS`) and not for a local
+    interpreter, so without it the first positional of a head on BOTH lists —
+    `python`, `python2`, `python3`, `perl`, `ruby`, `node` — earns the exemption
+    and its glob is never expanded. `python3 .npmrc` is held by the literal
+    match either way, which is why only the GLOB spelling moves.
     """
     if not head or head in cfg.interpreters:
         return -1
