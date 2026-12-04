@@ -1503,5 +1503,12 @@
   "file": "keyless_hooks/vaultscan.py",
   "find": "            expanded = expand_local_assignments(text) if origin is None else text",
   "replace": "            expanded = expand_local_assignments(text) if True else text"
+ },
+ {
+  "id": "M152-a-repeated-full-id-is-not-a-duplicate",
+  "why": "Raises the bar a repeated id has to clear from one row to two, so a full id worn by two rows stops being reported as a duplicate at all. The full id is the only handle this driver has: `--only` resolves a selector against the set of row ids and then keeps EVERY row whose id is in it, so two rows wearing one name are both selected and both printed under that name -- one `caught` and one `ESCAPED`, with nothing left to say which row escaped -- and the results table, the first-failure column, `anchor_census` and `parse_census` all report BY ID as well, so the loss is of the thing every row is named by and not a cosmetic clash. It arrives by the ordinary route rather than by carelessness: rows are appended to the tail of this ledger one at a time, by whoever has been told which `M<n>` is free, and two writers told the same thing both append it. Nothing in the battery asserted uniqueness before this row existed. It reds `a repeated full id is reported BY NAME, with how many rows wear it`, which goes from naming the repeat to reporting nothing, and `every colliding id is reported, each with its own count`, which keeps the deeper collision and drops the shallower one -- two arms, one boundary, and different received values, which is why the values and not the names are the evidence. `a ledger whose full ids are distinct reports no duplicate` beside them stays GREEN, and that is what makes the pair a statement about the boundary rather than about a census that fell over. The arms are FIXTURE arms ABOVE the scope gate on purpose, and for two reasons: a mutation of this census runs in a mutated copy where the live ledger arm below the gate does not run, and the live arm could not refuse it even there, because a census that has stopped reporting repeats passes a ledger that has none.",
+  "file": "tests/mutate.py",
+  "find": "    return {\"duplicates\": sorted((rid, n) for rid, n in counts.items() if n > 1)}",
+  "replace": "    return {\"duplicates\": sorted((rid, n) for rid, n in counts.items() if n > 2)}"
  }
 ]

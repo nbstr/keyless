@@ -278,6 +278,44 @@ def parse_census(spec, read_text):
     return {"unparsable": unparsable, "skipped": skipped}
 
 
+def id_census(spec):
+    """Every row's full id, counted. EXACTLY ONCE, or it is not an identifier.
+
+    `anchor_census` asks whether a row still points at something, and
+    `parse_census` asks whether what it would write is still python. Both of
+    those resolve a row against the SOURCE TREE, which is why both take a
+    reader. This one resolves nothing: a row's id is a property of the ledger
+    alone, so no reader is taken, and asking for one would claim this census
+    reads a file it never opens.
+
+    THE FULL ID IS THE ONLY HANDLE EVERY VERDICT HERE IS REPORTED THROUGH.
+    `--only` resolves a selector against the set of row ids and then keeps
+    EVERY row whose id is in that set, so two rows wearing one name are both
+    selected and both printed under it -- one `caught` and one `ESCAPED`, with
+    nothing left to say which row escaped. The results table, the first-failure
+    column and both censuses above report by id as well, so a repeated id is
+    not a cosmetic clash; it is the loss of the thing every row is named by.
+
+    A LEADING TOKEN IS NOT AN IDENTIFIER AND IS NOT THIS CENSUS'S SUBJECT.
+    Several `M<n>` numbers in this ledger are worn by more than one row, and
+    `KV`, `MR`, `MS` and `N` name FAMILIES of rows rather than rows -- so a
+    census of leading tokens pools a deliberate series name with an accidental
+    number reuse, and would refuse every new member of a family. The act a
+    repeated leading token endangers is selecting by one, and that act is
+    already refused: a bare prefix names no row, so `--only` leaves by the
+    usage code having attempted nothing. What makes that refusal possible is
+    the full id being unique, which is what this census asks.
+
+    Reported BY NAME with the number of rows wearing it, matching the two
+    censuses above. A tally gives a reader nothing to act on, and two ledgers
+    with one count are not one defect.
+    """
+    counts = {}
+    for mutation in spec:
+        counts[mutation["id"]] = counts.get(mutation["id"], 0) + 1
+    return {"duplicates": sorted((rid, n) for rid, n in counts.items() if n > 1)}
+
+
 class _Parser(argparse.ArgumentParser):
     """argparse, with its usage exit moved off a code that means a result.
 

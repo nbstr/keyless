@@ -306,6 +306,48 @@ def run():
     s.check("a row with an ambiguous anchor is left to anchor_census",
             mutate.parse_census(amb, pread), {"unparsable": [], "skipped": []})
 
+    # ---- a full id is the only identifier this driver has, and these fixtures
+    # ---- sit ABOVE the scope gate for the reason the census fixtures do ----
+    #
+    # `--only` resolves a selector against the set of row ids and then keeps
+    # EVERY row whose id is in that set, so two rows wearing one name are both
+    # selected and both printed under it -- one `caught` and one `ESCAPED`, with
+    # nothing left to say which row escaped. The results table and both censuses
+    # above report by id too, so a repeated id is the loss of the handle every
+    # verdict is reported through, and not a cosmetic clash.
+    #
+    # It arrives by the ordinary route rather than by carelessness. Rows are
+    # appended to the tail of this ledger one at a time, by whoever has been
+    # told which `M<n>` is free, and two writers told the same thing both
+    # append it.
+    #
+    # These are FIXTURE arms, above the gate, for TWO reasons and the second is
+    # the one that cannot be fixed by moving the live arm. A mutation of
+    # `id_census` runs in a mutated COPY, where the live arm below the gate does
+    # not run at all. And the live arm could not refuse such a mutation even if
+    # it did run: a census that has stopped reporting repeats passes a ledger
+    # that has none. Only a fixture carrying a PLANTED repeat can refuse it.
+    clean = [{"id": "A"}, {"id": "B"}, {"id": "C"}]
+    s.check("a ledger whose full ids are distinct reports no duplicate",
+            mutate.id_census(clean), {"duplicates": []})
+    # The planted repeat sits LAST on purpose: a census that stops short of the
+    # end -- a sliced loop, a `break` on the first row -- passes a fixture whose
+    # collision is at the front. And the repeat is asserted BY NAME, so an arm
+    # saying merely that something was reported cannot stand in for this one.
+    repeated = [{"id": "A"}, {"id": "B"}, {"id": "C"}, {"id": "B"}]
+    s.check("a repeated full id is reported BY NAME, with how many rows wear it",
+            mutate.id_census(repeated), {"duplicates": [("B", 2)]})
+    # Two collisions at once, one of them three rows deep. A census whose
+    # threshold has moved off a count of two keeps this row's deeper collision
+    # and drops the shallower one, so it reports a PARTIAL answer here and an
+    # EMPTY one above: two different received values out of one boundary, which
+    # is what a kill set recorded as names alone could not have told apart.
+    both = [{"id": "A"}, {"id": "B"}, {"id": "A"},
+            {"id": "C"}, {"id": "A"}, {"id": "B"}]
+    s.check("every colliding id is reported, each with its own count",
+            mutate.id_census(both), {"duplicates": [("A", 3), ("B", 2)]})
+
+
     # ---- the live arms are SCOPED, and the scope is the whole of this cure ----
     #
     # 🚨 `mutate.py` copies `hooks/` ALONE into a temporary directory and runs the
@@ -396,6 +438,31 @@ def run():
                   "find": spec[0]["find"], "replace": "("}],
                 _read)["unparsable"]],
             ["COINED"])
+
+
+    # ---- the same spec, asked whether any full id is worn twice ----
+    #
+    # This is an arm ABOUT THE LEDGER, so it belongs here rather than above the
+    # gate, and the reason is not symmetry with its neighbours. No row in this
+    # ledger mutates the ledger, so the question would be well posed in a
+    # mutated copy today. But the row somebody is most likely to add next is one
+    # that mutates THIS file to plant a repeated id -- and the moment such a row
+    # exists, an arm above the gate reads the ledger the driver has just
+    # mutated, reds correctly and meaninglessly, and the driver scores `caught`
+    # off the exit code alone. Up there this arm would manufacture the exact
+    # hole the gate exists to close.
+    id_report = mutate.id_census(spec)
+    s.check("every spec row's full id is unique - none is worn twice",
+            [rid for rid, _n in id_report["duplicates"]], [])
+    # The arm above is satisfied by a census that enumerated NOTHING, and the
+    # not-empty control above says there was a population without saying this
+    # census reached it. Coining a repeat of the first, middle and last row ids
+    # controls the enumeration at both ends and in between -- the end being
+    # where a new row lands, and where a census that stops short stops looking.
+    probes = sorted({spec[0]["id"], spec[len(spec) // 2]["id"], spec[-1]["id"]})
+    s.check("CONTROL: coined repeats of the first, middle and last ids ARE reported",
+            mutate.id_census(spec + [{"id": p} for p in probes]),
+            {"duplicates": [(p, 2) for p in probes]})
 
     return s
 
