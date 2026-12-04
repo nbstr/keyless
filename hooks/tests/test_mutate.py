@@ -44,6 +44,7 @@ sys.path.insert(0, HERE)
 
 import mutate  # noqa: E402
 from harness import Suite  # noqa: E402
+from test_publication import is_this_repository  # noqa: E402
 
 
 FIXTURE = (
@@ -265,6 +266,51 @@ def run():
     # whatever coverage it never had. One such row was a real escape.
     s.check("a row resolving twice is reported AMBIGUOUS, with its count",
             mutate.anchor_census(twice, read), {"dead": [], "ambiguous": [("TWICE", 2)]})
+
+    # ---- the live arms are SCOPED, and the scope is the whole of this cure ----
+    #
+    # 🚨 `mutate.py` copies `hooks/` ALONE into a temporary directory and runs the
+    # suite FROM that copy, having first applied the row's `find` -> `replace`.
+    # So a census taken below resolves the ledger's anchors against the tree the
+    # driver has just MUTATED, and for any row whose `replace` does not contain
+    # its `find` the mutant has deleted the exact text that row anchors on. The
+    # row is then correctly reported DEAD, this arm reds, the suite exits
+    # non-zero, and because the verdict is derived from that exit code alone,
+    # `caught` becomes TRUE BY CONSTRUCTION.
+    #
+    # Measured over the live ledger: all but two rows destroy their own anchor.
+    # `M111-runner-table-refuses-keyless` and `MR5-a-remote-head-is-not-looked-at`
+    # are the survivors, because each one's `replace` still contains its `find`.
+    # So `ESCAPED` was unreachable for every other row, and a coined mutant whose
+    # only property was being unparsable scored `caught` as well.
+    #
+    # The question is not well posed inside a mutated tree: the answer is "no",
+    # it is correct, and it is meaningless, because the driver deleted that text
+    # on purpose. So the live arms run only where the tree is the real checkout
+    # and say so out loud otherwise. No coverage is lost — a refactor lands in
+    # the real checkout, which is where the pre-commit gate and every ordinary
+    # suite run read this.
+    #
+    # The fixture arms above are deliberately ABOVE this gate, so a mutation can
+    # still reach `anchor_census` itself: `M148-an-ambiguous-anchor-is-not-a-defect`
+    # is killed by the ambiguous fixture arm, and that stays true under this scope.
+    #
+    # A pristine REFERENCE was the obvious alternative and it fails three ways.
+    # There is no git inside the copy, so a HEAD lookup cannot run there at all.
+    # If it could, a HEAD reference cannot see uncommitted work, and orphaning
+    # happens uncommitted — the newest row is both the likeliest to carry a bad
+    # anchor and the one such a reference is blind to. And a pristine snapshot
+    # taken by the driver is a reference minted by the very thing being checked.
+    #
+    # `test_publication` carries the MIRROR of this defect, in this directory,
+    # behind the same predicate and the same visible-skip idiom: there a mutant
+    # reads as SURVIVING when it was merely unreachable. Same cause, opposite
+    # direction, and that one was reasoned about where it was written.
+    if not is_this_repository():
+        # Not a silent skip: a visible row naming why the census did not run.
+        s.check("the live ledger census applies only in the keyless checkout",
+                True, True)
+        return s
 
     # ---- and now the real spec, against the real tree ----
     spec_path = os.path.join(HERE, "mutations.json")
