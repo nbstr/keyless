@@ -1019,6 +1019,58 @@ def run():
         s.check("vendor pattern survives the exemption: %s" % kind,
                 [f.kind for f in fingerprint.scan(text)], [kind])
 
+    # ── a SUBSTITUTION standing beside a LITERAL ────────────────────────────
+    #
+    # `_is_placeholder` removes every `${...}` and `[keyless:...]` from a value
+    # and judges what is LEFT. Judging the value by CONTAINMENT instead clears
+    # any value that merely holds one of those spellings ANYWHERE, so a real
+    # credential concatenated with a substitution is never reported at all —
+    # and the cure cannot be to drop the clearing, because `_PLACEHOLDER` is
+    # anchored to ONE alternative and nothing else clears a value made of
+    # SEVERAL. Both directions are below, which is what pins the predicate
+    # between them.
+    #
+    # Every spelling is at least 12 characters, because `_ASSIGN`'s value class
+    # starts there: a shorter one makes `scan` return nothing because the
+    # pattern never matched, which reads exactly like a value the predicate
+    # cleared. The two INERT rows are the other discriminator — same LENGTH as
+    # the spelling they sit beside, one character away from being it — so a row
+    # that moves names the substitution SPELLING and not the value's size.
+    _SUB = "$" + "{DB_HOSTNAME}"           # 14 characters
+    _INERT_SUB = "xyDB_HOSTNAME}"          # 14 characters, substitutes nothing
+    _MARK = "[" + "keyless:DB_HOST]"       # 17 characters
+    _INERT_MARK = "[" + "keyles5:DB_HOST]"  # 17 characters, marks nothing
+    _SUB2 = "$" + "{DB_PORTNUM}"           # 14 characters, a second one
+    for label, value in (
+            ("substitution appended", DECOY["generic"] + _SUB),
+            ("substitution prepended", _SUB + DECOY["generic"]),
+            ("keyless marker appended", DECOY["generic"] + _MARK),
+            # BETWEEN two substitutions, which is the row a strip whose brace
+            # class is widened to `.*` swallows whole: one greedy match running
+            # from the first `${` to the last `}` takes the credential with it.
+            ("between two substitutions", _SUB + DECOY["generic"] + _SUB2),
+            ("inert tail, same length as the substitution",
+             DECOY["generic"] + _INERT_SUB),
+            ("inert tail, same length as the marker",
+             DECOY["generic"] + _INERT_MARK),
+    ):
+        s.check("a substitution does not clear the literal beside it: %s" % label,
+                [f.kind for f in fingerprint.scan('API_TOKEN="%s"' % value)],
+                ["named_credential"])
+
+    for label, value in (
+            ("one substitution", _SUB),
+            ("TWO substitutions, which no anchored alternative reaches",
+             "$" + "{A_LONG_NAME}" + "$" + "{B_LONG_NAME}"),
+            ("a keyless marker", "[" + "keyless:MY_LONG_TOKEN]"),
+            ("TWO keyless markers, which no anchored alternative reaches",
+             "[" + "keyless:A_LONG_NAME]" + "[" + "keyless:B_LONG_NAME]"),
+            ("a substitution and a residue too short to be a credential",
+             _SUB + "abcde"),
+    ):
+        s.check("a value that is only substitution stays clear: %s" % label,
+                fingerprint.scan('API_TOKEN="%s"' % value), [])
+
     # ── the never-allow invariant ───────────────────────────────────────────
     for payload in (bash("cat .env"), bash("env"), read(os.path.join(root, ".env")),
                     write(os.path.join(root, "o.env"), "T=%s" % DECOY["github_pat"]),

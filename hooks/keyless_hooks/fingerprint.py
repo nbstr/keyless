@@ -238,6 +238,12 @@ _PLACEHOLDER = re.compile(
 _LOOKS_LIKE_PATH = re.compile(r"^(?:\.{0,2}/|~/|[A-Za-z]:\\)")
 _KEY_CHARS = re.compile(r"[A-Za-z0-9_.-]")
 
+# Removed from a value before the floors above judge what is left. `${…}` is the
+# shell and CI spelling of a substitution; `[keyless:NAME]` is this pack's own
+# remediation marker, which `literal_write` writes into a file whose reader
+# expands nothing.
+_SUBSTITUTION = re.compile(r"\$\{[^}]*\}|\[keyless:[^\]]*\]")
+
 # Below this many distinct characters a "credential" is a word, a version string
 # or a hostname. Set from the shortest real credential shapes observed, not from
 # a round number: `sk_test_4eC39Hq` has 12 distinct characters.
@@ -252,7 +258,25 @@ def _is_placeholder(value):
         return True
     if _LOOKS_LIKE_PATH.match(v):
         return True
-    if "[keyless:" in v or "${" in v:
+    stripped = _SUBSTITUTION.sub("", v)
+    if stripped != v and _is_placeholder(stripped):
+        # STRIP, THEN JUDGE. `_PLACEHOLDER` is anchored to ONE alternative, so a
+        # value made of SEVERAL substitutions — `${A}${B}` — matches nothing
+        # above and is cleared here instead. Judging what REMAINS keeps that
+        # case cleared while a real credential CONCATENATED with a substitution
+        # still reports: `<a 36-character secret>${HOST}` leaves the secret
+        # behind, and a secret is what the remainder is judged to be.
+        #
+        # A containment test cannot separate those two, and it fails toward
+        # silence: appending `${X}` to any value at all clears it. Every floor
+        # above applies to the remainder, so a residue that is too short, or
+        # path-shaped, or itself a placeholder word, is cleared for the same
+        # reason it would be cleared standing alone. `_too_plain` is NOT one of
+        # them — `scan` applies it to the whole value, never to the remainder.
+        #
+        # The guard is the recursion's bound as well as its gate: a value with
+        # no substitution in it is judged exactly once, and a value that the
+        # strip changes is strictly shorter than the one it came from.
         return True
     if v.isdigit():
         return True

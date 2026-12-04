@@ -566,8 +566,8 @@ ASSIGN_PROSE = 'export BANNER="db password: ' + 'correct-horse-battery-staple"'
 # obvious spellings are all covered by something else and a test built on one
 # passes whether the blanking is there or not:
 #
-#   $VAR / ${VAR}   `_is_placeholder` returns True for any value containing `${`,
-#                   and separately for a value that IS a `$VAR`. Covered.
+#   $VAR / ${VAR}   `_PLACEHOLDER` matches, anchored, a value that IS a single
+#                   `${VAR}` or a bare `$VAR`. Covered.
 #   value opens $   `_ASSIGN`'s value class excludes `$`, so `NAME=$(…)` never
 #                   reaches a finding at all. Covered.
 #   $( … )          never reaches the scan in one piece: `statement_spans` cuts
@@ -922,8 +922,9 @@ WRITE_NAME_KEYED_UNTOUCHED = [
 # would pass on a check that stopped reading markdown; asserting the AFTER half
 # appears exactly ONCE fails specifically on the collapse, because the defect
 # turns the BEFORE half into a second copy of the AFTER half. The AFTER half is
-# itself immune — it already holds `${`, which `_is_placeholder` clears — so the
-# count moves from 1 to 2 and from nothing else.
+# itself immune — its value is wholly a `${…}` substitution, which
+# `_is_placeholder` clears — so the count moves from 1 to 2 and from nothing
+# else.
 WRITE_COLLAPSE_DOC = ("HANDOFF.md",
                       "The hook rewrote `" + _SELFREF_LINE + "` into `"
                       + _SELFREF_SUB + "`, which is circular under `set -u`.\n")
