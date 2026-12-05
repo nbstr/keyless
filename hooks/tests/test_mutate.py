@@ -236,6 +236,112 @@ def run():
                "no-such-mutation-id", captured)
     s.check_in("the refusal says it is about --only", "--only", captured)
 
+    # -- a ledger whose ids are not identifiers is REFUSED, never measured ---
+    #
+    # The arm just above asserts a refusal that resolves a selector against the
+    # set of row ids. These assert the refusal that must come BEFORE it, because
+    # that set cannot attribute anything once a name is worn twice: `--only`
+    # keeps EVERY row whose id is in it, so both twins are selected and both
+    # printed under one name -- one `caught` and one `ESCAPED` -- with nothing
+    # left to say which row escaped. The results table and the first-failure
+    # column report by id too, so what is lost is the thing every row is named
+    # by. (Not a rendering: `%-32s` pads and does not truncate, so a long id
+    # prints in full. It is the NAME that collides, never the column.)
+    #
+    # `id_census` is driven over fixtures further down and over the live ledger
+    # below the scope gate. NEITHER of those stops the DRIVER measuring a dirty
+    # ledger, which is why these arms exist rather than resting on them:
+    # `--spec` comes from the caller, so a clean ledger in this checkout is no
+    # statement about the ledger this driver was handed. These arms plant their
+    # own.
+    #
+    # THE PRE-EXISTING `--only no-such-mutation-id` ARM ABOVE IS A SECOND, FREE
+    # CONTROL ON THE SAME PROPERTY. It hands in the REAL ledger and asserts a
+    # DIFFERENT refusal's message, so if this check fired over the live ledger
+    # that arm would red. Whoever deletes it should know that is what else it
+    # was holding up.
+    #
+    # `--suite harness.py` and an explicit `--spec` are copied from that arm and
+    # are deliberate: both are refused long before they are used, but a mutation
+    # that deleted this check would otherwise make these arms launch the whole
+    # campaign from INSIDE the campaign, and a recursive battery reads as a hung
+    # suite rather than as a hole found. The `--only` id below names NO ROW for
+    # that same reason, and it buys the ordering as well -- this refusal has to
+    # beat the unknown-selector one, so a selector that is also bad is what
+    # separates a check placed ahead of it from one placed after it.
+    def _planted_spec(root, name, ids):
+        """One throwaway `--spec` carrying exactly these ids, in this order."""
+        path = os.path.join(root, name)
+        with open(path, "w") as fh:
+            json.dump([{"id": rid} for rid in ids], fh)
+        return path
+
+    root = tempfile.mkdtemp(prefix="keyless-mutate-ledger-")
+    try:
+        # ONE id worn twice, beside a row that is worn once. The clean row is
+        # what makes this a census over a population rather than over a ledger
+        # in which everything collides.
+        captured, code = _refusal_of(
+            ["--tree", HERE, "--suite", "harness.py",
+             "--spec", _planted_spec(root, "twin.json",
+                                     ["MX-planted-twin", "MX-worn-once",
+                                      "MX-planted-twin"]),
+             "--only", "no-such-row-beside-a-repeated-id"])
+        s.check("a ledger whose ids are not identifiers leaves by the usage code",
+                code, 64)
+        # The id AND the number of rows wearing it, as ONE needle. A needle for
+        # the id alone is satisfied by a refusal reporting a bare tally, and the
+        # count is what tells a reader whether this is one twin or a family.
+        s.check_in("the refusal names the repeated id and how many rows wear it",
+                   "MX-planted-twin is worn by 2 rows", captured)
+        # Needle neither `--spec` nor `--only`: argparse writes its own usage
+        # line to this same stream ahead of the message, and that line spells
+        # every option this parser takes. A needle for an option NAME is
+        # therefore satisfied by any refusal at all, which is how a message arm
+        # goes vacuous while still reading like one.
+        s.check_in("the refusal says the ledger cannot be MEASURED",
+                   "cannot be measured", captured)
+        s.check("the refusal does not name the row that is worn once",
+                "MX-worn-once" in captured, False)
+
+        # TWO distinct collisions, one of them three rows deep. This is what
+        # refuses a cure reporting only the first collision, and a bar that has
+        # moved off a single pair of twins -- such a cure keeps the deeper
+        # collision and drops the shallower one, so its received value here
+        # differs from the arms above, and that difference is the discrimination
+        # a kill set recorded as names alone cannot carry.
+        captured, code = _refusal_of(
+            ["--tree", HERE, "--suite", "harness.py",
+             "--spec", _planted_spec(root, "two-collisions.json",
+                                     ["MY-three-deep", "MZ-two-deep",
+                                      "MY-three-deep", "MW-worn-once",
+                                      "MY-three-deep", "MZ-two-deep"]),
+             "--only", "no-such-row-beside-two-collisions"])
+        s.check("two collisions at once leave by the usage code", code, 64)
+        s.check_in("the DEEPER collision is named, with its own count",
+                   "MY-three-deep is worn by 3 rows", captured)
+        s.check_in("the SHALLOWER collision is named as well, with its own count",
+                   "MZ-two-deep is worn by 2 rows", captured)
+
+        # THE CONTROL THAT MUST NOT FIRE. A CLEAN ledger handed in the very same
+        # way has to get PAST this refusal and be refused by the next one down,
+        # BY NAME. Without it every arm above is satisfied by a check that
+        # refuses every invocation it is shown.
+        captured, code = _refusal_of(
+            ["--tree", HERE, "--suite", "harness.py",
+             "--spec", _planted_spec(root, "clean.json",
+                                     ["MC-first", "MC-second", "MC-third"]),
+             "--only", "no-such-row-beside-a-clean-ledger"])
+        s.check("CONTROL: a clean ledger reaches the selector check", code, 64)
+        s.check_in("CONTROL: and it is the SELECTOR that refuses it, by name",
+                   "no such mutation id: no-such-row-beside-a-clean-ledger",
+                   captured)
+        s.check("CONTROL: the ledger refusal did not fire over a clean ledger",
+                "is worn by" in captured, False)
+    finally:
+        shutil.rmtree(root, ignore_errors=True)
+
+
 
     # ---- Every spec row's anchor must resolve EXACTLY ONCE in its own file ----
     #

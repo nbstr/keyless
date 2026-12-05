@@ -383,6 +383,33 @@ def main(argv=None):
     except (OSError, ValueError) as exc:
         ap.error("--spec %s is not readable JSON: %s" % (spec_path, exc))
 
+    # THE LEDGER IS JUDGED BEFORE IT IS FILTERED, and both halves of that are
+    # load-bearing. A repeated id ANYWHERE means this ledger's ids are not
+    # identifiers, so filtering first would let a dirty ledger be measured
+    # whenever the selected subset happened to be clean. And the selector check
+    # below resolves `--only` against the set of row ids, which is the very set
+    # that cannot attribute a verdict once a name is worn twice -- so this has
+    # to be the refusal a caller meets first.
+    #
+    # `id_census` carries why a repeated full id is the loss of the handle every
+    # verdict here is reported through. What a census cannot do is stop THIS
+    # driver measuring: the suite's arm over a clean ledger is an arm about this
+    # repository's own ledger, and `--spec` comes from the caller.
+    #
+    # It leaves by the usage code on purpose. The honest sentence is "this
+    # ledger cannot be measured", never "a mutation escaped" -- so exit 1,
+    # which is spent on UNCOVERED, and exit 4, which is spent on a tree whose
+    # baseline would not green, would each render a ledger defect as a result
+    # about a mutation.
+    duplicates = id_census(spec)["duplicates"]
+    if duplicates:
+        ap.error("--spec %s cannot be measured: a full id is the only handle "
+                 "every verdict here is reported through, so an id worn by "
+                 "more than one row is a verdict with nothing to attribute it "
+                 "to -- %s"
+                 % (spec_path, ", ".join("%s is worn by %d rows" % (rid, n)
+                                         for rid, n in duplicates)))
+
     if args.only:
         wanted = set(args.only)
         unknown = sorted(wanted - {mutation["id"] for mutation in spec})
