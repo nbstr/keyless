@@ -86,6 +86,33 @@ it claims to have mutated:
    64   a usage error — a path that is not there, a selector that selects
         nothing. argparse's own 2 is reassigned so an operator's typo can never
         land on a code that means a result
+
+WHAT A ROW'S `why` IS JUDGED BY, which is not the gate a reader reaches for.
+`test_publication.py` holds TWO grammars for one sentence and they disagree:
+
+    --message-file <path>   `claims_in(body.split("\n\n"), ratios=False)` — the
+                            commit-message genre, with the bare-ratio rule OFF
+    the FILE WALK           `prose_of(raw, '<path>')` then `claims_in(units,
+                            ratios=True)`, per whole unit
+
+A ledger's `why` is read by the FILE WALK and never by the message grammar: the
+`.json` branch of `prose_of` collects `why`, `_keylessComment`, `note` and
+`comment`, and hands each to the ratio rule as well as to the provenance rule.
+So a `why` carrying a ratio in figures passes `--message-file` at exit 0 and is
+REFUSED by the gate that actually judges it. The pass is a correct answer to a
+question nobody asked, which is why it reads as clearance rather than as the
+wrong genre — and the refusal then arrives at the end of a long battery, from a
+suite the author was not editing.
+
+Validate a `why` the way the walk does, with a live control that must be refused:
+
+    python3 -c "import sys; sys.path.insert(0, 'tests'); \
+      import test_publication as t; raw = open('tests/mutations.json').read(); \
+      print(t.claims_in(t.prose_of(raw, 'tests/mutations.json'), ratios=True))"
+
+And SPELL EVERY COUNT AS A WORD in a `why`. A numeral of two digits or more
+standing near a provenance word inside one unit is a census claim to that gate,
+and a `why` is exactly where somebody writes how many arms a mutant reds.
 """
 
 import argparse
