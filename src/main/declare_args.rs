@@ -60,7 +60,7 @@ pub(crate) struct DeclareArgs {
     #[arg(long, value_name = "VARIABLE")]
     pub(crate) var: Option<String>,
 
-    /// A sentence for `keyless ls`. Never a value. An empty string removes
+    /// A sentence kept beside the declaration. Never a value. An empty string removes
     /// it; leaving the flag off keeps what was there.
     #[arg(long, value_name = "TEXT")]
     pub(crate) note: Option<String>,

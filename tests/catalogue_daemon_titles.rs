@@ -61,7 +61,7 @@ fn a_field_nobody_could_guess_is_named_after_one_miss_and_carries_no_value() {
     // Stage one. No field view has been fetched yet, and that is the point:
     // reading every item's fields on every rebuild would be one vendor call per
     // item, each a permanent off-machine audit entry.
-    wait_until_served(running.socket(), "DEMO_API_KEY");
+    wait_until_served(running.socket(), "DEMO_API_KEY__PASSWORD");
     assert_eq!(
         support::proton::view_count(&dir),
         0,
@@ -142,11 +142,11 @@ fn an_item_asked_for_by_its_own_title_serves_what_its_minted_name_serves() {
         &["decoy alpha"],
         "{}",
         |_| {},
-        "DECOY_ALPHA",
+        "DECOY_ALPHA__PASSWORD",
     );
 
-    assert_serves_decoy(&registry, "decoy-alpha");
-    assert_serves_decoy(&registry, "DECOY_ALPHA");
+    assert_serves_decoy(&registry, "decoy-alpha__password");
+    assert_serves_decoy(&registry, "DECOY_ALPHA__PASSWORD");
 
     // The audit row carries the name as the caller sent it, not the minted
     // spelling it was looked up under.
@@ -155,9 +155,9 @@ fn an_item_asked_for_by_its_own_title_serves_what_its_minted_name_serves() {
         .lines()
         .map(|line| serde_json::from_str::<serde_json::Value>(line).expect("an audit row is JSON"))
         .find(|row| {
-            row["names"]
-                .as_array()
-                .is_some_and(|names| names.len() == 1 && names[0].as_str() == Some("decoy-alpha"))
+            row["names"].as_array().is_some_and(|names| {
+                names.len() == 1 && names[0].as_str() == Some("decoy-alpha__password")
+            })
         })
         .unwrap_or_else(|| panic!("no audit row names `decoy-alpha` exactly as sent:\n{audit}"));
     assert_eq!(row["decision"].as_str(), Some("allow"), "{row}");
@@ -171,16 +171,16 @@ fn a_declared_name_answers_to_its_items_title() {
         "{}",
         |config| {
             config.secrets.insert(
-                "DEMO_LOGIN".to_owned(),
+                "DEMO_LOGIN__PASSWORD".to_owned(),
                 serde_json::from_str(
                     r#"{"store":"proton","vault":"personal","item":"demo login","field":"password"}"#,
                 )
                 .expect("valid"),
             );
         },
-        "DEMO_LOGIN",
+        "DEMO_LOGIN__PASSWORD",
     );
-    assert_serves_decoy(&registry, "demo-login");
+    assert_serves_decoy(&registry, "demo-login__password");
 }
 
 #[test]
@@ -190,7 +190,7 @@ fn a_title_spelled_field_name_resolves_on_its_first_ask() {
         &["demo api key"],
         &demo_api_key_view(),
         |_| {},
-        "DEMO_API_KEY",
+        "DEMO_API_KEY__PASSWORD",
     );
     assert_serves_decoy(&registry, "demo-api-key__expiry-date");
 }
@@ -202,7 +202,7 @@ fn a_field_name_of_an_existing_item_injects_on_its_first_run() {
         &["demo api key"],
         &demo_api_key_view(),
         |_| {},
-        "DEMO_API_KEY",
+        "DEMO_API_KEY__PASSWORD",
     );
     settle(&dir);
     assert_eq!(
@@ -251,7 +251,7 @@ fn a_name_nothing_mints_is_refused_and_names_the_spelling_it_tried() {
         &["decoy-token"],
         "{}",
         |_| {},
-        "DECOY_TOKEN",
+        "DECOY_TOKEN__PASSWORD",
     );
 
     let refused = registry.resolve("no-such-item");

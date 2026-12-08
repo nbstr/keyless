@@ -21,7 +21,7 @@ it already, that step is a re-read rather than a write.
 
 ```console
 $ printf '%s' 'throwaway-value' | keyless put FIRST_SECRET
-keyless: `FIRST_SECRET` is not declared in your config, so `keyless ls` will not
+keyless: `FIRST_SECRET` is not declared in your config, so `keyless items` will not
 list it and `keyless doctor --probe` will not check it. The value is stored either way.
 stored	FIRST_SECRET	keychain keyless/FIRST_SECRET	keychain (this user, no separate manager exists)
 ```
@@ -127,8 +127,8 @@ Add the name by hand, so `~/.config/keyless/config.json` reads:
 ```
 
 ```console
-$ keyless ls
-FIRST_SECRET	*	-	throwaway, delete me
+$ keyless items
+FIRST_SECRET  address  filled  (keychain)
 
 $ keyless doctor --probe
 keyless 0.1.0   /Users/you/.config/keyless/config.json   1 name(s) declared
@@ -150,7 +150,7 @@ AUDIT
 SCOPE
   ~ scope   unproven   not checked, and never will be
       a name that resolves proves a store answered. It proves nothing about
-      what the credential may DO or WHOSE it is. An `ls` note claiming a scope
+      what the credential may DO or WHOSE it is. A declared note claiming a scope
       is prose; ask the provider to enumerate its own grant, and read that.
 
 0 problem(s). A problem here degrades a run; it never blocks one.

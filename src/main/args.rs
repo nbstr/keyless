@@ -41,9 +41,9 @@ pub(crate) use declare_args::{DeclareArgs, UndeclareArgs};
                   created, and nothing you wrote\n\
                   \x20 init     detect your stores, write a config, and prove one works\n\
                   \x20 doctor   what is proven right now, what is not, and what to do next\n\
-                  \x20 ls       the names you have declared, and where each one points\n\
-                  \x20 items    what a store holds — titles and states, never a value\n\
-                  \x20 fields   the field names on one item — never a value, never a length\n\
+                  \x20 items    the items and addresses you can bind — never a value\n\
+                  \x20 fields   one item's addresses and which are filled — never a value, \
+                  never a length\n\
                   \x20 new      generate a credential and store it, showing it to nobody\n\
                   \x20 put      read a credential on stdin and store it, echoing nothing\n\
                   \x20 declare  point a name at a store, vault, item and field, once the \
@@ -53,7 +53,10 @@ pub(crate) use declare_args::{DeclareArgs, UndeclareArgs};
     after_help = "START HERE\n\
                   \x20 keyless setup                   one command; it names every file it touches\n\
                   \x20 keyless doctor                  is anything wrong, and where\n\
-                  \x20 keyless run -s NAME -- cmd      the only way a value leaves a store\n\n\
+                  \x20 keyless items PREFIX            find the item\n\
+                  \x20 keyless fields ITEM             its addresses, and which are filled\n\
+                  \x20 keyless run -s VAR=ITEM__FIELD -- cmd\n\
+                  \x20                                 the only way a value leaves a store\n\n\
                   IN YOUR WAY?\n\
                   \x20 keyless disable                 asks you to confirm at a terminal, \
                   then the guards stop firing. Your config and your secrets are untouched, \
@@ -91,11 +94,13 @@ pub(crate) struct Cli {
 pub(crate) enum Verb {
     /// Run a command with named secrets in its environment.
     Run(RunArgs),
-    /// List declared secret names. Never prints a value.
+    /// Retired: points at `items`.
+    #[command(hide = true)]
     Ls,
-    /// List the items a store holds. Titles and states, never a value.
+    /// List items and addresses, with their states. Never a value.
     Items(ItemsArgs),
-    /// List the field names on one item. Never a value, never a length.
+    /// List one item's addresses, with their states. Never a value, never a
+    /// length.
     Fields(FieldsArgs),
     /// Generate a value and store it. Never prints it.
     New(NewArgs),
@@ -174,62 +179,37 @@ pub(crate) struct RefusedArgs {
 
 #[derive(Args)]
 pub(crate) struct ItemsArgs {
-    /// Which store to ask. Defaults to the only configured one.
-    ///
-    /// `keyless items proton` is what a person types, so the positional form is
-    /// the documented one. `--store` still works and is what a script that
-    /// already had one keeps using; supplying both is refused rather than
-    /// ranked.
-    #[arg(value_name = "STORE")]
+    /// Only names starting with this. Case-insensitive, and `-` reads as `_`,
+    /// so a store title (`acme-hosting`) and a minted name (`ACME_HOSTING`)
+    /// both match.
+    #[arg(value_name = "PREFIX")]
+    pub(crate) prefix: Option<String>,
+
+    /// Ask only this store. Without a daemon only; the daemon lists exactly
+    /// what it serves.
+    #[arg(long = "store", value_name = "STORE")]
     pub(crate) store: Option<String>,
 
-    /// Same thing as the positional STORE, for a caller that already spelled it
-    /// this way.
-    #[arg(long = "store", value_name = "STORE", conflicts_with = "store")]
-    pub(crate) store_flag: Option<String>,
-
-    /// Narrow to one vault.
-    ///
-    /// Proton: a vault name; without it, every vault the identity can see.
-    /// Infisical: `<env>` or `<env>:<path>` — the coordinate `keyless ls`
-    /// prints. Without it, every coordinate the config declares, and no others.
-    /// 1Password: only the vault the store is pinned to; naming another is
-    /// refused rather than listed.
+    /// Narrow to one vault. Infisical: `<env>` or `<env>:<path>`; without it,
+    /// every coordinate the config declares. 1Password: only the vault the
+    /// store is pinned to.
     #[arg(long, visible_alias = "env", value_name = "VAULT")]
     pub(crate) vault: Option<String>,
-}
 
-impl ItemsArgs {
-    /// The store, from whichever spelling arrived. `clap` guarantees at most one.
-    pub(crate) fn store(&self) -> Option<&str> {
-        self.store.as_deref().or(self.store_flag.as_deref())
-    }
+    /// Print `[{address, item, field, store, state}]` instead of a table.
+    #[arg(long)]
+    pub(crate) json: bool,
 }
 
 #[derive(Args)]
 pub(crate) struct FieldsArgs {
-    /// Which store to ask. Defaults to the only configured one.
-    #[arg(value_name = "STORE")]
-    pub(crate) store: Option<String>,
-
-    /// Same thing as the positional STORE.
-    #[arg(long = "store", value_name = "STORE", conflicts_with = "store")]
-    pub(crate) store_flag: Option<String>,
-
-    /// The vault the item is in. Required for stores that have vaults.
-    #[arg(long, visible_alias = "env", value_name = "VAULT")]
-    pub(crate) vault: Option<String>,
-
-    /// The item's exact title.
-    #[arg(long, value_name = "TITLE")]
+    /// The item, as `items` prints it.
+    #[arg(value_name = "ITEM")]
     pub(crate) item: String,
-}
 
-impl FieldsArgs {
-    /// The store, from whichever spelling arrived. `clap` guarantees at most one.
-    pub(crate) fn store(&self) -> Option<&str> {
-        self.store.as_deref().or(self.store_flag.as_deref())
-    }
+    /// Print `[{address, item, field, store, state}]` instead of a table.
+    #[arg(long)]
+    pub(crate) json: bool,
 }
 
 #[derive(Args)]
@@ -266,7 +246,12 @@ pub(crate) struct PutArgs {
 
 #[derive(Args)]
 pub(crate) struct RunArgs {
-    /// A secret to inject, as NAME or ENV=NAME. Repeatable.
+    /// A secret to inject, as ADDRESS or ENV=ADDRESS. Repeatable.
+    ///
+    /// An address names exactly one value: `ITEM__FIELD` on a store whose
+    /// items carry fields, the name itself on a flat store. An item name alone
+    /// is refused with its addresses listed; `keyless fields ITEM` lists them
+    /// up front.
     ///
     /// `-s DATABASE_URL` puts the secret `DATABASE_URL` in the child's
     /// environment as `$DATABASE_URL`. `-s PGURL=DATABASE_URL` puts the same

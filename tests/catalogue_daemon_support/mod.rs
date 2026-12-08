@@ -3,7 +3,7 @@
 use std::path::Path;
 use std::time::{Duration, Instant};
 
-use keyless::cmd::ls::ls;
+use keyless::cmd::discover::{Format, Scope, fields, items};
 use keyless::cmd::run::Outcome;
 use keyless::config::Config;
 use keyless::daemon::config::DaemonConfig;
@@ -115,15 +115,42 @@ pub fn wait_until_served(socket: &Path, name: &str) -> Vec<String> {
     panic!("`{name}` never reached the listing; it held {last:?}");
 }
 
-/// The listing, as a parser gets it.
-pub fn listing(config: &Config) -> (String, String) {
+/// What `items PREFIX --json` prints, what it says on stderr, and its exit.
+pub fn items_json(config: &Config, prefix: &str) -> (serde_json::Value, String, i32) {
+    let scope = Scope {
+        prefix,
+        ..Scope::default()
+    };
     let mut out: Vec<u8> = Vec::new();
     let mut err: Vec<u8> = Vec::new();
-    ls(config, false, &mut out, &mut err).expect("writing to a Vec cannot fail");
-    (
-        String::from_utf8(out).expect("utf-8"),
-        String::from_utf8(err).expect("utf-8"),
-    )
+    let code = items(config, &scope, Format::Json, &mut out, &mut err)
+        .expect("writing to a Vec cannot fail");
+    parsed(&out, &err, code)
+}
+
+/// What `fields ITEM --json` prints, what it says on stderr, and its exit.
+pub fn fields_json(config: &Config, item: &str) -> (serde_json::Value, String, i32) {
+    let mut out: Vec<u8> = Vec::new();
+    let mut err: Vec<u8> = Vec::new();
+    let code = fields(config, item, Format::Json, &mut out, &mut err)
+        .expect("writing to a Vec cannot fail");
+    parsed(&out, &err, code)
+}
+
+fn parsed(out: &[u8], err: &[u8], code: i32) -> (serde_json::Value, String, i32) {
+    let rows = if out.is_empty() {
+        serde_json::Value::Null
+    } else {
+        serde_json::from_slice(out).expect("`--json` prints JSON")
+    };
+    (rows, String::from_utf8(err.to_vec()).expect("utf-8"), code)
+}
+
+/// The row whose `address` (or, for an item row, `item`) is `name`.
+pub fn row<'a>(rows: &'a serde_json::Value, name: &str) -> Option<&'a serde_json::Value> {
+    rows.as_array()?
+        .iter()
+        .find(|row| row["address"] == name || (row["address"].is_null() && row["item"] == name))
 }
 
 /// How long the vendor tallies must sit still before a rebuild is called done.

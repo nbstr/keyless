@@ -7,6 +7,7 @@ use zeroize::Zeroize;
 
 use super::{PROTOCOL_VERSION, ProtocolError, Reply};
 use crate::secret::Secret;
+use crate::store::address::Listing;
 
 /// The reply as it appears on the wire, minus the value.
 ///
@@ -27,6 +28,8 @@ struct WireReply {
     /// own status — see [`Reply::encode_with_advisory`]. Never a secret.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     advisory: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    listing: Option<Listing>,
 }
 
 impl Reply {
@@ -41,6 +44,7 @@ impl Reply {
             Reply::Failed(_) => "failed",
             Reply::Info { .. } => "info",
             Reply::Working => "working",
+            Reply::Rows(_) => "rows",
         }
     }
 
@@ -67,6 +71,7 @@ impl Reply {
             reason: None,
             names: Vec::new(),
             advisory: advisory.map(str::to_owned),
+            listing: None,
         };
         match self {
             Reply::Value(secret) => wire.value = Some(secret.expose().to_owned()),
@@ -74,6 +79,7 @@ impl Reply {
                 wire.reason = Some(reason.clone());
             }
             Reply::Info { names } => wire.names.clone_from(names),
+            Reply::Rows(listing) => wire.listing = Some(listing.clone()),
             Reply::Absent | Reply::Working => {}
         }
         let result = serde_json::to_vec(&wire).map_err(io::Error::other);
@@ -115,6 +121,7 @@ impl Reply {
                 names: std::mem::take(&mut wire.names),
             },
             "working" => Reply::Working,
+            "rows" => Reply::Rows(wire.listing.take().unwrap_or_default()),
             other => {
                 return Err(ProtocolError::Malformed(format!(
                     "unknown status `{other}`"

@@ -55,6 +55,7 @@
 //! here would either default to a no-op the two of them never override, or
 //! force every adapter to implement a property half of them do not have.
 
+pub mod address;
 pub mod catalogue;
 pub mod daemon;
 pub mod discover;
@@ -116,6 +117,12 @@ pub trait Store: Send + Sync {
     /// a log the caller cannot edit, which is why the registry still asks.
     fn judges_names(&self) -> bool {
         false
+    }
+
+    /// The item `name` belongs to and its addresses with their states, for a
+    /// refused or degraded run to show. `None` where this backend cannot say.
+    fn addresses(&self, _name: &str) -> Option<Result<address::Listing, StoreError>> {
+        None
     }
 }
 

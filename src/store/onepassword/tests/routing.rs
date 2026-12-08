@@ -129,7 +129,7 @@ fn a_name_with_no_field_anywhere_is_refused_and_told_where_to_put_one() {
     assert!(said.contains("was not asked"), "{said}");
     assert!(said.contains("\"field\""), "{said}");
     assert!(said.contains("stores.onepassword.field"), "{said}");
-    assert!(said.contains("fields onepassword"), "{said}");
+    assert!(said.contains("fields ITEM"), "{said}");
 }
 
 #[test]

@@ -228,6 +228,7 @@ fn report(tag: &str, outcome: Result<Reply, String>) {
         Ok(Reply::Refused(reason)) => format!("{tag} status=refused reason={reason}"),
         Ok(Reply::Failed(reason)) => format!("{tag} status=failed reason={reason}"),
         Ok(Reply::Info { .. }) => format!("{tag} status=info"),
+        Ok(Reply::Rows(_)) => format!("{tag} status=rows"),
         // Neither path here yields one: `Client` waits heartbeats out, and
         // `exchange_on` asks for none.
         Ok(Reply::Working) => format!("{tag} status=working"),

@@ -190,5 +190,5 @@ fn fields_says_an_infisical_secret_has_none_and_points_at_the_key() {
     assert!(said.contains("DATABASE_URL"), "{said}");
     // An absence that names the verb that DOES answer, rather than one that
     // leaves the reader looking for a flag.
-    assert!(said.contains("items infisical"), "{said}");
+    assert!(said.contains("items --store infisical"), "{said}");
 }

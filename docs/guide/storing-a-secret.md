@@ -51,7 +51,7 @@ can find. So they exit non-zero and say what is missing:
 ## The reader and the manager are two different identities
 
 `stores.proton.session_dir` is the **reader**: a viewer-role agent token, the
-default, and the only identity `run`, `ls`, `items` and `fields` can reach. It
+default, and the only identity `run`, `items` and `fields` can reach. It
 cannot create, move or trash anything, which is what you want every session on
 the machine to hold. On a session this is a plain directory; on the daemon the
 same key names the ROOT of a set of generation directories it renews into.

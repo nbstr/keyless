@@ -5,8 +5,8 @@ vault, item and field a name's value is read from. `keyless declare` writes one,
 `keyless undeclare` removes one, and neither ever prints a value.
 
 ```console
-$ keyless fields --store proton --vault Personal --item "demo api key"
-API Key	custom	Hidden	item.content.extra_fields[0]
+$ keyless fields DEMO_API_KEY
+DEMO_API_KEY__API_KEY      filled
 …
 $ keyless declare DEMO_KEY --store proton --vault Personal --item "demo api key" --field "API Key"
 declared	DEMO_KEY	{"field":"API Key","item":"demo api key","store":"proton","vault":"Personal"}

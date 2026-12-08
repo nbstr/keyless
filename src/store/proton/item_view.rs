@@ -158,21 +158,23 @@ pub(crate) fn scrub(value: &mut serde_json::Value) {
 ///    a custom field's name, and is **not** recursed into. That is the only rule by
 ///    which a string from a value position reaches the output.
 /// 2. **An entry whose value is a JSON scalar** contributes its KEY as a built-in
-///    field's name, unless the key is in [`NEVER_A_FIELD`] or the slot is unfilled —
-///    `null` or an empty string.
+///    field's name, unless the key is in [`NEVER_A_FIELD`].
 ///
 /// Everything else is recursed into.
 ///
-/// # Why an unfilled slot is not a field
+/// # Why an unfilled slot is listed, and marked
 ///
 /// A login item always carries its four built-in slots — `username`, `email`,
 /// `password`, `totp_uri` — whether or not a person filled them. The template
-/// prints an unfilled one as `null`; the view prints it as `""`. Measured
-/// 2026-09-02 against `pass-cli` 2.2.5: a `pass://` reference to an unfilled
-/// slot fails with `Failed to resolve secret`, so a config entry pointed at it
-/// can never resolve, and listing it hands a declaration generator a name that
-/// is broken on the day it is written. Both spellings are skipped, because the
-/// two shapes disagree and a listing has to be right on either.
+/// prints an unfilled one as `null`; the view prints it as `""`. A `pass://`
+/// reference to one fails with `Failed to resolve secret` (measured 2026-09-02
+/// against `pass-cli` 2.2.5), so binding it degrades.
+///
+/// Dropping such a slot hid exactly the fact a caller needed: that the item's
+/// `password` is empty and its credential sits in a custom field. So it is
+/// listed with [`FieldSummary::filled`] false, and both spellings of "unfilled"
+/// count, because the two shapes disagree and a listing has to be right on
+/// either.
 ///
 /// # Why rule 1 requires being inside an array
 ///
@@ -195,12 +197,13 @@ fn collect_fields(
 ) {
     match value {
         serde_json::Value::Object(map) => {
-            if in_array && let Some((label, value_type)) = field_descriptor(map) {
+            if in_array && let Some((label, value_type, filled)) = field_descriptor(map) {
                 out.push(FieldSummary {
                     name: label,
                     kind: FieldKind::Custom,
                     value_type,
                     path: path.to_owned(),
+                    filled,
                 });
                 // Deliberately no recursion: everything below here is the value.
                 return;
@@ -213,12 +216,13 @@ fn collect_fields(
                     format!("{path}.{key}")
                 };
                 if is_scalar(child) {
-                    if !is_unfilled(child) && !NEVER_A_FIELD.contains(&key.as_str()) {
+                    if !NEVER_A_FIELD.contains(&key.as_str()) {
                         out.push(FieldSummary {
                             name: key.clone(),
                             kind: FieldKind::Builtin,
                             value_type: None,
                             path: path.to_owned(),
+                            filled: !is_unfilled(child),
                         });
                     }
                     continue;
@@ -235,7 +239,8 @@ fn collect_fields(
     }
 }
 
-/// A field descriptor's label and, when the shape carries one, its type.
+/// A field descriptor's label, its type when the shape carries one, and
+/// whether it holds anything.
 ///
 /// Returns `None` unless the object holds both a label and a value container:
 /// a label alone is just a string somewhere, and a container alone has no name to
@@ -246,7 +251,7 @@ fn collect_fields(
 /// a key is not reading a value, so this stays on the safe side of the line.
 fn field_descriptor(
     map: &serde_json::Map<String, serde_json::Value>,
-) -> Option<(String, Option<String>)> {
+) -> Option<(String, Option<String>, bool)> {
     let container = VALUE_KEYS
         .iter()
         .find_map(|key| map.get(*key).map(|value| (*key, value)))?;
@@ -267,10 +272,16 @@ fn field_descriptor(
         },
     };
 
-    Some((label, value_type))
+    // The view wraps the content in `{"Hidden": …}`; the template holds it
+    // bare. Either way it is asked only whether it is empty.
+    let filled = match container.1 {
+        serde_json::Value::Object(inner) => inner.values().any(|held| !is_unfilled(held)),
+        held => !is_unfilled(held),
+    };
+
+    Some((label, value_type, filled))
 }
 
-/// Whether a JSON value is a leaf rather than a container.
 /// Whether a built-in slot holds nothing: `null` on the template shape, `""` on
 /// the view shape. See the note on [`collect_fields`].
 fn is_unfilled(value: &serde_json::Value) -> bool {
@@ -281,6 +292,7 @@ fn is_unfilled(value: &serde_json::Value) -> bool {
     }
 }
 
+/// Whether a JSON value is a leaf rather than a container.
 fn is_scalar(value: &serde_json::Value) -> bool {
     !matches!(
         value,

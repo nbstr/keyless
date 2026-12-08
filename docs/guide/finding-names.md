@@ -1,62 +1,73 @@
-# Finding what to put in the config
+# Finding what to bind
 
-`keyless ls` lists what you have already declared. It reads the config file and
-nothing else, which leaves an obvious hole: **to declare a name you have to know
-what the store calls the item and the field, and finding that out used to mean
-printing the value.** The only `pass-cli` verb that reveals a field name prints
-the values with it, so setting the tool up required doing the exact thing the
-tool exists to prevent.
+`run` binds an **address**: a name that denotes exactly one value. For a store
+whose items carry fields (Proton, 1Password) an address is `ITEM__FIELD`; for a
+flat store (keychain, file, Infisical) the name already is the address. An item
+name alone is not one, and `password` is a field like any other —
+`ITEM__PASSWORD`.
 
-Two verbs close that.
-
-```console
-$ keyless items --store proton --vault personal
-personal	Trashed	login	keyless-decoy-alpha
-personal	Active	custom	demo api key
-
-$ keyless fields --store proton --vault personal --item "demo api key"
-API Key	    custom	Hidden	    item.content.extra_fields[0]
-Secret	    custom	Hidden	    item.content.extra_fields[1]
-Expiry Date	custom	Timestamp	item.content.extra_fields[2]
-Permissions	custom	Text	    item.content.extra_fields[3]
-note	    builtin	-	        item.content
-title	    builtin	-	        item.content
-```
-
-Tab-separated columns, like `ls`, because this output is read by agents at least
-as often as by people. `items` gives vault, state, type, title. `fields` gives
-name, kind, type, path — and the `name` column is what goes in a config entry's
-`field`:
-
-```json
-"DEMO_KEY": { "store": "proton", "vault": "personal",
-              "item": "demo api key", "field": "API Key" }
-```
-
-**Neither prints a value. Neither prints a value's length either** — a length is
-information about a secret, and `doctor --probe` has always refused to print one.
-
-`keyless declare` writes that entry for you, after proving the address returns a
-non-empty value — see [Declaring a name](declaring-a-name.md#declaring-a-name):
+Three steps find one:
 
 ```console
-$ keyless declare DEMO_KEY --store proton --vault personal --item "demo api key" --field "API Key"
+$ keyless items demo
+DEMO_API_KEY   item     → keyless fields DEMO_API_KEY
+DECOY_TOKEN    address  filled  (keychain)
+
+$ keyless fields DEMO_API_KEY
+DEMO_API_KEY__PASSWORD     empty
+DEMO_API_KEY__API_KEY      filled
+DEMO_API_KEY__EXPIRY_DATE  filled
+
+$ keyless run -s TOKEN=DEMO_API_KEY__API_KEY -- cmd
 ```
 
-## A trashed item is shown, and `fields` on one is refused
+`items [PREFIX]` matches case-insensitively and reads `-` as `_`, so a store
+title (`demo-api-key`) and a minted name (`DEMO_API_KEY`) find the same item.
+Nothing matching exits 1 with the nearest names on stderr.
 
-Both halves are deliberate. Hiding a trashed item leaves you hunting for
-something that is in the bin; listing it *unmarked* is worse, because you would
-then write a config entry against a title that can never resolve — the resolver
-refuses a trashed item on purpose. So `items` reports the state verbatim and
-`fields` says why it will not go further:
+A state is `filled`, `empty`, `unknown` (the store cannot answer right now) or
+`collision` (two fields mint one address, so neither is served — rename one in
+the store). **Neither verb prints a value, nor a value's length** — a length is
+information about a secret, and `doctor --probe` has always refused to print
+one. Empty or not is the one bit said, and it is the bit that matters: an item's
+`password` is often empty while its credential sits in a custom field.
+
+`--json` prints `[{address, item, field, store, state}]` instead of the table.
+The table is for people; the JSON is the contract an agent reads.
+
+## What `run` says about a name that is not an address
 
 ```console
-$ keyless fields --store proton --vault personal --item keyless-decoy-alpha
-keyless: store `proton` failed: the only item titled `keyless-decoy-alpha` in
-vault `personal` is in the trash, so no config entry can resolve against it;
-restore it first
+$ keyless run -s TOKEN=DEMO_API_KEY -- cmd
+keyless: REFUSED — 1 of 1 names refused; the command was not run
+keyless:   `TOKEN=DEMO_API_KEY`: … `DEMO_API_KEY` is an item, not an address …
+keyless:     DEMO_API_KEY__PASSWORD     empty
+keyless:     DEMO_API_KEY__API_KEY      filled
+keyless:   retry: -s TOKEN=DEMO_API_KEY__<FIELD>
 ```
+
+Exit 64, and the command never starts. `run` never picks a field for you, even
+when only one is filled: an item that later gains a password would silently
+change what the name means. A DEGRADED name carries the same address list.
+
+## Under the daemon
+
+Both verbs ask the daemon, and list only what it serves — the vaults in its
+config, never the rest of the account. Naming one item to `fields` is a lookup
+rather than an enumeration: the REFUSED message above already discloses the
+same list. Every row is minted names and states; no title, vault or value
+leaves the daemon.
+
+A daemon pin on a field-bearing store must itself be an address: `keylessd`
+refuses to load `secrets.DEMO_LOGIN` with `field: password`, and names the
+rename, `DEMO_LOGIN__PASSWORD`.
+
+## Without a daemon
+
+`items` asks every enabled store that can enumerate (Proton, 1Password,
+Infisical) plus the names the config declares; `--store` and `--vault` narrow
+it. `fields ITEM` reads the item's fields from the store that holds it. A
+declared name is listed as an address under whatever name it was declared.
 
 ## How the Proton path keeps the value out of the output
 
@@ -104,15 +115,11 @@ the secrets at a coordinate into a child process's environment — and `keyless`
 is that child:
 
 ```console
-$ keyless items infisical --env staging:/demo
-staging:/demo	Active	secret	DEMO_API_KEY
-staging:/demo	Active	secret	DEMO_DATABASE_URL
-…
+$ keyless items --store infisical --env staging:/demo
+DEMO_API_KEY       address  unknown  (infisical)
+DEMO_DATABASE_URL  address  unknown  (infisical)
 
-$ keyless items infisical          # every coordinate your config declares
-prod:/demo	Active	secret	DEMO_API_KEY
-staging:/demo	Active	secret	DEMO_DATABASE_URL
-…
+$ keyless items --store infisical          # every coordinate your config declares
 ```
 
 The child reads its own environment and writes back the NAMES. **A value cannot
@@ -135,8 +142,8 @@ Three things that follow, none of them hidden:
   cleared environment the vendor runs in, because it needs them to authenticate
   and to reach the network, and nothing afterwards says whether the store
   overwrote one. `keyless doctor --probe` is the exact check for a single name.
-- **`keyless fields` has no answer for Infisical, and says so.** A secret there
-  is one value, so a config entry needs a `key` and never a `field`.
+- **An Infisical key is listed as `unknown`.** The listing carries names and
+  never a value, so whether one is empty is not known without reading it.
 
 The REST API would return JSON, where a typed `secretKey` could not carry a
 fragment of a value — but reaching it needs a credential to be held and spoken,
@@ -153,25 +160,22 @@ listing is read directly — confined to the pinned vault, with archived items
 shown and marked:
 
 ```console
-$ keyless items onepassword
-company	Active	password	DB_PASSWORD
-company	Active	api_credential	demo api key
-company	ARCHIVED	login	Router
+$ keyless items --store onepassword
+DB_PASSWORD   item     → keyless fields DB_PASSWORD
+DEMO_API_KEY  item     → keyless fields DEMO_API_KEY
 
-$ keyless fields onepassword --item "demo api key"
-username	builtin	STRING	fields[0]
-credential	custom	CONCEALED	fields[1]
-notesPlain	builtin	STRING	fields[2]
-api key	custom	CONCEALED	fields[3] in section "other"
+$ keyless fields DEMO_API_KEY
+DEMO_API_KEY__API_KEY     filled
+DEMO_API_KEY__CREDENTIAL  filled
+DEMO_API_KEY__USERNAME    empty
 ```
 
 `fields` runs `op item get <id> --vault <vault> --format json`, whose output
 carries every field's **value** beside its label — the same situation as the
 Proton path, handled the same way: the JSON is parsed into a guard type that
 prints `ItemView(<redacted>)`, zeroizes every string in the tree on drop, and
-has one accessor that reads labels, types and section labels and never a value.
-The `path` column names the section, because a field in one is declared with
-`"section"`.
+has one accessor that reads labels, types, section labels and whether a value is
+empty, and never the value.
 
 ## Two backends say why they cannot do this
 
@@ -185,6 +189,6 @@ where it is safe. So:
 | `onepassword` | the pinned vault only | yes | `item list` prints no content; `item get` does, and is scrubbed as above. Another vault is refused, not listed |
 | `infisical` | yes | no | the environment `infisical run` builds is the listing; a secret is one value, so there is no field to name |
 | `keychain` | no | no | `security` has no verb listing one service's items without dumping the whole keychain file, and one extra flag on that dump prints values |
-| `daemon` | no | no | a client that could enumerate the store could read what it never named — the hole the uid boundary closes |
+| `daemon` | what it serves | yes | it answers with minted names and states only; a client never sees a title, a vault or the rest of the account |
 
 ---

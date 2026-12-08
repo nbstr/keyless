@@ -64,6 +64,10 @@ pub enum Op {
     /// The declared names. Names only — this is `ls` over the socket, and it
     /// is as incapable of returning a value as `ls` is.
     Names,
+    /// The item and address names under a prefix, carried in `name`.
+    Items,
+    /// One item's addresses and their states; the item's name is in `name`.
+    Fields,
 }
 
 /// One request.
@@ -162,6 +166,8 @@ pub enum Reply {
     /// second thing to keep true, and no client decision needs one: the frame's
     /// arrival is the whole message.
     Working,
+    /// An `items` or `fields` answer: names and states, never a value.
+    Rows(crate::store::address::Listing),
 }
 
 /// The advisory riding alongside a reply frame, if this daemon attached one.

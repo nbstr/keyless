@@ -38,6 +38,9 @@ use std::fs;
 use std::path::{Path, PathBuf};
 use std::time::Duration;
 
+use crate::store::address::{is_field_bearing, renamed};
+use crate::store::catalogue::naming::{BARE_FIELD, FIELD_JOIN};
+
 use serde::{Deserialize, Serialize};
 
 use crate::attest::{Policy, is_interpreter};
@@ -330,10 +333,51 @@ impl DaemonConfig {
             path: path.to_path_buf(),
             source,
         })?;
-        serde_json::from_str(&raw).map_err(|error| ConfigError::Parse {
+        let config: Self = serde_json::from_str(&raw).map_err(|error| ConfigError::Parse {
             path: path.to_path_buf(),
             detail: error.to_string(),
+        })?;
+        let renames = config.bare_pins();
+        if renames.is_empty() {
+            return Ok(config);
+        }
+        Err(ConfigError::Unusable {
+            path: path.to_path_buf(),
+            detail: format!(
+                "a pin on a store whose items carry fields must be named `ITEM__FIELD`, so \
+                 it denotes one value; rename {}",
+                renames
+                    .iter()
+                    .map(|(name, address)| format!("`{name}` to `{address}`"))
+                    .collect::<Vec<_>>()
+                    .join(", ")
+            ),
         })
+    }
+
+    /// Every `secrets` pin that names a field-bearing store's item without a
+    /// field, with the address it has to be renamed to.
+    ///
+    /// A bare name read the item's `password`, which is often empty while the
+    /// credential sits in another field. Refused at load rather than kept as
+    /// an exception: a second form is one more thing an agent has to learn.
+    #[must_use]
+    pub fn bare_pins(&self) -> Vec<(String, String)> {
+        self.secrets
+            .iter()
+            .filter(|(name, route)| {
+                let store = route
+                    .store
+                    .as_deref()
+                    .or(self.stores.default_store.as_deref());
+                let bearing = store.map_or(route.field.is_some(), is_field_bearing);
+                bearing && !name.contains(FIELD_JOIN)
+            })
+            .map(|(name, route)| {
+                let field = route.field.as_deref().unwrap_or(BARE_FIELD);
+                (name.clone(), renamed(name, field))
+            })
+            .collect()
     }
 
     /// The freshness window: how long a value is served without asking.

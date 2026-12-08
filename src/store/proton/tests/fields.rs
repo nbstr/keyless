@@ -72,33 +72,32 @@ fn the_measured_view_shape_yields_the_field_labels_a_config_entry_needs() {
 }
 
 #[test]
-fn an_unfilled_login_slot_is_not_listed() {
+fn an_unfilled_login_slot_is_listed_as_empty() {
     // A login item always carries all four built-in slots. The view prints
-    // an unfilled one as `""` and the template as `null`; the vendor cannot
-    // resolve a reference to either, so a listing that named one would hand
-    // a declaration generator a name that is broken the moment it is
-    // written. Measured 2026-09-02: this is the view's shape for a login
-    // with only an email and a password filled in, with a `null` on one
-    // slot so the template's spelling is covered by the same case.
+    // an unfilled one as `""` and the template as `null`. Dropping one hid the
+    // fact a caller needed — that this item's `password` is empty and its
+    // credential sits elsewhere — so it is listed, and marked unfilled.
+    // Measured 2026-09-02: this is the view's shape for a login with only an
+    // email and a password filled in, with a `null` on one slot so the
+    // template's spelling is covered by the same case.
     let view = ItemView::parse(
         br#"{"item":{"item_uuid":"u","content":{"title":"demo login","note":"",
             "content":{"Login":{"username":"","email":"decoy-Vw44@example",
             "password":"decoy-Vw44","totp_uri":null,"urls":[],"passkeys":[]}},
-            "extra_fields":[]}}}"#,
+            "extra_fields":[{"name":"API Token","content":{"Hidden":""}}]}}}"#,
     )
     .expect("parse");
-    let names: Vec<String> = view
-        .field_names()
-        .into_iter()
-        .map(|field| field.name)
-        .collect();
-    assert!(names.contains(&"email".to_owned()), "{names:?}");
-    assert!(names.contains(&"password".to_owned()), "{names:?}");
-    for unfilled in ["username", "totp_uri"] {
-        assert!(
-            !names.contains(&unfilled.to_owned()),
-            "`{unfilled}` is unfilled on this item and cannot resolve: {names:?}"
-        );
+    let filled = |name: &str| {
+        view.field_names()
+            .into_iter()
+            .find(|field| field.name == name)
+            .unwrap_or_else(|| panic!("`{name}` is not listed"))
+            .filled
+    };
+    assert!(filled("email"));
+    assert!(filled("password"));
+    for unfilled in ["username", "totp_uri", "API Token"] {
+        assert!(!filled(unfilled), "`{unfilled}` holds nothing on this item");
     }
 }
 

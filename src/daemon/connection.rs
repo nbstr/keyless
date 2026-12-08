@@ -1,3 +1,4 @@
+mod listing;
 mod record;
 
 use std::io::{self, Write};
@@ -173,6 +174,8 @@ impl Connection {
                     None,
                 )
             }
+            Op::Items => (self.items(&request.name), None),
+            Op::Fields => (self.fields(&request.name), None),
             Op::Resolve => self.resolve(request, attestation),
         }
     }
@@ -241,6 +244,24 @@ impl Connection {
     }
 
     fn absence(&self, name: &str) -> Reply {
+        if self.catalogue.is_item(name) {
+            return Reply::Refused(format!(
+                "`{name}` is an item, not an address: each of its fields is one, spelled \
+                 `{name}__<FIELD>`, and nothing picks a field for you"
+            ));
+        }
+        if let Some(fields) = self.catalogue.collision(name) {
+            return Reply::Refused(format!(
+                "`{name}` is minted by {} fields of one item ({}), so it names no one value; \
+                 rename all but one of them in the store",
+                fields.len(),
+                fields
+                    .iter()
+                    .map(|field| format!("`{field}`"))
+                    .collect::<Vec<_>>()
+                    .join(", ")
+            ));
+        }
         match self.catalogue.suggestion(name, &self.catalogue.route(name)) {
             Some(suggestion) => {
                 Reply::Refused(format!("its store holds no such name; {suggestion}"))

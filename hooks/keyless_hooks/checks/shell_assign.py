@@ -276,7 +276,7 @@ def _message(names, shapes):
         "`cmd \"$%s\"` puts the value in that process's argv, which `ps` shows "
         "to every process on the machine.\n\n"
         "If this value IS a credential, the `keyless run` form above is the "
-        "remedy and nothing here replaces it; `keyless ls` names what it can "
+        "remedy and nothing here replaces it; `keyless items` names what it can "
         "resolve. If it is NOT one — a fixture, a public identifier, a test "
         "vector — the discrimination is the value's own VARIETY, so give the "
         "value less of it than a credential has: a literal built from fewer "

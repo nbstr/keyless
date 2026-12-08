@@ -69,6 +69,33 @@ impl Request {
         }
     }
 
+    /// Ask which items and addresses fall under `prefix`.
+    ///
+    /// With a heartbeat: the daemon may have to index its stores first.
+    #[must_use]
+    pub fn items(prefix: &str) -> Self {
+        Self::listing(Op::Items, prefix)
+    }
+
+    /// Ask for one item's addresses and their states.
+    ///
+    /// With a heartbeat: the daemon may have to fetch the item's fields.
+    #[must_use]
+    pub fn fields(item: &str) -> Self {
+        Self::listing(Op::Fields, item)
+    }
+
+    fn listing(op: Op, name: &str) -> Self {
+        Request {
+            v: PROTOCOL_VERSION,
+            op,
+            name: name.to_owned(),
+            cwd: String::new(),
+            argv: Vec::new(),
+            progress: true,
+        }
+    }
+
     /// Serialize to one frame, newline included.
     ///
     /// Cannot fail in practice — every field is a plain string — but the error

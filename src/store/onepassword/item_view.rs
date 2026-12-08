@@ -71,6 +71,10 @@ impl ItemView {
                     Some(section) => format!("fields[{index}] in section \"{section}\""),
                     None => format!("fields[{index}]"),
                 },
+                filled: field
+                    .get("value")
+                    .and_then(serde_json::Value::as_str)
+                    .is_some_and(|value| !value.is_empty()),
             });
         }
         found

@@ -4,7 +4,7 @@
 use std::collections::BTreeSet;
 use std::time::Instant;
 
-use super::naming::{BARE_FIELD, Mint};
+use super::naming::{BARE_FIELD, Mint, mint};
 use super::{Entry, Index, IndexBuilder, ItemKey, Provenance};
 use crate::store::discover::ItemSummary;
 
@@ -81,7 +81,8 @@ impl IndexBuilder {
         IndexBuilder::default()
     }
 
-    /// Add one item's bare name, if the store's vocabulary mints one.
+    /// Add one item: its title, kept for inversion, and the address its
+    /// `password` mints, kept so two items sharing a title clash.
     ///
     /// Trashed items are skipped. A trashed item still resolves through a
     /// `pass://` reference and is refused by title, so minting a name for one
@@ -90,7 +91,10 @@ impl IndexBuilder {
         if !item.is_active() {
             return;
         }
-        let Some(name) = minter.bare_name(item) else {
+        let Some(bare) = minter.bare_name(item) else {
+            return;
+        };
+        let Some(name) = mint(&item.title, BARE_FIELD) else {
             return;
         };
         let key = ItemKey {
@@ -102,7 +106,7 @@ impl IndexBuilder {
         self.index.titles.insert(
             key.clone(),
             Title {
-                bare: name.clone(),
+                bare,
                 state: item.state.clone(),
                 kind: item.kind.clone(),
             },
@@ -131,6 +135,14 @@ impl IndexBuilder {
     /// The finished snapshot, stamped with the moment it completed.
     #[must_use]
     pub fn finish(mut self) -> Index {
+        let mut seen = BTreeSet::new();
+        self.index.shared = self
+            .index
+            .titles
+            .values()
+            .filter(|title| !seen.insert(title.bare.clone()))
+            .map(|title| title.bare.clone())
+            .collect();
         self.index.at = Some(Instant::now());
         self.index
     }

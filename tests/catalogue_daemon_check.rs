@@ -42,14 +42,14 @@ fn check_reports_an_item_nobody_declared_and_a_declaration_no_item_backs() {
     );
     let mut config = daemon_over(&dir, &vendor);
     config.secrets.insert(
-        "DEMO_LOGIN".to_owned(),
+        "DEMO_LOGIN__PASSWORD".to_owned(),
         serde_json::from_str(
             r#"{"store":"proton","vault":"personal","item":"demo login","field":"password"}"#,
         )
         .expect("valid"),
     );
     config.secrets.insert(
-        "RENAMED_AWAY".to_owned(),
+        "RENAMED_AWAY__PASSWORD".to_owned(),
         serde_json::from_str(
             r#"{"store":"proton","vault":"personal","item":"keyless-decoy-alpha","field":"password"}"#,
         )
@@ -73,7 +73,7 @@ fn check_reports_an_item_nobody_declared_and_a_declaration_no_item_backs() {
     // because the config parses, the name lists, and it resolves to nothing.
     let renamed = rows
         .lines()
-        .find(|line| line.contains("RENAMED_AWAY"))
+        .find(|line| line.contains("RENAMED_AWAY__PASSWORD"))
         .unwrap_or_else(|| panic!("the dead declaration is not reported:\n{rows}"));
     assert!(renamed.contains("PROBLEM"), "{renamed}");
     assert!(renamed.contains("keyless-decoy-alpha"), "{renamed}");
@@ -86,7 +86,9 @@ fn check_reports_an_item_nobody_declared_and_a_declaration_no_item_backs() {
     // the case above is about the drift and not about a check that complains
     // about every declaration.
     assert!(
-        !rows.lines().any(|line| line.contains("DEMO_LOGIN")),
+        !rows
+            .lines()
+            .any(|line| line.contains("DEMO_LOGIN__PASSWORD")),
         "a healthy declaration was reported as drift:\n{rows}"
     );
 }

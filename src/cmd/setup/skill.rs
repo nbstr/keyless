@@ -58,21 +58,36 @@ pub(super) const SKILL: &str = concat!(
     "\n",
     "# keyless\n",
     "\n",
-    "A named credential reaches one child process's environment and nothing else.\n",
+    "A credential reaches one child process's environment and nothing else.\n",
     "You never receive the value, and this transcript never contains it.\n",
     "\n",
+    "## Find it, then bind exactly one value\n",
+    "\n",
     "```\n",
-    "keyless run -s DATABASE_URL -- psql\n",
-    "keyless run -s GITHUB_TOKEN -- gh pr list\n",
-    "keyless ls                                 the names you can use\n",
+    "keyless items acme                          1. find the item\n",
+    "keyless fields ACME_HOSTING                 2. its addresses, and which are filled\n",
+    "keyless run -s TOKEN=ACME_HOSTING__API_TOKEN -- cmd     3. bind one address\n",
     "```\n",
+    "\n",
+    "`run` binds an ADDRESS, a name that denotes exactly one value: `ITEM__FIELD`\n",
+    "for an item with fields, the name itself for a flat store (`items` marks\n",
+    "those `address`). An item name alone is refused. `password` is a field like\n",
+    "any other: `ITEM__PASSWORD`. Add `--json` to `items` or `fields` for\n",
+    "`[{address, item, field, store, state}]`.\n",
+    "\n",
+    "A state is `filled`, `empty`, `unknown` (the store cannot answer right now)\n",
+    "or `collision` (two fields mint one address; the user renames one in the\n",
+    "store). Ask the user for a new credential ONLY when `fields` shows nothing\n",
+    "filled: an empty `password` usually means the credential sits in another\n",
+    "field of the same item.\n",
     "\n",
     "## REFUSED and DEGRADED\n",
     "\n",
-    "**`REFUSED`, exit 64: your command did not run.** The store holds no such\n",
-    "name, the name was empty, or this caller failed attestation. stderr lists the\n",
-    "nearest names served, or the fields the item does have: fix the name and run\n",
-    "again. One refused name refuses the whole run.\n",
+    "**`REFUSED`, exit 64: your command did not run.** The name is not an\n",
+    "address, the store holds no such name, the address collides, or this caller\n",
+    "failed attestation. stderr lists the item's addresses with their states and a\n",
+    "`retry:` line: pick the filled field and run again. One refused name refuses\n",
+    "the whole run.\n",
     "\n",
     "**`DEGRADED`: your command ran without the secret.** The store or the daemon\n",
     "could not answer, so the child runs with an untouched environment and a\n",
@@ -85,7 +100,7 @@ pub(super) const SKILL: &str = concat!(
     "The variable is set in the CHILD, so only the child's own shell can expand it:\n",
     "\n",
     "```\n",
-    "keyless run -s TOKEN -- sh -c 'curl -H \"Authorization: Bearer $TOKEN\" $URL'\n",
+    "keyless run -s TOKEN=ACME_HOSTING__API_TOKEN -- sh -c 'curl -H \"Authorization: Bearer $TOKEN\" $URL'\n",
     "```\n",
     "\n",
     "Single-quote the body. Double quotes let YOUR shell expand `$TOKEN` first,\n",
@@ -97,7 +112,6 @@ pub(super) const SKILL: &str = concat!(
     "or change one, use the verb: a shell write to the config file is refused.\n",
     "\n",
     "```\n",
-    "keyless fields --store proton --vault Personal --item Router     field names\n",
     "keyless declare DEMO_KEY --store proton --vault Personal --item Router --field password\n",
     "keyless declare DEMO_KEY ... --retarget     move a name already declared\n",
     "keyless undeclare DEMO_KEY\n",
@@ -208,6 +222,24 @@ mod tests {
         assert!(SKILL.starts_with("---\nname: keyless\n"), "{SKILL}");
         assert!(SKILL.contains("\ndescription:"), "{SKILL}");
         assert!(SKILL.matches("---\n").count() >= 2, "{SKILL}");
+    }
+
+    #[test]
+    fn the_skill_teaches_items_then_fields_then_one_address() {
+        let items = SKILL
+            .find("keyless items")
+            .expect("the skill names `items`");
+        let fields = SKILL
+            .find("keyless fields")
+            .expect("the skill names `fields`");
+        let run = SKILL
+            .find("keyless run -s TOKEN=")
+            .expect("the skill binds one address");
+        assert!(items < fields && fields < run, "{SKILL}");
+        assert!(
+            !SKILL.contains("keyless ls"),
+            "the skill still teaches a retired verb"
+        );
     }
 
     #[test]

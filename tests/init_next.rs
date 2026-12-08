@@ -38,11 +38,11 @@ fn the_keychain_next_step_is_the_verb_that_needs_no_coordinate() {
         "the keychain path does not start where the README starts:\n{out}"
     );
     assert!(
-        !out.contains("keyless items infisical"),
+        !out.contains("keyless items --store infisical"),
         "a keychain config was sent to an Infisical listing:\n{out}"
     );
     assert!(
-        !out.contains("keyless fields --item"),
+        !out.contains("keyless fields ITEM"),
         "a keychain config was sent to a vault's field list:\n{out}"
     );
 }
@@ -51,7 +51,7 @@ fn the_keychain_next_step_is_the_verb_that_needs_no_coordinate() {
 fn the_infisical_next_step_names_an_environment_because_nothing_defaults_it() {
     let out = flat(&next_section_for("next-infisical", "infisical"));
     assert!(
-        out.contains("keyless items infisical --env <SLUG>"),
+        out.contains("keyless items --store infisical --env <SLUG>"),
         "the Infisical path does not name the environment it cannot default:\n{out}"
     );
     assert!(
@@ -59,7 +59,7 @@ fn the_infisical_next_step_names_an_environment_because_nothing_defaults_it() {
         "an Infisical config was sent to the keychain's first step:\n{out}"
     );
     assert!(
-        !out.contains("keyless fields --item"),
+        !out.contains("keyless fields ITEM"),
         "an Infisical secret is one value, so a field list has no answer:\n{out}"
     );
 }
@@ -68,11 +68,11 @@ fn the_infisical_next_step_names_an_environment_because_nothing_defaults_it() {
 fn a_vault_next_step_lists_items_and_then_fields() {
     let out = flat(&next_section_for("next-proton", "proton"));
     assert!(
-        out.contains("keyless items") && out.contains("keyless fields --item <TITLE>"),
+        out.contains("keyless items") && out.contains("keyless fields ITEM"),
         "the vault path does not walk items then fields:\n{out}"
     );
     assert!(
-        !out.contains("keyless items infisical"),
+        !out.contains("keyless items --store infisical"),
         "a vault config was sent to an Infisical listing:\n{out}"
     );
     assert!(
@@ -91,7 +91,8 @@ fn every_next_section_ends_at_the_only_way_a_value_leaves_a_store() {
     ] {
         let out = flat(&next_section_for(tag, store));
         assert!(
-            out.contains("keyless run -s NAME -- <cmd>"),
+            out.contains("keyless run -s NAME -- <cmd>")
+                || out.contains("keyless run -s VAR=ITEM__FIELD -- <cmd>"),
             "`{store}`: NEXT never names the verb that resolves a name:\n{out}"
         );
         assert!(

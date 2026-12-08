@@ -58,25 +58,40 @@ impl Catalogue {
         summary: &ItemSummary,
         fields: &[FieldSummary],
     ) {
-        let minted = fields
-            .iter()
-            .filter_map(|field| {
-                minter.name(summary, field).map(|name| {
-                    (
-                        name,
-                        Entry {
-                            store: minter.store().to_owned(),
-                            route: minter.route(summary, &field.name),
-                            provenance: Provenance::Derived,
-                        },
-                    )
-                })
-            })
+        let mut minted = BTreeMap::new();
+        let mut filled = BTreeMap::new();
+        let mut spellings: BTreeMap<String, Vec<String>> = BTreeMap::new();
+        for field in fields {
+            let Some(name) = minter.name(summary, field) else {
+                continue;
+            };
+            spellings
+                .entry(name.clone())
+                .or_default()
+                .push(field.name.clone());
+            filled.insert(name.clone(), field.filled);
+            minted.insert(
+                name,
+                Entry {
+                    store: minter.store().to_owned(),
+                    route: minter.route(summary, &field.name),
+                    provenance: Provenance::Derived,
+                },
+            );
+        }
+        let collided: BTreeMap<String, Vec<String>> = spellings
+            .into_iter()
+            .filter(|(_, fields)| fields.len() > 1)
             .collect();
+        for name in collided.keys() {
+            minted.remove(name);
+        }
         self.inner().views.insert(
             item.clone(),
             View {
                 minted,
+                filled,
+                collided,
                 at: Instant::now(),
             },
         );
