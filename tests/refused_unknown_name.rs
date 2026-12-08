@@ -18,7 +18,8 @@ use keyless::cmd::run::{Binding, Outcome, RunRequest, TtyPolicy, run};
 use keyless::store::{Invocation, Registry, build};
 
 use catalogue_daemon_support::{
-    DECOY, ONE_VAULT, daemon_over, listing_of, settle, wait_until_served,
+    DECOY, ONE_VAULT, daemon_over, fields_json, items_json, listing_of, row, settle,
+    wait_until_served,
 };
 use support::backend::Backend;
 use support::client::client_config;
@@ -120,8 +121,12 @@ fn serving(
 
 #[test]
 fn a_misspelt_name_is_refused_with_the_nearest_served_names() {
-    let (dir, _running, registry) =
-        serving("refused-misspelt", &["decoy alpha"], "{}", "DECOY_ALPHA");
+    let (dir, _running, registry) = serving(
+        "refused-misspelt",
+        &["decoy alpha"],
+        "{}",
+        "DECOY_ALPHA__PASSWORD",
+    );
 
     let ran = run_recorded(&registry, &dir, "DECOY_ALPA");
 
@@ -129,7 +134,8 @@ fn a_misspelt_name_is_refused_with_the_nearest_served_names() {
     assert_eq!(ran.outcome.state, State::Refused, "{}", ran.notes);
     assert_eq!(ran.outcome.exit_code, EX_USAGE);
     assert!(
-        ran.notes.contains("nearest served names: DECOY_ALPHA"),
+        ran.notes
+            .contains("nearest served names: DECOY_ALPHA__PASSWORD"),
         "stderr does not offer the nearest served name: {}",
         ran.notes
     );
@@ -150,7 +156,7 @@ fn a_field_the_item_lacks_is_refused_with_the_fields_it_has() {
         "refused-no-such-field",
         &["demo api key"],
         DEMO_API_KEY_VIEW,
-        "DEMO_API_KEY",
+        "DEMO_API_KEY__PASSWORD",
     );
 
     let ran = run_recorded(&registry, &dir, "DEMO_API_KEY__NO_SUCH_FIELD");
@@ -187,4 +193,135 @@ fn a_store_that_fails_degrades_and_the_child_runs() {
     assert_eq!(ran.outcome.state, State::Degraded, "{}", ran.notes);
     assert_eq!(ran.client_states, ["DEGRADED"]);
     assert_eq!(daemon_row(&dir, "ANY_NAME")["state"], "DEGRADED");
+}
+
+/// A login whose `password` is empty and whose credential sits in a custom
+/// field, plus two custom fields that mint one address.
+const DEMO_VIEW: &str = r#"{"item":{"id":"It3mOne","share_id":"ShAr3","state":"Active","revision":2,
+    "content":{"item_uuid":"UU1D","title":"demo api key","note":"",
+      "content":{"Login":{"username":"","email":"","password":"","totp_uri":null,"urls":[],"passkeys":[]}},
+      "extra_fields":[
+        {"name":"API Token","content":{"Hidden":"unread-demo-token"}},
+        {"name":"api key","content":{"Hidden":"unread-demo-key"}},
+        {"name":"API Key","content":{"Hidden":"unread-demo-key-two"}}]}}}"#;
+
+fn demo(label: &str) -> (PathBuf, keyless::daemon::Running, Registry) {
+    serving(
+        label,
+        &["demo api key"],
+        DEMO_VIEW,
+        "DEMO_API_KEY__PASSWORD",
+    )
+}
+
+fn assert_no_value(text: &str) {
+    for value in ["unread-demo-token", "unread-demo-key", DECOY] {
+        assert!(!text.contains(value), "a value reached the output: {text}");
+    }
+}
+
+#[test]
+fn an_item_name_is_refused_with_its_addresses_their_states_and_a_retry_line() {
+    let (dir, _running, registry) = demo("address-item");
+
+    let ran = run_recorded(&registry, &dir, "TOKEN=DEMO_API_KEY");
+
+    assert!(!ran.child_started, "the child started: {}", ran.notes);
+    assert_eq!(ran.outcome.state, State::Refused, "{}", ran.notes);
+    assert_eq!(ran.outcome.exit_code, EX_USAGE);
+    let line = |address: &str| {
+        ran.notes
+            .lines()
+            .find(|line| line.contains(&format!(" {address} ")))
+            .unwrap_or_else(|| panic!("`{address}` is not listed: {}", ran.notes))
+            .to_owned()
+    };
+    assert!(
+        line("DEMO_API_KEY__PASSWORD").ends_with("empty"),
+        "{}",
+        ran.notes
+    );
+    assert!(
+        line("DEMO_API_KEY__API_TOKEN").ends_with("filled"),
+        "{}",
+        ran.notes
+    );
+    assert!(
+        line("DEMO_API_KEY__API_KEY").ends_with("collision"),
+        "{}",
+        ran.notes
+    );
+    assert!(
+        ran.notes.contains("retry: -s TOKEN=DEMO_API_KEY__<FIELD>"),
+        "{}",
+        ran.notes
+    );
+    assert_no_value(&ran.notes);
+    assert_eq!(ran.client_states, ["REFUSED"]);
+}
+
+#[test]
+fn an_address_two_fields_mint_is_refused_naming_both_fields() {
+    let (dir, _running, registry) = demo("address-collision");
+
+    let ran = run_recorded(&registry, &dir, "DEMO_API_KEY__API_KEY");
+
+    assert!(!ran.child_started, "the child started: {}", ran.notes);
+    assert_eq!(ran.outcome.exit_code, EX_USAGE, "{}", ran.notes);
+    assert!(
+        ran.notes.contains("`api key`") && ran.notes.contains("`API Key`"),
+        "the two fields to rename are not named: {}",
+        ran.notes
+    );
+    assert_no_value(&ran.notes);
+}
+
+#[test]
+fn an_address_binds_its_one_field() {
+    let (dir, _running, registry) = demo("address-binds");
+
+    let ran = run_recorded(&registry, &dir, "TOKEN=DEMO_API_KEY__API_TOKEN");
+
+    assert!(ran.child_started, "{}", ran.notes);
+    assert_eq!(ran.outcome.state, State::Injected, "{}", ran.notes);
+}
+
+#[test]
+fn items_and_fields_answer_under_the_daemon_with_states_and_no_value() {
+    let (_dir, running, _registry) = demo("address-listing");
+    let session = client_config(running.socket(), 3_000);
+
+    for prefix in ["demo-api-key", "DEMO_API_KEY", "demo api"] {
+        let (rows, complaints, code) = items_json(&session, prefix);
+        assert_eq!(code, 0, "`{prefix}`: {complaints}");
+        let item = row(&rows, "DEMO_API_KEY").unwrap_or_else(|| panic!("`{prefix}`: {rows}"));
+        assert!(item["address"].is_null(), "{rows}");
+        assert_eq!(item["store"], "proton", "{rows}");
+    }
+
+    let (rows, complaints, code) = items_json(&session, "nothing-like-it");
+    assert_eq!(code, 1, "{rows}");
+    assert!(
+        complaints.contains("no item or address matches"),
+        "{complaints}"
+    );
+
+    let (rows, complaints, code) = fields_json(&session, "DEMO_API_KEY");
+    assert_eq!(code, 0, "{complaints}");
+    for (address, state) in [
+        ("DEMO_API_KEY__PASSWORD", "empty"),
+        ("DEMO_API_KEY__USERNAME", "empty"),
+        ("DEMO_API_KEY__API_TOKEN", "filled"),
+        ("DEMO_API_KEY__API_KEY", "collision"),
+    ] {
+        let listed = row(&rows, address).unwrap_or_else(|| panic!("`{address}`: {rows}"));
+        assert_eq!(listed["state"], state, "`{address}`: {rows}");
+        assert_eq!(listed["item"], "DEMO_API_KEY", "{rows}");
+    }
+    let everything = format!("{rows}{complaints}");
+    assert_no_value(&everything);
+    assert!(
+        !everything.contains("demo api key"),
+        "a title left the daemon: {everything}"
+    );
 }

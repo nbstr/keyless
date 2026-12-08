@@ -60,5 +60,6 @@ pub fn field(name: &str) -> FieldSummary {
         kind: FieldKind::Custom,
         value_type: None,
         path: "sections[0].fields[0]".to_owned(),
+        filled: true,
     }
 }

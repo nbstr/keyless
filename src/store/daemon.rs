@@ -16,6 +16,7 @@
 //! you *fewer* secrets, never more — expressed as code rather than as a rule
 //! someone has to remember.
 
+use std::sync::atomic::{AtomicBool, Ordering};
 use std::time::Duration;
 
 use crate::error::StoreError;
@@ -23,6 +24,7 @@ use crate::ipc::client::{Client, ClientError};
 use crate::ipc::protocol::{Reply, Request};
 use crate::secret::Secret;
 use crate::store::Store;
+use crate::store::address::Listing;
 
 /// The daemon's store id.
 ///
@@ -34,6 +36,10 @@ pub const DAEMON_STORE_ID: &str = "daemon";
 /// Talks to `keylessd` over a Unix socket.
 pub struct DaemonStore {
     client: Client,
+    /// Set once the daemon has refused this caller. Nothing more is asked on
+    /// its behalf: every further request would be one more refusal in the
+    /// daemon's log, about a caller and not about a name.
+    denied: AtomicBool,
 }
 
 impl DaemonStore {
@@ -42,6 +48,7 @@ impl DaemonStore {
     pub fn new(socket: std::path::PathBuf, timeout: Duration) -> Self {
         DaemonStore {
             client: Client::new(socket, timeout),
+            denied: AtomicBool::new(false),
         }
     }
 
@@ -94,6 +101,40 @@ impl DaemonStore {
         }
     }
 
+    /// The items and addresses this daemon serves under `prefix`.
+    ///
+    /// # Errors
+    ///
+    /// [`StoreError`] when the daemon refuses the caller or cannot be reached.
+    pub fn items(&self, prefix: &str) -> Result<Listing, StoreError> {
+        self.listing(&Request::items(prefix))
+    }
+
+    /// One item's addresses and their states.
+    ///
+    /// # Errors
+    ///
+    /// [`StoreError`] when the daemon refuses the caller or cannot be reached.
+    pub fn fields(&self, item: &str) -> Result<Listing, StoreError> {
+        self.listing(&Request::fields(item))
+    }
+
+    fn listing(&self, request: &Request) -> Result<Listing, StoreError> {
+        match self.client.request(request) {
+            Ok(Reply::Rows(listing)) => Ok(listing),
+            Ok(Reply::Denied(reason)) => {
+                Err(self.backend(format!("refused by the daemon: {reason}")))
+            }
+            Ok(Reply::Failed(reason)) => Err(self.backend(reason)),
+            Ok(other) => Err(self.backend(format!(
+                "the daemon answered a listing with `{}`; it may predate `items` and `fields`, \
+                 so restart it on the current build",
+                other.status()
+            ))),
+            Err(error) => Err(self.transport_error(&error)),
+        }
+    }
+
     /// Map a transport failure onto the store's two error kinds.
     ///
     /// The split matters only to `doctor`: `Unavailable` means the daemon is
@@ -122,13 +163,20 @@ impl Store for DaemonStore {
         match self.client.request(&Request::resolve(name)) {
             Ok(Reply::Value(secret)) => Ok(Some(secret)),
             Ok(Reply::Absent) => Ok(None),
-            Ok(Reply::Denied(reason) | Reply::Refused(reason)) => Err(StoreError::Refused {
+            Ok(Reply::Denied(reason)) => {
+                self.denied.store(true, Ordering::Relaxed);
+                Err(StoreError::Refused {
+                    store: self.id().to_owned(),
+                    detail: reason,
+                })
+            }
+            Ok(Reply::Refused(reason)) => Err(StoreError::Refused {
                 store: self.id().to_owned(),
                 detail: reason,
             }),
             Ok(Reply::Failed(reason)) => Err(self.backend(reason)),
-            Ok(Reply::Info { .. }) => {
-                Err(self.backend("the daemon answered a resolve with an info reply"))
+            Ok(Reply::Info { .. } | Reply::Rows(_)) => {
+                Err(self.backend("the daemon answered a resolve with a listing"))
             }
             // The client consumes heartbeats and returns the frame after them,
             // so one arriving here is a client that stopped doing that.
@@ -165,6 +213,13 @@ impl Store for DaemonStore {
 
     fn judges_names(&self) -> bool {
         true
+    }
+
+    fn addresses(&self, name: &str) -> Option<Result<Listing, StoreError>> {
+        if self.denied.load(Ordering::Relaxed) {
+            return None;
+        }
+        Some(self.fields(name))
     }
 }
 

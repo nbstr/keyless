@@ -19,18 +19,18 @@ fn the_minter_reproduces_every_awkward_name_the_daemon_already_serves() {
         // A title that starts with a digit is not a legal variable name, so it
         // is prefixed rather than trimmed — trimming would collide `9decoy`
         // with an item titled `decoy`.
-        ("9decoy", "password", "_9DECOY"),
+        ("9decoy", "password", "_9DECOY__PASSWORD"),
         // Spaces beside hyphens, which mint the same character either way.
         (
             "decoy PAT alpha-beta-gamma",
             "password",
-            "DECOY_PAT_ALPHA_BETA_GAMMA",
+            "DECOY_PAT_ALPHA_BETA_GAMMA__PASSWORD",
         ),
         // A multi-word custom field label, which is where a caller's guess is
         // least likely to be right.
         ("decoy-agent", "Token decoy", "DECOY_AGENT__TOKEN_DECOY"),
-        // The bare case: one item, one password, one name with no suffix.
-        ("demo api key", "password", "DEMO_API_KEY"),
+        // `password` is a field like any other: it never mints the bare title.
+        ("demo api key", "password", "DEMO_API_KEY__PASSWORD"),
     ];
 
     for (title, field_name, expected) in declared {

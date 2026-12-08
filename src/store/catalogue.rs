@@ -81,9 +81,11 @@
 //! matching bare name wins — which is deterministic and cannot disagree with the
 //! minter, because it IS the minter.
 
+mod addresses;
 mod index;
 mod install;
 mod lookup;
+pub use lookup::nearest_to;
 mod mintings;
 pub mod naming;
 mod rebuild;
@@ -217,6 +219,8 @@ pub struct Index {
     /// has to — it is asking which title is a prefix of a name, which no
     /// ordering by key answers.
     titles: BTreeMap<ItemKey, Title>,
+    /// Item names two or more items mint.
+    shared: std::collections::BTreeSet<String>,
     at: Option<Instant>,
 }
 
@@ -229,6 +233,12 @@ pub struct IndexBuilder {
 /// One item's fields, fetched on demand.
 struct View {
     minted: BTreeMap<String, Entry>,
+    /// Whether each minted address holds anything.
+    filled: BTreeMap<String, bool>,
+    /// Addresses two or more of this item's fields mint, with those fields'
+    /// own names. Never in `minted`: serving one would pick a field by map
+    /// order.
+    collided: BTreeMap<String, Vec<String>>,
     at: Instant,
 }
 

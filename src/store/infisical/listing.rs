@@ -175,7 +175,7 @@ impl Discover for InfisicalStore {
                     // form that teaches the shape without naming an account.
                     return Err(self.misconfigured(format!(
                         "no Infisical coordinate is declared anywhere, so there is nothing to \
-                         list. Name one — `{} items infisical --vault <env>:<path>` — or put \
+                         list. Name one — `{} items --store infisical --vault <env>:<path>` — or put \
                          \"env\" on a name under `secrets`. There is no default environment, \
                          because `prod` and `staging` hold the same key names",
                         crate::NAME
@@ -223,7 +223,7 @@ impl Discover for InfisicalStore {
         // a config entry that sets one is wrong rather than incomplete.
         Err(self.backend(format!(
             "an Infisical secret is a single value, so `{item}` has no fields to choose between \
-             and a config entry needs no \"field\". `{} items infisical --vault <env>:<path>` \
+             and a config entry needs no \"field\". `{} items --store infisical --vault <env>:<path>` \
              lists the keys, and a key goes in \"key\"",
             crate::NAME
         )))

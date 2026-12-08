@@ -34,7 +34,7 @@ pub fn undeclare(
     let Some(old) = document.remove(name) else {
         writeln!(
             notes,
-            "{NAME}: `{name}` is not declared in {}, so there is nothing to remove. `{NAME} ls` \
+            "{NAME}: `{name}` is not declared in {}, so there is nothing to remove. `{NAME} items` \
              lists what is.",
             opened.target.display()
         )?;

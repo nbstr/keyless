@@ -33,7 +33,7 @@ pub(super) fn next_steps(
         command(
             out,
             style,
-            &format!("{name} items infisical --env <SLUG>"),
+            &format!("{name} items --store infisical --env <SLUG>"),
             "lists the keys at one environment: names and coordinates, never a value",
         )?;
     } else {
@@ -42,20 +42,27 @@ pub(super) fn next_steps(
         command(
             out,
             style,
-            &format!("{name} items"),
-            "lists what the store holds: titles and states, never a value",
+            &format!("{name} items [PREFIX]"),
+            "lists the items you can bind, never a value",
         )?;
         command(
             out,
             style,
-            &format!("{name} fields --item <TITLE>"),
-            "lists that item's field names: never a value, never a length",
+            &format!("{name} fields ITEM"),
+            "lists that item's addresses and which are filled: never a value",
         )?;
     }
     command(
         out,
         style,
-        &format!("{name} run -s NAME -- <cmd>"),
+        &format!(
+            "{name} run -s {} -- <cmd>",
+            if crate::store::address::is_field_bearing(chosen) {
+                "VAR=ITEM__FIELD"
+            } else {
+                "NAME"
+            }
+        ),
         "the only way a value ever leaves a store",
     )?;
     command(

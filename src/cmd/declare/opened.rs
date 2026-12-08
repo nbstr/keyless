@@ -66,7 +66,7 @@ impl Opened {
                 notes,
                 "{NAME}: the daemon is enabled, so where a name's value lives is decided by the \
                  daemon's own config, not by {}. A declaration written here would be listed by \
-                 `{NAME} ls` and read by nothing, and it could not be checked: the lookup would be \
+                 `{NAME} items` and read by nothing, and it could not be checked: the lookup would be \
                  answered from the daemon's config. Declare it there, on the machine that holds \
                  the vault.",
                 target.display()

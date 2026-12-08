@@ -30,8 +30,13 @@ impl Catalogue {
         if let Some(entry) = declared_under(&self.declared, name, &spelt) {
             return Route::Known(Box::new(entry.clone()));
         }
+        let shared = self.item_is_shared(&spelt);
         let inner = self.inner();
         match mintings(&inner, &spelt) {
+            Mintings::Sole(entry) if shared => Route::Ambiguous {
+                stores: vec![entry.store],
+                items: 2,
+            },
             Mintings::None => Route::Unknown {
                 nearest: nearest_to(&spelt, &names_in(&inner)),
                 indexed_at: inner.index.at.map(|at| at.elapsed()),
@@ -207,7 +212,7 @@ fn shown(name: &str) -> String {
 /// Case-insensitive, because a caller who typed the name in lower case has made
 /// exactly the mistake this is for. A candidate sharing nothing is not offered:
 /// an unrelated name presented as "nearest" reads as a suggestion and is noise.
-fn nearest_to(name: &str, candidates: &BTreeSet<String>) -> Vec<String> {
+pub fn nearest_to(name: &str, candidates: &BTreeSet<String>) -> Vec<String> {
     let target = name.to_ascii_uppercase();
     let mut scored: Vec<(usize, &String)> = candidates
         .iter()

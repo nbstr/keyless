@@ -1,4 +1,4 @@
-# Names, the config, and what `ls` is telling you
+# Names, the config, and what `items` is telling you
 
 [The first five minutes](first-five-minutes.md#the-first-five-minutes) walks the shortest path
 through these. This section is the rest of the answer.
@@ -14,7 +14,7 @@ $ keyless new DATABASE_URL          # generate it; see Storing a secret below
 
 All three work **with no config file at all**: an undeclared name is looked up
 as its own account under the default keychain service. What a config buys is
-enumerability — a name `keyless` has been told about is one `ls` can list and
+enumerability — a name `keyless` has been told about is one `items` can list and
 `doctor --probe` can check, and an undeclared name is invisible to both even
 though `run` resolves it perfectly well. Declaring is also what lets one name
 point somewhere other than the default. `keyless declare` writes a declaration,
@@ -52,34 +52,26 @@ identically. Every report therefore carries the boundary, probed or not:
 SCOPE
   ~ scope   unproven   not checked, and never will be
       a name that resolves proves a store answered. It proves nothing about
-      what the credential may DO or WHOSE it is. An `ls` note claiming a scope
+      what the credential may DO or WHOSE it is. A declared note claiming a scope
       is prose; ask the provider to enumerate its own grant, and read that.
 ```
 
 See [Why there is no capability check](threat-model.md#why-there-is-no-capability-check).
 
-`ls` prints four tab-separated fields — name, store, location, note — with `-`
-wherever there is nothing to say, so a parser never has to count them. The
-**location** column answers "which tenant does this name point at?", and only
-Infisical has an answer worth printing there: its environment decides *which
-real value* comes back.
+`items` lists every declared name as an address with its state, beside the
+items the enumerable stores hold; `--json` gives the same rows as
+`[{address, item, field, store, state}]`. See
+[Finding what to bind](finding-names.md#finding-what-to-bind).
 
 ```console
-$ keyless ls
-#NAME       	STORE   	LOCATION        	NOTE (yours, unchecked)
-DATABASE_URL	infisical	staging:/backend	staging read replica
-STRIPE_KEY  	infisical	no-env:/backend 	-
-GITHUB_TOKEN	keychain 	-               	-
+$ keyless items
+DATABASE_URL  address  filled  (infisical)
+GITHUB_TOKEN  address  filled  (keychain)
 ```
 
-The header is written **only when stdout is a terminal**. A pipe gets exactly
-the four fields it always got, so no parser gains a fifth record. It exists
-because three of those columns are `keyless`'s own work and the fourth is a
-sentence somebody typed once — and they render identically.
-
-`no-env` is the set of names that will degrade until you give them an
-environment. A keychain account is not printed: it picks an item, not a tenant,
-and a lookup detail in a listing is noise.
+An Infisical name's environment decides *which real value* comes back, and a
+name that declares none degrades until you give it one — `keyless doctor` lists
+those.
 
 **Nothing in the config file is ever a secret value.** It holds names,
 references, store kinds, paths and timeouts. There is no field a value fits in,

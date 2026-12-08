@@ -133,6 +133,13 @@ pub struct FieldSummary {
     /// saying anything about what is in it. It is also what makes two fields of
     /// the same name in different sections tellable apart.
     pub path: String,
+    /// Whether the field holds anything at all.
+    ///
+    /// One bit, and the one bit `fields` exists to give: an agent that binds an
+    /// item's empty `password` and degrades concludes the item is empty and asks
+    /// for a new credential, while the token it wanted sits filled one field
+    /// over. Never a length — emptiness is the whole of what is said.
+    pub filled: bool,
 }
 
 /// A store that can be asked about its own structure.

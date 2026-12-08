@@ -10,10 +10,9 @@ use std::io::{self, IsTerminal, Write};
 use clap::Parser;
 
 use keyless::audit::AuditLog;
-use keyless::cmd::discover::{fields, items};
+use keyless::cmd::discover::{Format, Scope, fields, items};
 use keyless::cmd::doctor::{DoctorRequest, doctor};
 use keyless::cmd::init::{InitRequest, init};
-use keyless::cmd::ls::ls;
 use keyless::cmd::refuse;
 use keyless::cmd::run::{Binding, RunRequest, TtyPolicy, run};
 use keyless::cmd::setup::uninstall::uninstall;
@@ -23,9 +22,7 @@ use keyless::cmd::write::{new, put};
 use keyless::config::Config;
 use keyless::paths::Paths;
 use keyless::store::Invocation;
-use keyless::store::discover::discoverer;
 use keyless::store::envnames;
-use keyless::store::proton::Reason;
 use keyless::{NAME, store};
 
 #[path = "main/args.rs"]
@@ -47,6 +44,17 @@ fn main() {
     let _ = io::stdout().flush();
     let _ = io::stderr().flush();
     std::process::exit(code);
+}
+
+fn format(json: bool) -> Format {
+    if json { Format::Json } else { Format::Table }
+}
+
+fn listing_exit(written: io::Result<i32>) -> i32 {
+    written.unwrap_or_else(|error| {
+        eprintln!("{NAME}: {error}");
+        1
+    })
 }
 
 fn dispatch() -> i32 {
@@ -132,96 +140,33 @@ fn dispatch() -> i32 {
             }
         }
 
-        // The header is for a person; a pipe gets the four fields it always
-        // got. `stdout` is the stream being asked about, so it is the one asked.
-        Verb::Ls => match ls(
+        Verb::Ls => {
+            eprintln!(
+                "{NAME}: `ls` is retired. `{NAME} items [PREFIX]` lists what you can bind, and \
+                 `{NAME} fields ITEM` lists one item's addresses with their states."
+            );
+            refuse::EXIT_NO_SUCH_VERB
+        }
+
+        Verb::Items(args) => listing_exit(items(
             &load.config,
-            io::stdout().is_terminal(),
+            &Scope {
+                prefix: args.prefix.as_deref().unwrap_or(""),
+                store: args.store.as_deref(),
+                vault: args.vault.as_deref(),
+            },
+            format(args.json),
             &mut io::stdout(),
             &mut io::stderr(),
-        ) {
-            Ok(()) => {
-                // An empty `ls` printed nothing at all and exited 0, which is
-                // the same output a broken install produces — and the state
-                // every new user is in on their first run. The counts stay on
-                // stdout at zero bytes, so a parser sees exactly what it always
-                // saw; the sentence goes to stderr, where every other note from
-                // this tool already goes.
-                if load.config.secrets.is_empty() {
-                    eprintln!(
-                        "{NAME}: no names declared. `{NAME} run -s NAME -- cmd` still works for a \
-                         name your default store already holds; declaring names is what makes \
-                         them listable here."
-                    );
-                }
-                0
-            }
-            Err(error) => {
-                eprintln!("{NAME}: {error}");
-                1
-            }
-        },
+        )),
 
-        Verb::Items(args) => {
-            let store = match store::choose_store(&load.config, None, args.store()) {
-                Ok(store) => store,
-                Err(problem) => {
-                    eprintln!("{NAME}: {problem}");
-                    return 78;
-                }
-            };
-            match discoverer(&load.config, &store, &Reason::for_verb("items")) {
-                Ok(discover) => {
-                    match items(
-                        discover.as_ref(),
-                        args.vault.as_deref(),
-                        &mut io::stdout(),
-                        &mut io::stderr(),
-                    ) {
-                        Ok(code) => code,
-                        Err(error) => {
-                            eprintln!("{NAME}: {error}");
-                            1
-                        }
-                    }
-                }
-                Err(error) => {
-                    eprintln!("{NAME}: {error}");
-                    1
-                }
-            }
-        }
-
-        Verb::Fields(args) => {
-            let store = match store::choose_store(&load.config, None, args.store()) {
-                Ok(store) => store,
-                Err(problem) => {
-                    eprintln!("{NAME}: {problem}");
-                    return 78;
-                }
-            };
-            match discoverer(&load.config, &store, &Reason::for_verb("fields")) {
-                Ok(discover) => {
-                    match fields(
-                        discover.as_ref(),
-                        args.vault.as_deref(),
-                        &args.item,
-                        &mut io::stdout(),
-                        &mut io::stderr(),
-                    ) {
-                        Ok(code) => code,
-                        Err(error) => {
-                            eprintln!("{NAME}: {error}");
-                            1
-                        }
-                    }
-                }
-                Err(error) => {
-                    eprintln!("{NAME}: {error}");
-                    1
-                }
-            }
-        }
+        Verb::Fields(args) => listing_exit(fields(
+            &load.config,
+            &args.item,
+            format(args.json),
+            &mut io::stdout(),
+            &mut io::stderr(),
+        )),
 
         Verb::New(args) => {
             let Some(writer) = writer_for(&load.config, &args.name, args.store.as_deref(), "new")

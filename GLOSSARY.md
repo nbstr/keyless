@@ -9,8 +9,19 @@ A vault backend the daemon reads values from: Proton Pass, the keychain, a file.
 _Avoid_: backend, provider, vault (when the backend is meant)
 
 **Name**:
-What a caller asks for, and the environment variable's source: `NEXUS_LINEAR`, `NEXUS_LINEAR__API_TOKEN`, or an item title.
+What a caller asks for, and the environment variable's source: `GITHUB_TOKEN`, `DEMO_API_KEY__API_KEY`, or an item title.
 _Avoid_: key, secret id
+
+**Address**:
+A name that denotes exactly one value, and the only thing `run` binds: `ITEM__FIELD` on a store whose items carry fields, the name itself on a flat store. `password` is a field like any other.
+_Avoid_: path, reference (that is a `pass://` URI)
+
+**Item name**:
+What an item's title mints, and the prefix of each of its addresses. It is not an address: `run` refuses it and lists the item's addresses.
+_Avoid_: bare name
+
+**Field state**:
+What `fields` says of one address: `filled`, `empty`, `unknown` (the store cannot answer now) or `collision` (two fields mint it). Never a value, never a length.
 
 **Minted name**:
 A name the catalogue derives from an item title and a field, rather than one declared in the daemon's config.

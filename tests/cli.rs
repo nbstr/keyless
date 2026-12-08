@@ -111,7 +111,6 @@ fn the_help_verb_list_does_not_grow_a_reading_verb() {
         listed,
         [
             "run",
-            "ls",
             "items",
             "fields",
             "new",

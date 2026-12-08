@@ -1,4 +1,4 @@
-//! The complete verb set: [`run`], [`ls`], [`discover`], [`write`],
+//! The complete verb set: [`run`], [`discover`], [`write`],
 //! [`declare`], [`doctor`], [`init`].
 //!
 //! There is no `get`, no `read`, no `export`, no `show`, no `--reveal` and no
@@ -46,7 +46,6 @@ pub mod declare;
 pub mod discover;
 pub mod doctor;
 pub mod init;
-pub mod ls;
 pub mod receipt;
 pub mod refuse;
 pub mod run;

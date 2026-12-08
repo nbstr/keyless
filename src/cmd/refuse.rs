@@ -156,7 +156,7 @@ pub fn no_such_verb(verb: &str, out: &mut dyn Write) -> io::Result<i32> {
     )?;
     writeln!(
         out,
-        "  {NAME} ls                            the names you have declared"
+        "  {NAME} items [PREFIX]                what you can bind, and its state"
     )?;
     writeln!(out)?;
     writeln!(out, "`{NAME} --help` lists every verb there is.")?;
@@ -258,7 +258,7 @@ mod tests {
     #[test]
     fn every_verb_it_recommends_is_one_of_three() {
         let (text, _) = render("get");
-        for verb in ["run", "doctor", "ls"] {
+        for verb in ["run", "doctor", "items"] {
             assert!(
                 text.contains(&format!("keyless {verb}")),
                 "the message must recommend `{verb}`: {text}"

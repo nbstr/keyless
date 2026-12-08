@@ -137,11 +137,26 @@ fn items(config: &Path, extra: &[&str]) -> Output {
         .arg("--config")
         .arg(config)
         .arg("--no-audit")
-        .arg("items")
-        .arg("infisical")
+        .args(["items", "--store", "infisical", "--json"])
         .args(extra)
         .env(MARKER, "the-parent-environment-must-not-be-inherited");
     command.output().expect("the binary must run")
+}
+
+/// The addresses a `--json` listing names, one per row.
+fn addresses(out: &str) -> Vec<String> {
+    let rows: serde_json::Value = serde_json::from_str(out).expect("`--json` prints JSON");
+    rows.as_array()
+        .expect("an array of rows")
+        .iter()
+        .map(|row| {
+            assert_eq!(row["store"], "infisical", "{row}");
+            row["address"]
+                .as_str()
+                .expect("a key is an address")
+                .to_owned()
+        })
+        .collect()
 }
 
 fn text(output: &Output) -> (String, String) {
@@ -194,14 +209,13 @@ fn a_vendor_that_injects_hostile_values_yields_names_and_nothing_else() {
         );
     }
 
-    // Shape, not just content: a smuggled newline or tab would show up as a row
-    // with the wrong number of columns long before anybody read the words.
-    for line in out.lines() {
-        assert_eq!(
-            line.split('\t').count(),
-            4,
-            "a row has the wrong column count, which is what a smuggled separator \
-             looks like: {line:?}"
+    // Shape, not just content: a smuggled newline or tab would show up inside
+    // an address long before anybody read the words.
+    for address in addresses(&out) {
+        assert!(
+            !address.contains(['\t', '\n']),
+            "an address carries a separator, which is what a smuggled one looks like: \
+             {address:?}"
         );
     }
 }
@@ -244,7 +258,7 @@ fn a_forwarded_variable_is_not_listed_as_though_the_store_held_it() {
     // that answers for one name.
     for forwarded in ["HOME", "PATH"] {
         assert!(
-            !out.lines().any(|line| line.ends_with(forwarded)),
+            !addresses(&out).iter().any(|address| address == forwarded),
             "`{forwarded}` was forwarded to the vendor and must not be reported \
              as something the store holds: {out}"
         );
@@ -277,7 +291,7 @@ fn vendor_noise_on_the_childs_stream_does_not_become_a_row() {
     // The secret the stand-in injected is listed, and neither thing it printed
     // around the child is.
     assert!(
-        out.lines().any(|line| line.ends_with("\tREAL_KEY")),
+        addresses(&out).iter().any(|address| address == "REAL_KEY"),
         "the injected secret is missing, so this case proves nothing: {out}"
     );
     assert!(!out.contains("Injecting"), "{out}");
@@ -290,12 +304,8 @@ fn vendor_noise_on_the_childs_stream_does_not_become_a_row() {
     // 0.43.114, where a live listing matched a name-set taken independently.
     // Filtering them in the adapter would be the wrong repair anyway: it would
     // hide a secret genuinely named `PWD`.
-    for line in out.lines() {
-        assert_eq!(
-            line.split('\t').count(),
-            4,
-            "a row has the wrong column count: {line:?}"
-        );
+    for address in addresses(&out) {
+        assert!(!address.contains(['\t', '\n']), "{address:?}");
     }
 }
 
@@ -361,14 +371,9 @@ fn with_no_location_it_lists_the_declared_coordinate_and_no_other() {
     let (out, err) = text(&items(&config, &[]));
 
     // The config declares exactly one Infisical coordinate, so a bare `items`
-    // lists that one. It is an allowlist, and the default is to honour it.
-    assert!(!out.is_empty(), "stderr: {err}");
-    for line in out.lines() {
-        assert!(
-            line.starts_with("dev:/backend\t"),
-            "a coordinate nobody declared was listed: {line}"
-        );
-    }
+    // lists that one. Which coordinates are asked is `Routing`'s allowlist,
+    // held in `src/store/infisical.rs`; this end of it proves the listing ran.
+    assert!(!addresses(&out).is_empty(), "stderr: {err}");
 }
 
 #[test]

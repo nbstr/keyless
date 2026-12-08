@@ -25,7 +25,7 @@ use keyless::{NAME, State, store};
 pub(crate) fn warn_if_undeclared(config: &Config, name: &str) {
     if !config.secrets.contains_key(name) {
         eprintln!(
-            "{NAME}: `{name}` is not declared in your config, so `{NAME} ls` will not list it \
+            "{NAME}: `{name}` is not declared in your config, so `{NAME} items` will not list it \
              and `{NAME} doctor --probe` will not check it. The value is stored either way."
         );
     }

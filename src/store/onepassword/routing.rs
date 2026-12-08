@@ -183,7 +183,7 @@ fn read_route(
              Password item, `credential` on an API Credential — and guessing one resolves the \
              name to the wrong field of the right item. Put \"field\" on \"{name}\" under \
              `secrets`, or set `stores.onepassword.field` when every item in the vault has \
-             the same shape; `{} fields onepassword --item <TITLE>` lists the names",
+             the same shape; `{} fields ITEM` lists the names",
             crate::NAME
         ));
     };

@@ -126,6 +126,17 @@ impl Registry {
         self.stores.is_empty()
     }
 
+    /// The first answer any store gives about which item `name` belongs to
+    /// and what that item's addresses hold. A store that fails to say is
+    /// passed over: this only ever adds to a message already being printed.
+    #[must_use]
+    pub fn addresses(&self, name: &str) -> Option<crate::store::address::Listing> {
+        self.stores
+            .iter()
+            .filter_map(|store| store.addresses(name)?.ok())
+            .find(|listing| !listing.rows.is_empty())
+    }
+
     /// The configured backends, for `doctor`.
     #[must_use]
     pub fn stores(&self) -> &[Box<dyn Store>] {

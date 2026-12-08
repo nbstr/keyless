@@ -7,6 +7,7 @@ use std::thread;
 use super::{Binding, RunRequest};
 use crate::NAME;
 use crate::secret::Secret;
+use crate::store::address::{retry_line, write_table};
 use crate::store::{Registry, Resolution};
 
 /// What a run does about one name, read off the store's verdict on it.
@@ -71,7 +72,12 @@ pub(super) fn gather(
         notes,
     )) {
         if fate(&resolution) == Fate::Refuse {
-            refusals.push(format!("`{}`: {}", binding.spelled(), resolution.reason()));
+            refusals.push(format!(
+                "`{}`: {}{}",
+                binding.spelled(),
+                resolution.reason(),
+                addresses_of(request.registry, binding)
+            ));
             continue;
         }
         match resolution {
@@ -102,7 +108,12 @@ pub(super) fn gather(
             }
             other => {
                 unresolved.push(binding.name.clone());
-                reasons.push(format!("{}: {}", binding.name, other.reason()));
+                reasons.push(format!(
+                    "{}: {}{}",
+                    binding.name,
+                    other.reason(),
+                    addresses_of(request.registry, binding)
+                ));
             }
         }
     }
@@ -115,6 +126,31 @@ pub(super) fn gather(
         identities,
         refusals,
     }
+}
+
+/// The lines that follow a refused or degraded name: its item's addresses
+/// with their states, and the exact retry line.
+///
+/// Empty when no store can say which item the name belongs to. Asked only on
+/// this path, so an injected run pays nothing for it.
+fn addresses_of(registry: &Registry, binding: &Binding) -> String {
+    let Some(listing) = registry.addresses(&binding.name) else {
+        return String::new();
+    };
+    let Some(item) = listing.sole_item().map(str::to_owned) else {
+        return String::new();
+    };
+    let mut table = Vec::new();
+    if write_table(&listing.rows, &mut table).is_err() {
+        return String::new();
+    }
+    let mut lines = String::new();
+    for line in String::from_utf8_lossy(&table).lines() {
+        lines.push_str(&format!("\n{NAME}:     {line}"));
+    }
+    let variable = (binding.env != binding.name).then_some(binding.env.as_str());
+    lines.push_str(&format!("\n{NAME}:   {}", retry_line(variable, &item)));
+    lines
 }
 
 /// Ask every backend for every name at once.

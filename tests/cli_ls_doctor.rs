@@ -10,47 +10,45 @@ use support::keychain::Stub;
 use support::{DECOY_VALUE, INFISICAL_DECOY, scratch};
 
 // ---------------------------------------------------------------------------
-// ls and doctor.
+// items, the retired ls, and doctor.
 // ---------------------------------------------------------------------------
 
 #[test]
-fn ls_prints_names_and_never_a_value() {
-    let dir = scratch("e2e-ls");
+fn items_lists_declared_flat_names_as_filled_addresses_and_never_a_value() {
+    let dir = scratch("e2e-items-flat");
     let config = config_with_stub(&dir, &Stub::Returns(DECOY_VALUE));
-    let output = keyless(&["--config", &config.display().to_string(), "ls"]);
+    let output = keyless(&["--config", &config.display().to_string(), "items", "--json"]);
 
-    assert!(output.status.success());
+    assert!(output.status.success(), "stderr: {}", stderr_of(&output));
     let listing = stdout_of(&output);
-    assert!(listing.contains("DECOY"));
-    assert!(listing.contains("OTHER"));
     assert!(
         !listing.contains(DECOY_VALUE),
-        "ls leaked a value: {listing}"
+        "items leaked a value: {listing}"
     );
+    let rows: serde_json::Value = serde_json::from_str(&listing).expect("JSON rows");
+    let decoy = rows
+        .as_array()
+        .expect("an array")
+        .iter()
+        .find(|row| row["address"] == "DECOY")
+        .unwrap_or_else(|| panic!("DECOY is not listed: {listing}"));
+    assert_eq!(decoy["state"], "filled", "{listing}");
+    assert_eq!(decoy["store"], "keychain", "{listing}");
 }
 
 #[test]
-fn ls_says_which_environment_an_infisical_name_points_at() {
-    // An environment decides which real value comes back, so a name whose
-    // environment is invisible in the listing is the same hazard as one that
-    // resolves against an invisible default. `no-env` is the set of names that
-    // will degrade until somebody gives them one.
-    let dir = scratch("e2e-ls-env");
-    let config = dir.join("config.json");
-    std::fs::write(
-        &config,
-        r#"{"stores":{"keychain":{"enabled":false},
-             "infisical":{"enabled":true,"path":"/backend"}},
-            "secrets":{"PINNED":{"env":"prod"},"LOOSE":{}}}"#,
-    )
-    .expect("write config");
-
+fn ls_is_retired_and_points_at_items() {
+    let dir = scratch("e2e-ls-retired");
+    let config = config_with_stub(&dir, &Stub::Returns(DECOY_VALUE));
     let output = keyless(&["--config", &config.display().to_string(), "ls"]);
-    let listing = stdout_of(&output);
 
-    assert!(output.status.success(), "stderr: {}", stderr_of(&output));
-    assert!(listing.contains("prod:/backend"), "listing: {listing}");
-    assert!(listing.contains("no-env:/backend"), "listing: {listing}");
+    assert!(!output.status.success());
+    assert!(stdout_of(&output).is_empty());
+    assert!(
+        stderr_of(&output).contains("keyless items"),
+        "{}",
+        stderr_of(&output)
+    );
 }
 
 #[test]

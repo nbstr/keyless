@@ -186,7 +186,7 @@ def _deny_message(target, shapes):
         "command runs the moment it is rewritten and `${NAME}` inside an "
         "unquoted here-document expands to an EMPTY value before it reaches "
         "the file.\n\n"
-        "`keyless ls` names what it can resolve. If this value is not a "
+        "`keyless items` names what it can resolve. If this value is not a "
         "credential — a fixture, a decoy, a public identifier — spell it so it is "
         "not credential-shaped, or add this path to `allowed` in "
         "~/.config/keyless/hooks.json (or `.keyless-hooks.json` in the project), "

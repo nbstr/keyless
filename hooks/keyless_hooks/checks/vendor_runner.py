@@ -93,7 +93,7 @@ RECIPES = (
     "-- sh -c 'if [ -z \"$A\" ] || [ -z \"$B\" ]; then echo \"unset: A=${A:+set} "
     "B=${B:+set}\"; elif [ \"$A\" = \"$B\" ]; then echo identical; else echo "
     "different; fi'\n\n"
-    "`keyless ls` lists the names keyless can resolve. A name it cannot resolve "
+    "`keyless items` lists the names keyless can resolve. A name it cannot resolve "
     "is not reachable from this session by another route: declaring it is for "
     "the person running the session.")
 

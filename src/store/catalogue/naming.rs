@@ -7,12 +7,13 @@ use std::collections::BTreeMap;
 use crate::config::SecretRoute;
 use crate::store::discover::{FieldSummary, ItemSummary};
 
-/// The field whose minted name carries no suffix.
+/// The field stage one mints for every item, before its view is fetched.
 ///
-/// One field per item has to be the item's own name, or every credential would
-/// be addressed by a two-part name and the common case — an item holding one
-/// password — would read worst. `password` is the choice because it is the
-/// built-in every vault backend has and the one a login item always carries.
+/// A field like any other: it mints `ITEM__PASSWORD`, never the bare title.
+/// A bare title read the password, which is often empty while the credential
+/// sits in a custom field — and a caller binding it degraded and concluded the
+/// item was empty. Minted at stage one all the same, so two items sharing a
+/// title clash before either one's view has been fetched.
 pub const BARE_FIELD: &str = "password";
 
 /// What separates an item's minted name from a field's.
@@ -21,7 +22,7 @@ pub const BARE_FIELD: &str = "password";
 /// continuation of a title: `A_B` with field `C` and `A` with field `B_C` mint
 /// `A_B__C` and `A__B_C`, which are different names. It is not a parseable
 /// boundary — see the module docs — it is a joiner.
-pub(super) const FIELD_JOIN: &str = "__";
+pub const FIELD_JOIN: &str = "__";
 
 /// A store whose vocabulary can mint names.
 ///
@@ -79,18 +80,15 @@ pub fn normalise(text: &str) -> String {
     out
 }
 
-/// The name an item title and a field name mint together.
+/// The address an item title and a field name mint together: the item's bare
+/// name, [`FIELD_JOIN`], and the normalised field.
 ///
-/// `password` mints the bare name, everything else appends [`FIELD_JOIN`] and
-/// the normalised field. An empty title mints nothing: a name of `""`, or of
-/// nothing but underscores, is not addressable and would collide with every
-/// other untitled item.
+/// An empty title mints nothing: a name of `""`, or of nothing but
+/// underscores, is not addressable and would collide with every other untitled
+/// item.
 #[must_use]
 pub fn mint(title: &str, field: &str) -> Option<String> {
     let bare = mint_bare(title)?;
-    if field.eq_ignore_ascii_case(BARE_FIELD) {
-        return Some(bare);
-    }
     let suffix = normalise(field);
     if suffix.is_empty() {
         return None;
@@ -98,7 +96,8 @@ pub fn mint(title: &str, field: &str) -> Option<String> {
     Some(format!("{bare}{FIELD_JOIN}{suffix}"))
 }
 
-/// The bare name of a title, or `None` where the title mints nothing.
+/// The item name a title mints — what `fields` takes and what every address
+/// of the item starts with. Never itself served.
 #[must_use]
 pub fn mint_bare(title: &str) -> Option<String> {
     let bare = normalise(title);

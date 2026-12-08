@@ -20,8 +20,8 @@ use keyless::State;
 use keyless::store::{Invocation, Registry, Resolution, build};
 
 use catalogue_daemon_support::{
-    DECOY, ONE_VAULT, arm, daemon_over, last_decision, listing, listing_of, run_named, settle,
-    wait_until_served,
+    DECOY, ONE_VAULT, arm, daemon_over, items_json, last_decision, listing_of, row, run_named,
+    settle, wait_until_served,
 };
 use support::backend::Backend;
 use support::client::{client_config, write_secrets};
@@ -30,8 +30,8 @@ use support::proton::{pause_catalogue_listing, set_catalogue_listing, stub_pass_
 use support::scratch;
 
 #[test]
-fn ls_over_an_empty_session_config_prints_what_the_daemon_serves() {
-    let dir = scratch("ls-serves");
+fn items_over_an_empty_session_config_lists_what_the_daemon_serves() {
+    let dir = scratch("items-serves");
     let mut config = daemon_config(&dir);
     config.secrets.insert(
         "DECLARED_BEHIND_THE_DAEMON".to_owned(),
@@ -43,53 +43,42 @@ fn ls_over_an_empty_session_config_prints_what_the_daemon_serves() {
     );
     let running = start_daemon(&config, policy_allowing_self());
 
-    // The session's own config declares no secret at all — the case that
-    // printed an empty listing before `Request::names` existed.
+    // The session's own config declares no secret at all: everything listed
+    // comes from the daemon.
     let session = client_config(running.socket(), 3_000);
     assert!(
         session.secrets.is_empty(),
         "the fixture must declare nothing"
     );
 
-    let (listed, complaints) = listing(&session);
-    assert!(complaints.is_empty(), "{complaints}");
-
-    let row = listed
-        .lines()
-        .find(|line| line.starts_with("DECLARED_BEHIND_THE_DAEMON"))
-        .unwrap_or_else(|| panic!("the daemon's name is not in the listing:\n{listed}"));
-    let fields: Vec<&str> = row.split('\t').collect();
-    // The four-field contract is load-bearing and unchanged: a daemon row says
-    // `daemon` and then says nothing, because location and note would both be
-    // things the client is not allowed to learn.
-    assert_eq!(fields.len(), 4, "{row}");
-    assert_eq!(fields[1], "daemon", "{row}");
-    assert_eq!(fields[2], "-", "{row}");
-    assert_eq!(fields[3], "-", "{row}");
+    let (rows, complaints, code) = items_json(&session, "declared");
+    assert_eq!(code, 0, "{complaints}");
+    let declared = row(&rows, "DECLARED_BEHIND_THE_DAEMON")
+        .unwrap_or_else(|| panic!("the daemon's name is not listed: {rows}"));
+    assert_eq!(declared["store"], "file", "{rows}");
+    assert_eq!(declared["state"], "filled", "{rows}");
 
     // The negative control for the whole file: the value the daemon holds for
     // that name is not in the listing, and neither is the store path.
+    let listed = rows.to_string();
     assert!(!listed.contains("unread-by-this-test"), "{listed}");
+    assert!(
+        !listed.contains(&config.stores.file.path.display().to_string()),
+        "{listed}"
+    );
 }
 
 #[test]
-fn a_daemon_that_cannot_answer_leaves_the_local_listing_standing() {
-    // An absent daemon must not turn a listing into an error: a hard failure
-    // here reads as an empty vault, which is the one wrong answer.
-    let dir = scratch("ls-absent");
-    let mut session = client_config(&dir.join("nothing-is-bound-here.sock"), 300);
-    session.secrets.insert(
-        "LOCAL".to_owned(),
-        serde_json::from_str(r#"{"note":"still mine"}"#).expect("valid"),
-    );
+fn an_absent_daemon_is_an_error_and_never_an_empty_listing() {
+    // An empty listing would read as an empty vault, which is the one wrong
+    // answer.
+    let dir = scratch("items-absent");
+    let session = client_config(&dir.join("nothing-is-bound-here.sock"), 300);
 
-    let (listed, complaints) = listing(&session);
-    assert!(listed.starts_with("LOCAL"), "{listed}");
-    assert!(listed.contains("still mine"), "{listed}");
-    assert!(
-        complaints.contains("could not say what it serves"),
-        "the degrade is said once, on stderr: {complaints:?}"
-    );
+    let (rows, complaints, code) = items_json(&session, "");
+    assert_eq!(code, 1, "{rows}");
+    assert!(rows.is_null(), "a failure printed rows: {rows}");
+    assert!(complaints.contains("unavailable"), "{complaints}");
 }
 
 #[test]
@@ -107,7 +96,7 @@ fn an_item_added_after_the_daemon_started_injects_on_its_first_run() {
     let client = client_config(running.socket(), 3_000);
     let registry = build(&client, &Invocation::default()).registry;
 
-    wait_until_served(running.socket(), "DECOY");
+    wait_until_served(running.socket(), "DECOY__PASSWORD");
     settle(&dir);
     assert_eq!(
         support::proton::vault_list_count(&dir),
@@ -119,11 +108,11 @@ fn an_item_added_after_the_daemon_started_injects_on_its_first_run() {
     // not signalled, not restarted, and its config is not touched.
     set_catalogue_listing(&dir, &listing_of(&["decoy", "decoy alpha"]));
 
-    let (outcome, seen) = run_named(&registry, &dir, "DECOY_ALPHA");
+    let (outcome, seen) = run_named(&registry, &dir, "DECOY_ALPHA__PASSWORD");
     assert_eq!(seen, DECOY, "the child did not get the new item's value");
     assert_eq!(outcome.state, State::Injected);
     assert_eq!(
-        last_decision(&dir, "DECOY_ALPHA").as_deref(),
+        last_decision(&dir, "DECOY_ALPHA__PASSWORD").as_deref(),
         Some("allow"),
         "the daemon's own row must say it served the name"
     );
@@ -152,7 +141,7 @@ fn stale_index(
         &Invocation::default(),
     )
     .registry;
-    wait_until_served(running.socket(), "DECOY");
+    wait_until_served(running.socket(), "DECOY__PASSWORD");
     settle(&dir);
     set_catalogue_listing(&dir, &listing_of(&["decoy", "decoy alpha"]));
     pause_catalogue_listing(&dir, pause);
@@ -175,8 +164,8 @@ fn concurrent_misses_on_one_stale_index_cost_one_listing() {
                     gate.wait();
                     support::run_with(
                         registry,
-                        &["DECOY_ALPHA"],
-                        &support::witness(&marker, "DECOY_ALPHA", 0),
+                        &["DECOY_ALPHA__PASSWORD"],
+                        &support::witness(&marker, "DECOY_ALPHA__PASSWORD", 0),
                         &[],
                     );
                     support::witnessed(&marker)
@@ -201,14 +190,14 @@ fn concurrent_misses_on_one_stale_index_cost_one_listing() {
 fn a_rebuild_with_no_verdict_in_time_is_silence_and_not_an_unknown_name() {
     let (dir, _running, registry) = stale_index("catalogue-rebuild-silent", 1_000, 10);
 
-    let (outcome, seen) = run_named(&registry, &dir, "DECOY_ALPHA");
+    let (outcome, seen) = run_named(&registry, &dir, "DECOY_ALPHA__PASSWORD");
     assert_eq!(
         seen, "<unset>",
         "the child must still run, without the value"
     );
     assert_eq!(outcome.state, State::Degraded);
     assert_eq!(
-        last_decision(&dir, "DECOY_ALPHA").as_deref(),
+        last_decision(&dir, "DECOY_ALPHA__PASSWORD").as_deref(),
         Some("store-silent"),
         "a rebuild nobody answered must read as silence"
     );
@@ -234,13 +223,13 @@ fn two_items_minting_one_name_are_refused_without_asking_any_store() {
 
     // Enumerate first, so the miss below is a decision about a name the daemon
     // knows two items mint — not a name it has never heard of.
-    let served = wait_until_served(running.socket(), "OTHER_KEY");
+    let served = wait_until_served(running.socket(), "OTHER_KEY__PASSWORD");
     assert!(
-        !served.contains(&"MY_KEY".to_owned()),
+        !served.contains(&"MY_KEY__PASSWORD".to_owned()),
         "a name the daemon refuses must not be listed: {served:?}"
     );
 
-    let refused = registry.resolve("MY_KEY");
+    let refused = registry.resolve("MY_KEY__PASSWORD");
     assert!(
         !matches!(refused, Resolution::Found { .. }),
         "a colliding name must not resolve: {}",
@@ -264,7 +253,7 @@ fn two_items_minting_one_name_are_refused_without_asking_any_store() {
 
     // The control: a non-colliding name from the same listing still resolves,
     // so the case above is about the collision and not about a broken fixture.
-    match registry.resolve("OTHER_KEY") {
+    match registry.resolve("OTHER_KEY__PASSWORD") {
         Resolution::Found { secret, .. } => assert_eq!(secret.expose(), DECOY),
         other => panic!("the collision must not spread: {}", arm(&other)),
     }

@@ -32,7 +32,7 @@ fn two_items_that_mint_one_name_leave_it_ambiguous_on_both_sides() {
         &[item("my-key"), item("My Key"), item("other-key")],
     );
 
-    match catalogue.route("MY_KEY") {
+    match catalogue.route("MY_KEY__PASSWORD") {
         Route::Ambiguous { stores, items } => {
             assert_eq!(items, 2);
             assert_eq!(stores, ["proton"]);
@@ -42,33 +42,37 @@ fn two_items_that_mint_one_name_leave_it_ambiguous_on_both_sides() {
 
     // Reported as store ids and a count. The colliding TITLES are coordinates
     // and stay on the daemon's side; `keylessd check` is where they may appear.
-    let said = advice(&catalogue, "MY_KEY");
+    let said = advice(&catalogue, "MY_KEY__PASSWORD");
     assert!(!said.contains("my-key"), "{said}");
     assert!(!said.contains("My Key"), "{said}");
 
     // A title spelling that mints the colliding name is refused the same way,
     // never guessed, and says which name it was refused under.
-    match catalogue.route("my-key") {
+    match catalogue.route("my-key__password") {
         Route::Ambiguous { items, .. } => assert_eq!(items, 2),
         other => panic!("a title spelling of a colliding name must not route: {other:?}"),
     }
-    let said = advice(&catalogue, "my-key");
+    let said = advice(&catalogue, "my-key__password");
     assert!(
-        said.contains("tried `MY_KEY`") && said.contains("is minted by"),
+        said.contains("tried `MY_KEY__PASSWORD`") && said.contains("is minted by"),
         "{said}"
     );
 
     // A non-colliding name from the same listing is unaffected — without this
     // the test would pass on an index that refused everything.
     assert!(
-        matches!(catalogue.route("OTHER_KEY"), Route::Known(_)),
+        matches!(catalogue.route("OTHER_KEY__PASSWORD"), Route::Known(_)),
         "the collision must not spread"
     );
 
     // And an ambiguous name is not offered in the listing: the daemon refuses
     // it, so a listing that promised it would disagree with the resolver.
-    assert!(!catalogue.names().contains(&"MY_KEY".to_owned()));
-    assert!(catalogue.names().contains(&"OTHER_KEY".to_owned()));
+    assert!(!catalogue.names().contains(&"MY_KEY__PASSWORD".to_owned()));
+    assert!(
+        catalogue
+            .names()
+            .contains(&"OTHER_KEY__PASSWORD".to_owned())
+    );
 }
 
 #[test]
@@ -125,7 +129,7 @@ fn two_live_items_sharing_one_title_clash_rather_than_one_of_them_vanishing() {
         ],
     );
 
-    match catalogue.route("DECOY") {
+    match catalogue.route("DECOY__PASSWORD") {
         Route::Ambiguous { stores, items } => {
             // Two, and they are two because `ItemKey` carries the backend's
             // own id. Keyed on the title alone they would be one key, and the
@@ -135,9 +139,13 @@ fn two_live_items_sharing_one_title_clash_rather_than_one_of_them_vanishing() {
         }
         other => panic!("two items sharing a title must not route: {other:?}"),
     }
-    assert!(!catalogue.names().contains(&"DECOY".to_owned()));
+    assert!(!catalogue.names().contains(&"DECOY__PASSWORD".to_owned()));
     // The control: a title held by one item is unaffected.
-    assert!(catalogue.names().contains(&"DEMO_LOGIN".to_owned()));
+    assert!(
+        catalogue
+            .names()
+            .contains(&"DEMO_LOGIN__PASSWORD".to_owned())
+    );
 }
 
 #[test]
@@ -146,8 +154,8 @@ fn a_title_spelled_name_routes_to_what_its_minted_form_serves() {
     let catalogue = indexed(&BTreeMap::new(), &[item("nexus-linear")]);
 
     match (
-        catalogue.route("nexus-linear"),
-        catalogue.route("NEXUS_LINEAR"),
+        catalogue.route("nexus-linear__password"),
+        catalogue.route("NEXUS_LINEAR__PASSWORD"),
     ) {
         (Route::Known(by_title), Route::Known(by_minted)) => {
             assert_eq!(by_title.route.item, by_minted.route.item);
@@ -216,12 +224,19 @@ fn a_field_qualified_title_spelling_inverts_onto_the_same_item_as_its_minted_for
 #[test]
 fn a_title_and_a_field_that_mint_one_name_clash_across_the_two_stages() {
     // The `__`-inside-a-title hazard from the other side. An item titled
-    // `decoy (alpha` mints `DECOY__ALPHA` from the item listing, and item
-    // `decoy` with a field `alpha` mints the same name from its field view.
-    // Answering out of the index the moment it holds an entry would resolve
-    // this to whichever item stage one saw, with the clash invisible.
-    assert_eq!(mint_bare("decoy (alpha").as_deref(), Some("DECOY__ALPHA"));
-    assert_eq!(mint("decoy", "alpha").as_deref(), Some("DECOY__ALPHA"));
+    // `decoy (alpha` mints `DECOY__ALPHA__PASSWORD` from the item listing, and
+    // item `decoy` with a field `alpha (password` mints the same name from its
+    // field view. Answering out of the index the moment it holds an entry
+    // would resolve this to whichever item stage one saw, with the clash
+    // invisible.
+    assert_eq!(
+        mint("decoy (alpha", "password").as_deref(),
+        Some("DECOY__ALPHA__PASSWORD")
+    );
+    assert_eq!(
+        mint("decoy", "alpha (password").as_deref(),
+        Some("DECOY__ALPHA__PASSWORD")
+    );
 
     let plain = item("decoy");
     let catalogue = indexed(&BTreeMap::new(), &[item("decoy (alpha"), plain.clone()]);
@@ -229,23 +244,33 @@ fn a_title_and_a_field_that_mint_one_name_clash_across_the_two_stages() {
     // Before the field view lands the index knows one minting, and that is the
     // honest answer — this is what makes the assertion below about the clash
     // and not about a name that never resolved.
-    assert!(matches!(catalogue.route("DECOY__ALPHA"), Route::Known(_)));
+    assert!(matches!(
+        catalogue.route("DECOY__ALPHA__PASSWORD"),
+        Route::Known(_)
+    ));
 
     catalogue.install_view(
         &key_of(&plain),
         &ProtonMint,
         &plain,
-        &[field("alpha"), field("password")],
+        &[field("alpha (password"), field("password")],
     );
 
-    match catalogue.route("DECOY__ALPHA") {
+    match catalogue.route("DECOY__ALPHA__PASSWORD") {
         Route::Ambiguous { items, .. } => assert_eq!(items, 2),
         other => panic!("a name two stages mint must not route: {other:?}"),
     }
-    assert!(!catalogue.names().contains(&"DECOY__ALPHA".to_owned()));
-    // The bare name of the item whose view landed is minted by that one item
-    // twice — once by the listing, once by its own `password` field — and that
-    // is agreement, not a clash.
-    assert!(matches!(catalogue.route("DECOY"), Route::Known(_)));
-    assert!(catalogue.names().contains(&"DECOY".to_owned()));
+    assert!(
+        !catalogue
+            .names()
+            .contains(&"DECOY__ALPHA__PASSWORD".to_owned())
+    );
+    // The item whose view landed mints its own `password` address twice —
+    // once by the listing, once by its own field — and that is agreement, not
+    // a clash.
+    assert!(matches!(
+        catalogue.route("DECOY__PASSWORD"),
+        Route::Known(_)
+    ));
+    assert!(catalogue.names().contains(&"DECOY__PASSWORD".to_owned()));
 }

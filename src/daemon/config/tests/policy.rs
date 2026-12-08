@@ -64,3 +64,36 @@ fn pinning_an_interpreter_is_refused_at_the_earliest_moment() {
 fn a_missing_daemon_config_is_an_error_rather_than_defaults() {
     assert!(DaemonConfig::load(Path::new("/nonexistent/keylessd.json")).is_err());
 }
+
+#[test]
+fn a_bare_pin_on_a_field_bearing_store_is_refused_at_load_naming_its_rename() {
+    let dir = std::env::temp_dir().join(format!("keylessd-bare-pin-{}", std::process::id()));
+    std::fs::create_dir_all(&dir).expect("scratch dir");
+    let path = dir.join("keylessd.json");
+    std::fs::write(
+        &path,
+        r#"{"secrets":{
+            "DEMO_LOGIN":{"store":"proton","vault":"personal","item":"demo login","field":"password"},
+            "DEMO_API_KEY__EXPIRY_DATE":{"store":"proton","vault":"personal","item":"demo api key","field":"Expiry Date"},
+            "DECOY_TOKEN":{"store":"file"}}}"#,
+    )
+    .expect("write config");
+
+    let said = DaemonConfig::load(&path)
+        .map(|_| String::new())
+        .unwrap_or_else(|error| error.to_string());
+    assert!(
+        said.contains("`DEMO_LOGIN` to `DEMO_LOGIN__PASSWORD`"),
+        "{said}"
+    );
+    // An address already, and a flat store's name: neither is a rename.
+    assert!(!said.contains("DEMO_API_KEY__EXPIRY_DATE"), "{said}");
+    assert!(!said.contains("DECOY_TOKEN"), "{said}");
+
+    let config = parse(
+        r#"{"secrets":{"DECOY_TOKEN":{"store":"file"},
+            "DEMO_LOGIN__PASSWORD":{"store":"proton","vault":"personal","item":"demo login","field":"password"}}}"#,
+    );
+    assert!(config.bare_pins().is_empty());
+    let _ = std::fs::remove_dir_all(&dir);
+}

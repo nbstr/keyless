@@ -113,9 +113,8 @@ separately:
 | Verb | What it prints |
 |---|---|
 | `run` | your command's output, with injected values replaced by `[keyless:NAME]` |
-| `ls` | the names you declared, and which environment each one points at |
-| `items` | vault, state, type, title |
-| `fields` | field names, kinds, types, paths — never a value, never a length |
+| `items` | item and address names, and whether each address is filled |
+| `fields` | one item's addresses and their states — never a value, never a length |
 | `new` | that it stored something, and where |
 | `put` | the same, and it echoes nothing it read |
 | `doctor` | `ok` / `missing` / a store's own error |

@@ -173,22 +173,7 @@ impl Rebuilder {
             }
             match catalogue.invert(name) {
                 Some(item) if !catalogue.view_is_fresh(&item) => {
-                    let pending = |work: &Work| {
-                        work.items.contains(&item) || work.fetching.as_ref() == Some(&item)
-                    };
-                    if !pending(&work) {
-                        work.items.push_back(item.clone());
-                        self.engine.wake.notify_one();
-                    }
-                    let Some(settled) = self.settle(work, deadline, |work| !pending(work)) else {
-                        return Rebuilt::Silent;
-                    };
-                    drop(settled);
-                    return if catalogue.view_is_fresh(&item) {
-                        Rebuilt::Current
-                    } else {
-                        Rebuilt::Silent
-                    };
+                    return self.fetch_view(work, &item, deadline);
                 }
                 Some(_) => return Rebuilt::Current,
                 None if listed => return Rebuilt::Current,
@@ -212,6 +197,76 @@ impl Rebuilder {
                     listed = true;
                 }
             }
+        }
+    }
+
+    /// Make one item's field view fresh, waiting at most `within`.
+    ///
+    /// What `fields` asks before it lists an item: a view older than its
+    /// lifetime is fetched again, so a state reads as of now.
+    pub fn refresh_view(&self, item: &ItemKey, within: Duration) -> Rebuilt {
+        if self.engine.catalogue.view_is_fresh(item) {
+            return Rebuilt::Current;
+        }
+        let work = self.engine.lock();
+        if work
+            .failed_at
+            .is_some_and(|at| at.elapsed() < REBUILD_RETRY_FLOOR)
+        {
+            return Rebuilt::Silent;
+        }
+        self.fetch_view(work, item, Instant::now() + within)
+    }
+
+    /// Make sure a derived snapshot has landed, waiting at most `within`.
+    ///
+    /// What `items` asks first: a daemon that has served nothing yet has
+    /// indexed nothing yet, and an empty listing would read as an empty vault.
+    pub fn ensure_index(&self, within: Duration) -> Rebuilt {
+        if self.engine.catalogue.indexed_at().is_some() {
+            return Rebuilt::Current;
+        }
+        let deadline = Instant::now() + within;
+        let mut work = self.engine.lock();
+        if work
+            .failed_at
+            .is_some_and(|at| at.elapsed() < REBUILD_RETRY_FLOOR)
+        {
+            return Rebuilt::Silent;
+        }
+        let covering = if work.running {
+            work.taken
+        } else {
+            work.full = true;
+            self.engine.wake.notify_one();
+            work.taken + 1
+        };
+        match self.settle(work, deadline, |work| work.finished >= covering) {
+            Some(settled) if settled.installed => Rebuilt::Current,
+            _ => Rebuilt::Silent,
+        }
+    }
+
+    fn fetch_view(
+        &self,
+        mut work: MutexGuard<'_, Work>,
+        item: &ItemKey,
+        deadline: Instant,
+    ) -> Rebuilt {
+        let pending =
+            |work: &Work| work.items.contains(item) || work.fetching.as_ref() == Some(item);
+        if !pending(&work) {
+            work.items.push_back(item.clone());
+            self.engine.wake.notify_one();
+        }
+        let Some(settled) = self.settle(work, deadline, |work| !pending(work)) else {
+            return Rebuilt::Silent;
+        };
+        drop(settled);
+        if self.engine.catalogue.view_is_fresh(item) {
+            Rebuilt::Current
+        } else {
+            Rebuilt::Silent
         }
     }
 

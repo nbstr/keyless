@@ -168,9 +168,9 @@ vanish without a word.
 is the vendor's own default, so `keyless` invents nothing; and the two fail
 differently — a wrong path can only miss a folder *inside the environment you
 named*, which refuses the run and says so, while a wrong environment returns a
-plausible value from the other side of the boundary. `keyless ls` prints both
-coordinates for every Infisical name, so a folder that holds nothing is visible
-without a lookup.
+plausible value from the other side of the boundary. `keyless items --store
+infisical --env <env>:<path>` lists what one coordinate holds, so a folder that
+holds nothing is visible without a lookup.
 
 ## Pin the project, or resolution depends on where you are standing
 

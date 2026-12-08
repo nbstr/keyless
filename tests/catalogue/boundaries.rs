@@ -24,6 +24,7 @@ fn nothing_a_field_summary_carries_but_its_name_reaches_a_route() {
         kind: FieldKind::Custom,
         value_type: Some(markers[0].to_owned()),
         path: markers[1].to_owned(),
+        filled: true,
     };
     let summary = item("decoy-agent");
     let catalogue = indexed(&BTreeMap::new(), std::slice::from_ref(&summary));
@@ -35,13 +36,17 @@ fn nothing_a_field_summary_carries_but_its_name_reaches_a_route() {
         &[leaky.clone(), field("password")],
     );
 
+    // The item's own name is rendered through its advice rather than its
+    // route's `Debug`, which carries the index's age in microseconds — a
+    // number that can spell a marker's length by chance.
     let rendered = format!(
-        "{:?}|{}|{}|{}|{:?}",
+        "{:?}|{}|{}|{}|{}|{:?}",
         catalogue.route("DECOY_AGENT__API_TOKEN"),
         catalogue.names().join(","),
         advice(&catalogue, "DECOY_AGENT__NOPE"),
         catalogue.item_names(&key).join(","),
-        catalogue.route("DECOY_AGENT"),
+        advice(&catalogue, "DECOY_AGENT"),
+        catalogue.field_rows(&key),
     );
 
     for marker in markers {
