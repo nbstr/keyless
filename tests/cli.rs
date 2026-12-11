@@ -102,6 +102,10 @@ fn the_help_verb_list_does_not_grow_a_reading_verb() {
     // `uninstall` deletes what a receipt says was created. Not one of them can
     // reach a credential, so none of them can print one.
     //
+    // `guide` prints a constant compiled into the binary: the agent
+    // instructions. It reads no config and reaches no store, so there is no
+    // value anywhere on its path to print.
+    //
     // `declare` and `undeclare` write a POINTER into the config. `declare`
     // reads the value once to prove the address answers, and the function that
     // reads it returns a verdict with no field a value or a length fits in —
@@ -120,6 +124,7 @@ fn the_help_verb_list_does_not_grow_a_reading_verb() {
             "doctor",
             "init",
             "setup",
+            "guide",
             "disable",
             "enable",
             "uninstall"

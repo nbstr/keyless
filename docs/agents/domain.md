@@ -21,7 +21,8 @@ Single context:
 │   ├── 0002-refuse-unknown-names.md
 │   ├── 0003-a-session-logs-back-in-only-when-asked.md
 │   ├── 0004-a-required-run-refuses-where-a-run-would-degrade.md
-│   └── 0005-one-write-per-row.md
+│   ├── 0005-one-write-per-row.md
+│   └── 0006-the-binary-is-the-only-artifact.md
 └── src/
 ```
 
