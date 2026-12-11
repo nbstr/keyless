@@ -29,6 +29,14 @@
 /// what one line here says up front. And `--retarget` is a judgement no refusal
 /// can make for the reader: whether moving the name is the task, or a mistake
 /// the refusal just caught.
+///
+/// Keeping the value out of argv is the last half no design can remove. `run`
+/// hands the value to the child's environment and its job ends there: a child
+/// shell that expands it into a grandchild's arguments does so after `run` has
+/// handed over, and masking filters streams, not a process table (see the
+/// threat model). Nothing has gone wrong at the moment the expansion is
+/// written, so only a line read beforehand can steer it to a form that keeps the
+/// value in the environment.
 pub(super) const SKILL: &str = concat!(
     "---\n",
     "name: keyless\n",
@@ -99,11 +107,37 @@ pub(super) const SKILL: &str = concat!(
     "The variable is set in the CHILD, so only the child's own shell can expand it:\n",
     "\n",
     "```\n",
-    "keyless run -s TOKEN=ACME_HOSTING__API_TOKEN -- sh -c 'curl -H \"Authorization: Bearer $TOKEN\" $URL'\n",
+    "keyless run -s TOKEN=ACME_HOSTING__API_TOKEN -- sh -c 'printf \"%s\" \"$TOKEN\" | acme login --token-stdin'\n",
     "```\n",
     "\n",
     "Single-quote the body. Double quotes let YOUR shell expand `$TOKEN` first,\n",
     "where it is unset, and an empty credential is sent instead of a missing one.\n",
+    "\n",
+    "## Keep the value out of argv\n",
+    "\n",
+    "`run` keeps the value out of the command you typed. It cannot keep it out of\n",
+    "what the child does next. A child shell that expands `$TOKEN` into a program's\n",
+    "arguments puts the value in that program's argv, which every process on the\n",
+    "machine can list with `ps`, which `set -x` echoes, and which a failing tool may\n",
+    "quote back in its own error. Output masking covers the child's output, never\n",
+    "another process's argument list.\n",
+    "\n",
+    "So the value stays in the environment until the program that uses it reads it:\n",
+    "\n",
+    "- A program that reads its own variable (`GH_TOKEN`, `PGPASSWORD`,\n",
+    "  `AWS_SECRET_ACCESS_KEY`): bind the address to that name and pass nothing.\n",
+    "  For Postgres, bind the password field to `PGPASSWORD` and give the host,\n",
+    "  user and database as flags, never a URL that carries the password.\n",
+    "- `curl` 8.3 or later reads the variable itself:\n",
+    "  `curl --variable %TOKEN --expand-header 'Authorization: Bearer {{TOKEN}}' URL`,\n",
+    "  no shell needed. An unset variable is curl exit 2, and no request is sent.\n",
+    "- A program with a stdin flag: pipe it from `printf`, as above. `printf` is a\n",
+    "  shell builtin, so its arguments are no process's argv.\n",
+    "\n",
+    "While a secret is in play, list processes without their arguments:\n",
+    "`ps -o pid,stat,etime,comm` and `pgrep -l`, never `ps aux`, `ps -ef` or\n",
+    "`pgrep -fl`. Another run's child may carry a value in its argv, and on macOS\n",
+    "even a bare `ps -p PID` prints the whole command line.\n",
     "\n",
     "## Where a name points\n",
     "\n",
@@ -193,6 +227,68 @@ mod tests {
             assert!(
                 section.contains(taught),
                 "the `--require` paragraph lacks {taught:?}"
+            );
+        }
+    }
+    #[test]
+    fn the_skill_never_expands_a_value_into_an_argument() {
+        // A child shell that expands `$TOKEN` into a program's arguments puts
+        // the value in that program's argv, where `ps` lists it for every
+        // process on the machine. The only expansion the skill may SHOW is into
+        // `printf`, a shell builtin whose arguments are no process's argv.
+        let expansion = "\"$TOKEN\"";
+        let mut rest = SKILL;
+        let mut shown = 0;
+        while let Some(at) = rest.find(expansion) {
+            assert!(
+                rest[..at].ends_with("printf \"%s\" "),
+                "the skill expands a value into an argument: {:?}",
+                &rest[rest[..at].rfind('\n').map_or(0, |line| line + 1)..at + expansion.len()]
+            );
+            shown += 1;
+            rest = &rest[at + expansion.len()..];
+        }
+        assert!(shown > 0, "the skill shows no stdin form at all");
+        assert!(
+            !SKILL.contains("Bearer $TOKEN"),
+            "the skill puts a bearer token in argv"
+        );
+    }
+
+    #[test]
+    fn the_skill_teaches_the_forms_that_keep_the_value_in_the_environment() {
+        let section = &SKILL[SKILL
+            .find("## Keep the value out of argv")
+            .expect("the skill has no argv section")..];
+        for taught in [
+            "--variable %TOKEN --expand-header",
+            "{{TOKEN}}",
+            "bind the password field to `PGPASSWORD`",
+            "shell builtin",
+        ] {
+            assert!(
+                section.contains(taught),
+                "the argv section lacks {taught:?}"
+            );
+        }
+    }
+
+    #[test]
+    fn the_skill_lists_processes_without_their_arguments() {
+        // Another run's child may carry a value in its argv, so the listing an
+        // agent reaches for to debug a stuck command must not print argv.
+        let section = &SKILL[SKILL
+            .find("## Keep the value out of argv")
+            .expect("the skill has no argv section")..];
+        for taught in [
+            "`ps -o pid,stat,etime,comm`",
+            "`pgrep -l`",
+            "never `ps aux`",
+            "`pgrep -fl`",
+        ] {
+            assert!(
+                section.contains(taught),
+                "the listing rule lacks {taught:?}"
             );
         }
     }
