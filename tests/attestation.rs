@@ -750,7 +750,7 @@ fn rewriting_a_row_breaks_the_chain() {
     drop(running);
 
     let log = AuditLog::new(config.audit.to_path_buf());
-    let rows = log.verify().expect("a fresh log must verify");
+    let rows = log.verify().expect("a fresh log must verify").rows;
     assert!(rows >= 3, "expected the daemon's rows, got {rows}");
 
     // The forgery. As the calling user, edit a row to say a different program
@@ -820,7 +820,7 @@ fn a_wholesale_rewrite_is_not_detected_by_the_chain_alone() {
         ))
         .expect("append");
     }
-    assert_eq!(log.verify().expect("verify"), 4);
+    assert_eq!(log.verify().expect("verify").rows, 4);
 
     // Rewrite from scratch, as an attacker with write access would.
     std::fs::remove_file(&path).expect("remove");
@@ -836,7 +836,7 @@ fn a_wholesale_rewrite_is_not_detected_by_the_chain_alone() {
         .expect("append");
 
     assert_eq!(
-        forged.verify().expect("a rewritten log verifies"),
+        forged.verify().expect("a rewritten log verifies").rows,
         1,
         "a from-scratch rewrite produces a chain that verifies; only the file \
          mode stops it, and only across two uids"

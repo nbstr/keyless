@@ -189,7 +189,8 @@ impl Daemon {
             ),
             audit: Arc::new(
                 AuditLog::new(config.audit.to_path_buf())
-                    .with_mode(crate::audit::MODE_GROUP_READABLE),
+                    .with_mode(crate::audit::MODE_GROUP_READABLE)
+                    .with_lock_wait(crate::audit::DAEMON_LOCK_WAIT),
             ),
             catalogue,
             rebuilder,

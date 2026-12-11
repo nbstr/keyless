@@ -172,6 +172,13 @@ pub enum AuditError {
     /// end of the file, which no chain can detect, or because the whole file
     /// was replaced. See [`crate::audit::anchor`] for the exact bound.
     Anchor { detail: String },
+    /// Another writer held the log's lock for the whole wait, so this row was
+    /// not written. The run it records went ahead: a run never blocks on its
+    /// audit row, and writing without the lock would fork the chain.
+    Locked {
+        path: PathBuf,
+        waited: std::time::Duration,
+    },
 }
 
 impl fmt::Display for AuditError {
@@ -187,6 +194,13 @@ impl fmt::Display for AuditError {
             AuditError::Anchor { detail } => {
                 write!(f, "audit log truncated or replaced: {detail}")
             }
+            AuditError::Locked { path, waited } => write!(
+                f,
+                "audit row not written: another writer held the lock on {} for {} ms; \
+                 the command itself was not affected",
+                path.display(),
+                waited.as_millis()
+            ),
         }
     }
 }

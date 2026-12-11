@@ -66,7 +66,7 @@ macOS today. MIT licensed.
 Append-only JSONL at `~/.local/state/keyless/audit.jsonl`, mode 0600.
 
 ```json
-{"hash":"9f2c…","v":1,"ts":"2000-01-01T00:00:00.123Z","ts_ms":946684800123,
+{"hash":"9f2c…","v":2,"ts":"2000-01-01T00:00:00.123Z","ts_ms":946684800123,
  "verb":"run","state":"INJECTED","cwd":"/Users/you/src/app",
  "names":["DATABASE_URL"],"unresolved":[],
  "argv":["psql","--dbname=[keyless:DATABASE_URL]"],
@@ -80,9 +80,19 @@ redacted with the same masker that filters the child's output, so a value typed
 as a literal flag — the habit this tool replaces — is recorded as
 `[keyless:NAME]` rather than as itself.
 
-Rows are capped below `PIPE_BUF` (4096 on macOS) and appended under an exclusive
-advisory lock, because many agent sessions can append concurrently. An oversized
-argv is truncated rather than allowed to interleave with another session's row.
+Many agent sessions append concurrently. Reading the last row and appending the
+next one happen under an exclusive advisory lock, so the chain stays linear, and a
+row and its newline leave in one `write` under `O_APPEND`, capped below
+`PIPE_BUF` (4096 on macOS), so a writer killed at any instant leaves its whole
+row or none of it. An oversized argv is truncated to fit. The lock is waited on
+for at most ten seconds: a run that cannot take it runs anyway, writes no row, and
+says `audit row not written` on stderr.
+
+A log written before audit schema v2 can hold a **torn line** — two whole rows on
+one line, left by a writer that died between a row and its newline. `keyless
+doctor` names each one by line number and verifies the chain across it; see
+[ADR-0005](docs/adr/0005-one-write-per-row.md) for exactly what it accepts and
+what such a line does not prove.
 
 #### The chain, and what it is worth
 

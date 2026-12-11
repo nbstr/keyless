@@ -78,3 +78,12 @@ _Avoid_: strict run, fail-closed mode
 **Canary**:
 A scheduled `keyless run` of a junk item, whose only purpose is to show the path from caller to store works end to end.
 _Avoid_: probe (that is a deliberate miss someone types), health check
+
+## The audit log
+
+**Chain**:
+Each audit row records `sha256(previous row's hash || its own payload)`, so editing or removing a row in the middle breaks every row after it.
+
+**Torn line**:
+One line of the audit log holding two or more whole rows, each verifying against its own `prev`, left by a writer from before audit schema v2 that died between a row and its newline. It proves each row on it was written whole and in order; it does not prove a row on it that no later row chains to is unaltered. See ADR-0005.
+_Avoid_: corrupt row, broken line (that is a row that does not verify)

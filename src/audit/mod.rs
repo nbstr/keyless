@@ -33,19 +33,35 @@
 //!
 //! # Concurrency
 //!
-//! ~20 agent sessions can append at once. Two defences, because either alone
-//! has a hole: an exclusive advisory lock held across read-tail-and-append, and
-//! a hard cap that keeps a row under `PIPE_BUF` so a single `write` stays
-//! atomic even where the lock is not honoured. Long argv is truncated rather
-//! than allowed to interleave with another session's row.
+//! ~20 agent sessions can append at once. Read-tail-and-append is one critical
+//! section under an exclusive advisory lock (`flock`) on the log, so no two
+//! writers chain to the same tail and the chain stays linear. Inside it, a row
+//! and its newline leave in ONE `write` under `O_APPEND`, and a row is capped
+//! under `PIPE_BUF`: a writer killed at any instant leaves the whole row or
+//! none of it, never a row with no newline for the next one to land beside.
+//! Long argv is truncated rather than allowed past that cap.
+//!
+//! The lock is waited on for [`LOCK_WAIT`] at most, because a run never
+//! blocks. A writer that cannot take it in time writes nothing and returns
+//! [`AuditError::Locked`]: the run goes on, and only its row is missing, which
+//! its caller says on stderr. Writing without the lock would fork the chain.
+//!
+//! Rows from before schema version 2 were written in two `write` calls, and a
+//! log can hold a [`torn`] line from then. [`AuditLog::verify`] reports one by
+//! its line number and verifies across it; see `docs/adr/0005-one-write-per-row.md`.
 
 pub mod anchor;
+#[cfg(test)]
+mod append_tests;
 pub mod sha256;
+mod torn;
+#[cfg(test)]
+pub(crate) mod torn_tests;
 
 use std::fs::{self, File, OpenOptions};
 use std::io::{Read, Seek, SeekFrom, Write};
 use std::path::{Path, PathBuf};
-use std::time::Duration;
+use std::time::{Duration, Instant};
 
 use serde::Serialize;
 
@@ -71,12 +87,29 @@ pub const MAX_IMAGE_CHARS: usize = 120;
 pub const MAX_REASON_CHARS: usize = 200;
 /// Schema version, so a later reader can tell rows apart.
 ///
-/// Still 1 after the daemon's peer fields were added, and deliberately: every
-/// new field is `Option` with `skip_serializing_if`, so a row written by the
-/// session binary is byte-for-byte what it was before, and an old row still
-/// verifies. A version bump would be a claim that old rows need different
-/// handling, and they do not.
-const SCHEMA_VERSION: u32 = 1;
+/// Version 2 marks a row written by the one-`write` appender, which cannot
+/// tear. The fields are those of version 1: every field added since is
+/// `Option` with `skip_serializing_if`, and a version 1 row still verifies.
+/// What the number changes is how a line holding two rows is read — a torn
+/// line is a known class among version 1 rows and broken anywhere after the
+/// first version 2 row. See [`torn`].
+const SCHEMA_VERSION: u32 = 2;
+/// How long an append waits for the log's lock before giving up its row.
+///
+/// The critical section is a tail read, one hash, one `write` and an anchor
+/// written with a full fsync. Waiters poll rather than queue, so one writer
+/// can lose several turns in a row under contention: a one-second wait gave
+/// up rows of eight threads appending at once while a test suite loaded the
+/// machine. A holder this long is wedged, not busy.
+pub const LOCK_WAIT: Duration = Duration::from_secs(10);
+/// How long the daemon's append waits for the lock.
+///
+/// Longer than [`LOCK_WAIT`] because the daemon's row records an access
+/// decision, and its client is kept waiting with it rather than left to time
+/// out; a holder this long is wedged, and the row is then given up and logged.
+pub const DAEMON_LOCK_WAIT: Duration = Duration::from_secs(30);
+/// How long an append sleeps between two attempts at the lock.
+const LOCK_POLL: Duration = Duration::from_millis(2);
 /// The chain's starting value.
 const GENESIS: &str = "0000000000000000000000000000000000000000000000000000000000000000";
 /// Byte offset at which the payload begins: `{"hash":"` + 64 hex + `",`.
@@ -325,6 +358,7 @@ pub const MODE_GROUP_READABLE: u32 = 0o640;
 pub struct AuditLog {
     path: PathBuf,
     mode: u32,
+    lock_wait: Duration,
 }
 
 impl AuditLog {
@@ -334,6 +368,7 @@ impl AuditLog {
         AuditLog {
             path,
             mode: MODE_PRIVATE,
+            lock_wait: LOCK_WAIT,
         }
     }
 
@@ -349,6 +384,13 @@ impl AuditLog {
         self
     }
 
+    /// Wait this long for the lock instead of [`LOCK_WAIT`]. Used by tests.
+    #[must_use]
+    pub const fn with_lock_wait(mut self, wait: Duration) -> Self {
+        self.lock_wait = wait;
+        self
+    }
+
     /// The file this log writes to.
     #[must_use]
     pub fn path(&self) -> &Path {
@@ -357,9 +399,15 @@ impl AuditLog {
 
     /// Append one row.
     ///
-    /// Every caller in this crate ignores the error and continues. That is not
+    /// Every caller in this crate warns on the error and continues. That is not
     /// laziness: an unwritable log is a reason to warn, never a reason to
     /// refuse to run a command.
+    ///
+    /// # Errors
+    ///
+    /// [`AuditError::Locked`] when another writer held the lock for the whole
+    /// of the wait, and nothing was written; [`AuditError::Io`] for a
+    /// filesystem failure.
     pub fn append(&self, event: &Event) -> Result<(), AuditError> {
         if let Some(parent) = self.path.parent()
             && !parent.as_os_str().is_empty()
@@ -371,10 +419,16 @@ impl AuditLog {
         }
 
         let mut file = self.open()?;
-        file.lock().map_err(|source| AuditError::Io {
+        let locked = lock_within(&file, self.lock_wait).map_err(|source| AuditError::Io {
             path: self.path.clone(),
             source,
         })?;
+        if !locked {
+            return Err(AuditError::Locked {
+                path: self.path.clone(),
+                waited: self.lock_wait,
+            });
+        }
 
         let result = self.write_locked(&mut file, event);
 
@@ -403,10 +457,11 @@ impl AuditLog {
     }
 
     fn write_locked(&self, file: &mut File, event: &Event) -> Result<(), AuditError> {
-        let prev = read_last_hash(file).map_err(|source| AuditError::Io {
+        let tail = read_tail(file).map_err(|source| AuditError::Io {
             path: self.path.clone(),
             source,
         })?;
+        let prev = tail.last_hash;
 
         let ts_ms = time::now_unix_millis();
         let ts = time::rfc3339_utc(ts_ms);
@@ -445,17 +500,10 @@ impl AuditLog {
             line = render(event, &parts, &ts, ts_ms, &prev)?;
         }
 
-        file.seek(SeekFrom::End(0))
-            .map_err(|source| AuditError::Io {
-                path: self.path.clone(),
-                source,
-            })?;
-        file.write_all(line.as_bytes())
-            .and_then(|()| file.write_all(b"\n"))
-            .map_err(|source| AuditError::Io {
-                path: self.path.clone(),
-                source,
-            })?;
+        emit(file, &framed(&line, tail.ends_with_newline)).map_err(|source| AuditError::Io {
+            path: self.path.clone(),
+            source,
+        })?;
 
         // The row is durable before the anchor moves, so the anchor can only
         // ever lag. See `anchor` for why that direction is the safe one and the
@@ -467,13 +515,19 @@ impl AuditLog {
     }
 
     /// Recompute every chain link, and check the log still ends where the
-    /// writer last said it ended. Returns the number of rows verified.
+    /// writer last said it ended. Returns the rows verified and the torn lines
+    /// among them.
+    ///
+    /// A torn line is accepted only in the shape the version 1 writer leaves,
+    /// and only before the first version 2 row; see [`torn`] and
+    /// `docs/adr/0005-one-write-per-row.md`. Anything else on one line is a
+    /// broken chain.
     ///
     /// A missing file with no anchor beside it verifies as zero rows: nothing
     /// has happened yet, which is consistent rather than broken. A missing file
     /// with an anchor is the opposite claim — rows were written and are gone —
     /// and is reported.
-    pub fn verify(&self) -> Result<usize, AuditError> {
+    pub fn verify(&self) -> Result<Verified, AuditError> {
         // Read before the log, so a corrupt or future-versioned anchor is
         // reported rather than quietly skipped by an early return below.
         let anchor = anchor::read(&self.path)?;
@@ -482,7 +536,7 @@ impl AuditLog {
             Ok(raw) => raw,
             Err(source) if source.kind() == std::io::ErrorKind::NotFound => {
                 return match anchor {
-                    None => Ok(0),
+                    None => Ok(Verified::default()),
                     Some(anchor) => Err(AuditError::Anchor {
                         detail: format!(
                             "the log is absent, and the anchor beside it records row {}; \
@@ -500,8 +554,14 @@ impl AuditLog {
             }
         };
 
-        let mut prev = GENESIS.to_owned();
+        // The hashes the next row may chain to. One, except straight after a
+        // torn line: the version 1 writer read a line's FIRST hash, so the row
+        // after a torn line chains to its first row, and a version 2 writer
+        // chains to its last.
+        let mut expect = vec![GENESIS.to_owned()];
         let mut count = 0usize;
+        let mut torn_lines = Vec::new();
+        let mut atomic_seen = false;
         let mut anchored_row_is_present = false;
         for (index, line) in raw.lines().enumerate() {
             if line.trim().is_empty() {
@@ -523,20 +583,34 @@ impl AuditLog {
             }
             let recorded = &line[9..9 + 64];
             let payload = &line[PAYLOAD_OFFSET..];
-            let expected = chain_hash(&prev, payload);
-            if recorded != expected {
-                return Err(AuditError::Chain {
-                    line: number,
-                    detail: "hash does not match the row contents".to_owned(),
-                });
-            }
-            if let Some(anchor) = &anchor
-                && recorded == anchor.hash
+            let rows: Vec<(String, bool)> = if expect
+                .iter()
+                .any(|prev| chain_hash(prev, payload) == recorded)
             {
-                anchored_row_is_present = true;
+                vec![(recorded.to_owned(), torn::written_atomically(payload))]
+            } else {
+                let rows =
+                    torn_rows(line, &expect, atomic_seen).map_err(|detail| AuditError::Chain {
+                        line: number,
+                        detail: detail.to_owned(),
+                    })?;
+                torn_lines.push(number);
+                rows
+            };
+            for (hash, atomic) in &rows {
+                if let Some(anchor) = &anchor
+                    && *hash == anchor.hash
+                {
+                    anchored_row_is_present = true;
+                }
+                atomic_seen |= *atomic;
             }
-            prev = recorded.to_owned();
-            count += 1;
+            count += rows.len();
+            expect = if rows.len() > 1 {
+                vec![rows[0].0.clone(), rows[rows.len() - 1].0.clone()]
+            } else {
+                vec![rows[0].0.clone()]
+            };
         }
 
         if let Some(anchor) = &anchor
@@ -552,7 +626,10 @@ impl AuditLog {
             });
         }
 
-        Ok(count)
+        Ok(Verified {
+            rows: count,
+            torn: torn_lines,
+        })
     }
 
     /// The timestamp of the most recent `guards-off` row with no `guards-on`
@@ -598,6 +675,54 @@ impl AuditLog {
         }
         Ok(off)
     }
+}
+
+/// What [`AuditLog::verify`] established about a log that verifies.
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub struct Verified {
+    /// Rows verified, every row on a torn line included.
+    pub rows: usize,
+    /// The line number of each torn line, in file order.
+    pub torn: Vec<usize>,
+}
+
+/// The rows of a line that did not verify as one row, if it is a torn line the
+/// version 1 writer could have left: two or more whole rows, the first
+/// chaining to `expect`, each after it chaining to the row before it, all of
+/// them version 1, and no version 2 row earlier in the log.
+///
+/// Each row comes back with its hash and whether it was written atomically.
+fn torn_rows(
+    line: &str,
+    expect: &[String],
+    atomic_seen: bool,
+) -> Result<Vec<(String, bool)>, &'static str> {
+    const NOT_A_ROW: &str = "hash does not match the row contents";
+    let rows = torn::split(line).ok_or(NOT_A_ROW)?;
+    if rows.len() < 2 {
+        return Err(NOT_A_ROW);
+    }
+    let mut prev: Option<&str> = None;
+    for row in &rows {
+        let chains = match prev {
+            None => expect.contains(&row.prev),
+            Some(hash) => hash == row.prev,
+        };
+        if !chains {
+            return Err("a line holds whole rows that do not chain in order");
+        }
+        prev = Some(row.hash);
+    }
+    if atomic_seen || rows.iter().any(|row| torn::written_atomically(row.payload)) {
+        return Err(
+            "a line holds two rows after appends became one write each (schema v2), \
+                    which the writer cannot produce",
+        );
+    }
+    Ok(rows
+        .iter()
+        .map(|row| (row.hash.to_owned(), false))
+        .collect())
 }
 
 /// One row's timestamp and decision, and nothing else — what
@@ -673,27 +798,105 @@ fn chain_hash(prev: &str, payload: &str) -> String {
     hex_lower(&sha256::digest(&buf))
 }
 
-/// The hash of the last complete row, or the genesis value.
-fn read_last_hash(file: &mut File) -> std::io::Result<String> {
+/// What an append needs to know about the end of the log.
+#[derive(Debug, PartialEq, Eq)]
+struct Tail {
+    /// The hash of the last whole row, or the genesis value.
+    last_hash: String,
+    /// Whether the file is empty or its last byte is a newline.
+    ends_with_newline: bool,
+}
+
+/// The hash of the last whole row, and whether the file ends a line.
+///
+/// A whole row is one whose recorded hash covers its own `prev` and payload. On
+/// a torn line that is the LAST row on it: taking the line's first hash, as the
+/// version 1 writer did, chains the next row beside the row after it and forks
+/// the chain. A fragment a crash left is not a whole row and is walked past.
+fn read_tail(file: &mut File) -> std::io::Result<Tail> {
     let len = file.metadata()?.len();
     if len == 0 {
-        return Ok(GENESIS.to_owned());
+        return Ok(Tail {
+            last_hash: GENESIS.to_owned(),
+            ends_with_newline: true,
+        });
     }
-    // A row is capped at MAX_LINE_BYTES, so the last one is inside this window.
-    let window = u64::min(len, (MAX_LINE_BYTES as u64) * 2);
+    // A row is capped at MAX_LINE_BYTES, so the last one is inside this window
+    // even when it sits on a torn line beside another row of the same size.
+    let window = u64::min(len, (MAX_LINE_BYTES as u64) * 4);
     file.seek(SeekFrom::Start(len - window))?;
-    let mut tail = String::new();
-    // Lossy on purpose: a partially written row must not stop the next append.
     let mut bytes = Vec::new();
     file.read_to_end(&mut bytes)?;
-    tail.push_str(&String::from_utf8_lossy(&bytes));
+    let ends_with_newline = bytes.last() == Some(&b'\n');
+    // Lossy on purpose: a partially written row must not stop the next append.
+    let tail = String::from_utf8_lossy(&bytes);
 
-    for line in tail.lines().rev() {
-        if line.len() >= 9 + 64 && line.starts_with("{\"hash\":\"") {
-            return Ok(line[9..9 + 64].to_owned());
+    let last_hash = tail
+        .lines()
+        .rev()
+        .find_map(|line| {
+            torn::split(line).and_then(|rows| rows.last().map(|row| row.hash.to_owned()))
+        })
+        .unwrap_or_else(|| GENESIS.to_owned());
+    Ok(Tail {
+        last_hash,
+        ends_with_newline,
+    })
+}
+
+/// The bytes one append writes: the row and its newline, after a newline of
+/// its own when the file does not end one, so a row never joins a line a
+/// crashed writer left open.
+fn framed(line: &str, ends_with_newline: bool) -> Vec<u8> {
+    let mut bytes = Vec::with_capacity(line.len() + 2);
+    if !ends_with_newline {
+        bytes.push(b'\n');
+    }
+    bytes.extend_from_slice(line.as_bytes());
+    bytes.push(b'\n');
+    bytes
+}
+
+/// Write `bytes` in exactly one `write`, or report that it did not happen.
+///
+/// Never `write_all`: it loops, and a process killed between two of its
+/// writes leaves a row with no newline. One `write` of at most `PIPE_BUF`
+/// bytes to a file opened `O_APPEND` lands whole at the end of the file. A
+/// short count is an error rather than a retry, because the retry is the
+/// second write this exists to remove.
+fn emit(out: &mut dyn Write, bytes: &[u8]) -> std::io::Result<()> {
+    loop {
+        match out.write(bytes) {
+            Ok(written) if written == bytes.len() => return Ok(()),
+            Ok(written) => {
+                return Err(std::io::Error::other(format!(
+                    "short write: {written} of {} bytes reached the log",
+                    bytes.len()
+                )));
+            }
+            // Interrupted means nothing was written, so trying again is still
+            // one write of the whole row.
+            Err(error) if error.kind() == std::io::ErrorKind::Interrupted => {}
+            Err(error) => return Err(error),
         }
     }
-    Ok(GENESIS.to_owned())
+}
+
+/// Take the exclusive lock, waiting at most `wait`. `Ok(false)` when another
+/// writer held it the whole time.
+fn lock_within(file: &File, wait: Duration) -> std::io::Result<bool> {
+    let deadline = Instant::now() + wait;
+    loop {
+        match file.try_lock() {
+            Ok(()) => return Ok(true),
+            Err(std::fs::TryLockError::WouldBlock) => {}
+            Err(std::fs::TryLockError::Error(error)) => return Err(error),
+        }
+        if Instant::now() >= deadline {
+            return Ok(false);
+        }
+        std::thread::sleep(LOCK_POLL);
+    }
 }
 
 /// Clip to a character count, reporting whether anything was removed.
@@ -775,7 +978,7 @@ mod tests {
             .with_exit_code(i);
             log.append(&event).expect("append");
         }
-        assert_eq!(log.verify().expect("verify"), 25);
+        assert_eq!(log.verify().expect("verify").rows, 25);
     }
 
     #[test]
@@ -907,7 +1110,9 @@ mod tests {
         .expect("append after the wide row");
 
         assert_eq!(
-            log.verify().expect("a wide row must not break the chain"),
+            log.verify()
+                .expect("a wide row must not break the chain")
+                .rows,
             2
         );
     }
@@ -1079,7 +1284,7 @@ mod tests {
         }
         // The control: the fixture verifies before anything is removed, so a
         // failure below is the truncation and not a broken fixture.
-        assert_eq!(log.verify().expect("verify"), 4);
+        assert_eq!(log.verify().expect("verify").rows, 4);
 
         let raw = std::fs::read_to_string(&path).expect("read");
         let lines: Vec<&str> = raw.lines().collect();
@@ -1179,7 +1384,7 @@ mod tests {
                 ))
                 .expect("append");
         }
-        assert_eq!(other.verify().expect("the forgery chains"), 3);
+        assert_eq!(other.verify().expect("the forgery chains").rows, 3);
 
         let forged = std::fs::read_to_string(&forgery).expect("read");
         std::fs::write(&victim, forged).expect("swap the contents in");
@@ -1222,7 +1427,7 @@ mod tests {
         super::anchor::write(&path, super::MODE_PRIVATE, &stale).expect("stale anchor");
 
         assert_eq!(
-            log.verify().expect("an anchor that lags must verify"),
+            log.verify().expect("an anchor that lags must verify").rows,
             4,
             "a crash between the row write and the anchor write must not read as tampering"
         );
@@ -1247,7 +1452,7 @@ mod tests {
             .expect("append");
         }
         std::fs::remove_file(super::anchor::path_for(&path)).expect("stand in for a legacy log");
-        assert_eq!(log.verify().expect("a legacy log still verifies"), 3);
+        assert_eq!(log.verify().expect("a legacy log still verifies").rows, 3);
 
         // And the chain still does the job it always did on such a log: a
         // middle row removed is still caught with no anchor present.
@@ -1305,7 +1510,7 @@ mod tests {
     #[test]
     fn a_missing_log_verifies_as_empty() {
         let log = AuditLog::new(PathBuf::from("/nonexistent/keyless/audit.jsonl"));
-        assert_eq!(log.verify().expect("missing file is not an error"), 0);
+        assert_eq!(log.verify().expect("missing file is not an error").rows, 0);
     }
 
     #[test]
@@ -1367,7 +1572,7 @@ mod tests {
             !line.contains("\"argv\":[]"),
             "this must be the shrink path, not the drop-everything fallback"
         );
-        assert_eq!(log.verify().expect("verify"), 1);
+        assert_eq!(log.verify().expect("verify").rows, 1);
     }
 
     #[test]
@@ -1442,7 +1647,7 @@ mod tests {
             line.contains("\"argv_truncated\":false"),
             "a short row must not claim truncation: {line}"
         );
-        assert_eq!(log.verify().expect("verify"), 1);
+        assert_eq!(log.verify().expect("verify").rows, 1);
     }
 
     #[test]
@@ -1460,7 +1665,7 @@ mod tests {
         let line = raw.lines().next().expect("one row");
         assert!(line.len() <= MAX_LINE_BYTES, "row was {} bytes", line.len());
         assert!(line.contains("\"argv_truncated\":true"));
-        assert_eq!(log.verify().expect("verify"), 1);
+        assert_eq!(log.verify().expect("verify").rows, 1);
     }
 
     #[test]
@@ -1488,7 +1693,7 @@ mod tests {
         let line = raw.lines().next().expect("one row");
         assert!(line.len() <= MAX_LINE_BYTES, "row was {} bytes", line.len());
         assert!(line.contains("\"argv_truncated\":true"));
-        assert_eq!(log.verify().expect("verify"), 1);
+        assert_eq!(log.verify().expect("verify").rows, 1);
     }
 
     #[test]
@@ -1519,7 +1724,7 @@ mod tests {
         assert!(raw.contains("\"peer_generation\":20574530"));
         assert!(raw.contains("\"peer_unique_id\":11119263"));
         assert!(raw.contains("\"decision\":\"allow\""));
-        assert_eq!(log.verify().expect("verify"), 1);
+        assert_eq!(log.verify().expect("verify").rows, 1);
     }
 
     #[test]
@@ -1570,7 +1775,7 @@ mod tests {
             raw.contains("\"reason\":\"proc_pidinfo failed"),
             "the row did not carry which kernel call failed: {raw}"
         );
-        assert_eq!(log.verify().expect("verify"), 1);
+        assert_eq!(log.verify().expect("verify").rows, 1);
     }
 
     #[test]
@@ -1615,7 +1820,7 @@ mod tests {
         let raw = std::fs::read_to_string(&path).expect("read");
         let line = raw.lines().next().expect("one row");
         assert!(line.len() <= MAX_LINE_BYTES, "row was {} bytes", line.len());
-        assert_eq!(log.verify().expect("verify"), 1);
+        assert_eq!(log.verify().expect("verify").rows, 1);
     }
 
     #[test]
@@ -1686,6 +1891,6 @@ mod tests {
             assert!(line.starts_with("{\"hash\":\""), "row is not whole: {line}");
             assert!(line.ends_with('}'), "row is not whole: {line}");
         }
-        assert_eq!(log.verify().expect("verify"), 96);
+        assert_eq!(log.verify().expect("verify").rows, 96);
     }
 }

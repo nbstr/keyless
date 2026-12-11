@@ -795,12 +795,19 @@ mod daemon {
         };
 
         match AuditLog::new(path.clone()).verify() {
-            Ok(0) => {
+            Ok(verified) if verified.rows == 0 => {
                 let _ = writeln!(io::stdout(), "{} is empty", path.display());
                 ExitCode::SUCCESS
             }
-            Ok(rows) => {
-                let _ = writeln!(io::stdout(), "{rows} rows, chain intact");
+            Ok(verified) => {
+                let _ = writeln!(io::stdout(), "{} rows, chain intact", verified.rows);
+                if !verified.torn.is_empty() {
+                    let _ = writeln!(
+                        io::stdout(),
+                        "torn lines at {:?}, written before audit schema v2 made each row one write",
+                        verified.torn
+                    );
+                }
                 ExitCode::SUCCESS
             }
             Err(error) => fail(&error.to_string()),
