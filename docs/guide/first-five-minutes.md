@@ -190,7 +190,11 @@ A store that *cannot answer* is the opposite case, and that is
 [Rule 1](reference.md#rule-1-it-never-blocks-your-command-on-a-failure): a locked
 keychain, an unreachable vault or a dead daemon prints `DEGRADED`, and your
 command runs anyway with the variable unset, because blocking your work over an
-outage gets the tool uninstalled and then the plaintext comes back.
+outage gets the tool uninstalled and then the plaintext comes back. A command
+that would do something worse than fail without its credential — `gh` falling
+back to its own login, `psql` to the local server — takes
+[`--require`](reference.md#rule-1-it-never-blocks-your-command-on-a-failure),
+and then the same outage is a refusal at exit 64 instead.
 
 **So read stderr on your first run of anything.** `REFUSED` and `DEGRADED` are
 the only places either case is ever named. Every line after them belongs to
