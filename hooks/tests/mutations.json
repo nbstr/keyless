@@ -1517,5 +1517,187 @@
   "file": "tests/mutate.py",
   "find": "    duplicates = id_census(spec)[\"duplicates\"]\n    if duplicates:\n",
   "replace": "    duplicates = id_census(spec)[\"duplicates\"]\n    if len(duplicates) > 1:\n"
+ },
+ {
+  "id": "M154-settings-hook-entry-loss-allowed",
+  "why": "Turns off the hook-entry rule for a tool write to a Claude Code settings file. A Write that drops the keyless pointer, the whole hooks map, or the python pack entry then leaves every later session unguarded, and the refused rows for those shapes go silent.",
+  "file": "keyless_hooks/claude_settings.py",
+  "find": "    if _hook_entries(before) - _hook_entries(after):\n        return HOOK_ENTRY",
+  "replace": "    if False:\n        return HOOK_ENTRY"
+ },
+ {
+  "id": "M155-settings-matcher-not-identity",
+  "why": "Drops the group's matcher from a keyless entry's identity. Narrowing the pointer's matcher to one tool keeps the handler byte-for-byte while it stops running for every other tool, and the row that narrows it to `Read` goes silent.",
+  "file": "keyless_hooks/claude_settings.py",
+  "find": "            scope = _canonical({k: v for k, v in group.items() if k != \"hooks\"})",
+  "replace": "            scope = \"\""
+ },
+ {
+  "id": "M156-settings-handler-fields-not-identity",
+  "why": "Keys a keyless entry by event and matcher only. A shortened timeout on the pointer is then the same entry, so the Write and Edit rows that cut the timeout go silent; a timeout under the hook's run time is a guard that never answers.",
+  "file": "keyless_hooks/claude_settings.py",
+  "find": "                    out[(event, scope, _canonical(handler))] += 1",
+  "replace": "                    out[(event, scope, \"\")] += 1"
+ },
+ {
+  "id": "M157-settings-python-pack-not-keyless",
+  "why": "Stops recognising a `python3 .../keyless_hook.py` handler as keyless's. Every install that predates the pointer registers exactly that, so dropping it or renaming the script goes through: the python-pack rows red.",
+  "file": "keyless_hooks/claude_settings.py",
+  "find": "_KEYLESS_PROGRAMS = frozenset([\"keyless\", \"keyless_hook.py\"])",
+  "replace": "_KEYLESS_PROGRAMS = frozenset([\"keyless\"])"
+ },
+ {
+  "id": "M158-settings-deny-rule-loss-allowed",
+  "why": "Turns off the recorded-deny-rule rule. A Write or Edit that removes a rule the setup receipt records, or the whole permissions block, then goes through, and the opaque credential stores lose the gate that holds when no hook runs.",
+  "file": "keyless_hooks/claude_settings.py",
+  "find": "    if _deny_rules(before, recorded) - _deny_rules(after, recorded):\n        return DENY_RULE",
+  "replace": "    if False:\n        return DENY_RULE"
+ },
+ {
+  "id": "M159-settings-every-deny-rule-protected",
+  "why": "Protects every deny rule rather than the ones the receipt records. The person's own rules become untouchable, and the allowed rows for removing a rule the person wrote, and for removing a rule no receipt records, red as false positives.",
+  "file": "keyless_hooks/claude_settings.py",
+  "find": "    return frozenset(rule for rule in deny if rule in recorded)",
+  "replace": "    return frozenset(rule for rule in deny if isinstance(rule, str))"
+ },
+ {
+  "id": "M160-settings-switch-string-true-allowed",
+  "why": "Reads only a boolean `true` as the switch on. A string `\"true\"` is a value Claude Code rejects, and a rejected value unloads the whole file with its hooks, so the string row goes silent.",
+  "file": "keyless_hooks/claude_settings.py",
+  "find": "    return value is None or value is False",
+  "replace": "    return value is not True"
+ },
+ {
+  "id": "M161-settings-switch-rule-removed",
+  "why": "Removes the disableAllHooks rule for tool writes. A Write or Edit that turns it on in any settings layer, including a project file holding nothing of keyless's, then goes through and every hook of every later session in that scope is off.",
+  "file": "keyless_hooks/claude_settings.py",
+  "find": "    if not _switch_is_off(value) and _canonical(value) != _canonical(_switch(before)):\n        return SWITCH_OFF",
+  "replace": "    if False:\n        return SWITCH_OFF"
+ },
+ {
+  "id": "M162-settings-switch-kept-on-refused",
+  "why": "Refuses a write that leaves a disableAllHooks a person already set exactly as it was. That is the person's decision standing, not this write's, and the allowed row for an unrelated edit beside it reds as a false positive.",
+  "file": "keyless_hooks/claude_settings.py",
+  "find": " and _canonical(value) != _canonical(_switch(before)):",
+  "replace": ":"
+ },
+ {
+  "id": "M163-settings-nan-parses",
+  "why": "Lets Python read NaN, which Claude Code's reader refuses. A document carrying one then reads here as holding every keyless entry while Claude Code skips the file whole, and the NaN row goes silent.",
+  "file": "keyless_hooks/claude_settings.py",
+  "find": "        data = json.loads(text, parse_constant=_refuse_constant)",
+  "replace": "        data = json.loads(text)"
+ },
+ {
+  "id": "M164-settings-any-settings-basename",
+  "why": "Treats every `settings.json` as Claude Code's. An editor's own `.vscode/settings.json` then gets judged, and the allowed rows for it, tool and shell alike, red as false positives.",
+  "file": "keyless_hooks/claude_settings.py",
+  "find": "    return (os.path.basename(path) in SETTINGS_BASENAMES\n            and os.path.basename(os.path.dirname(path)) == _CLAUDE_DIR)",
+  "replace": "    return os.path.basename(path) in SETTINGS_BASENAMES"
+ },
+ {
+  "id": "M165-settings-claude-config-dir-ignored",
+  "why": "Forgets that CLAUDE_CONFIG_DIR moves the user settings directory to a path that need not be named `.claude`. A Write that drops the pointer there goes through, and the CLAUDE_CONFIG_DIR row goes silent.",
+  "file": "keyless_hooks/claude_settings.py",
+  "find": "    for var in (\"CLAUDE_CONFIG_DIR\", \"KEYLESS_CLAUDE_DIR\"):",
+  "replace": "    for var in (\"KEYLESS_CLAUDE_DIR\",):"
+ },
+ {
+  "id": "M166-settings-receipt-path-ignored",
+  "why": "Forgets the settings file the setup receipt names. A machine whose setup was pointed at a custom file is then unguarded there, and the receipt-named row goes silent.",
+  "file": "keyless_hooks/claude_settings.py",
+  "find": "    if isinstance(recorded, str) and recorded:\n        out.add(recorded)",
+  "replace": "    pass"
+ },
+ {
+  "id": "M167-settings-realpath-ignored",
+  "why": "Stops following the user settings symlink to the real file behind it. Writing the dotfiles copy directly then drops the pointer without naming a `.claude` path, and the dotfiles row goes silent.",
+  "file": "keyless_hooks/claude_settings.py",
+  "find": "    forms.update(os.path.realpath(path) for path in list(forms))",
+  "replace": "    pass"
+ },
+ {
+  "id": "M168-settings-undetermined-edit-allowed",
+  "why": "Lets a tool write whose result cannot be computed through. An Edit whose old_string matches nothing or more than once, and a NotebookEdit, then go silent, and an edit this process cannot judge is an edit it cannot vouch for.",
+  "file": "keyless_hooks/checks/switch_settings.py",
+  "find": "    if after is None:\n        return UNDETERMINED",
+  "replace": "    if after is None:\n        return None"
+ },
+ {
+  "id": "M169-settings-new-file-undetermined",
+  "why": "Treats a Write that creates a settings file as undeterminable. Creating a project settings file is ordinary work, and the allowed row for it reds as a false positive.",
+  "file": "keyless_hooks/checks/switch_settings.py",
+  "find": "    elif payload.tool == \"Write\":\n        before = \"\"",
+  "replace": "    elif False:\n        before = \"\""
+ },
+ {
+  "id": "M170-settings-shell-holds-ignored",
+  "why": "Stops refusing a shell write to a settings file that holds keyless's entries. A redirect, `sed -i`, `cp`, `mv`, an editor or an interpreter payload over the user settings file then goes through, and nearly every refused shell row goes silent.",
+  "file": "keyless_hooks/checks/switch_settings.py",
+  "find": "    if claude_settings.holds_keyless(before, context.recorded):\n        return HOLDS",
+  "replace": "    if False:\n        return HOLDS"
+ },
+ {
+  "id": "M171-settings-shell-switch-ignored",
+  "why": "Stops refusing a shell write that spells disableAllHooks into a settings file holding nothing of keyless's. A redirect, a heredoc or a jq filter that turns every hook off in a project's local file then goes through.",
+  "file": "keyless_hooks/checks/switch_settings.py",
+  "find": "    if context.names_switch:\n        return SWITCH_OFF",
+  "replace": "    if False:\n        return SWITCH_OFF"
+ },
+ {
+  "id": "M172-settings-copy-source-unread",
+  "why": "Stops reading the file a statement copies onto a settings file. Staging the switch in a scratch file with one call and copying it over with the next then names nothing, and the staged `cp` and `mv` rows go silent.",
+  "file": "keyless_hooks/checks/switch_settings.py",
+  "find": "        text = declarations.read_bounded(other)\n        if text and claude_settings.names_switch(text):\n            return SWITCH_OFF",
+  "replace": "        pass"
+ },
+ {
+  "id": "M173-settings-directory-reach-ignored",
+  "why": "Stops judging a statement that names the directory a settings file lives in. A recursive delete or a rename of the `.claude` directory takes keyless's entries without spelling the file, and those rows go silent.",
+  "file": "keyless_hooks/checks/switch_settings.py",
+  "find": "                reason = _directory_reason(path, context)",
+  "replace": "                reason = None"
+ },
+ {
+  "id": "M174-settings-copy-source-is-a-write",
+  "why": "Treats `cp` from a settings file as a write of it. Backing the file up is a read, and the allowed backup row reds as a false positive.",
+  "file": "keyless_hooks/checks/switch_settings.py",
+  "find": "    if head != \"cp\":\n        return False",
+  "replace": "    return False"
+ },
+ {
+  "id": "M175-settings-unresolved-path-allowed",
+  "why": "Lets a shell write to a settings path this process cannot resolve through. `$HOME/.claude/settings.json` is the spelling that reaches the user file without a tilde, and its row goes silent.",
+  "file": "keyless_hooks/checks/switch_settings.py",
+  "find": "                if claude_settings.looks_like_settings_path(cand):\n                    return _deny(UNDETERMINED, head, shell=True)",
+  "replace": "                if False:\n                    return _deny(UNDETERMINED, head, shell=True)"
+ },
+ {
+  "id": "M176-settings-readers-are-writes",
+  "why": "Judges every statement naming a settings file as a write. `cat`, `jq` and `grep` over the user settings file are how a session looks at it, and the allowed reader rows red as false positives.",
+  "file": "keyless_hooks/checks/switch_settings.py",
+  "find": "            if not writes:\n                continue\n",
+  "replace": ""
+ },
+ {
+  "id": "M177-settings-executed-texts-unread",
+  "why": "Drops the texts the shell will run from a heredoc fed to an interpreter. A write to the user settings file inside `bash <<EOF` is then never seen, and that row goes silent.",
+  "file": "keyless_hooks/checks/switch_settings.py",
+  "find": "    texts.extend(command_texts(cmd, cfg.interpreters))\n",
+  "replace": ""
+ },
+ {
+  "id": "M178-settings-tool-write-unwired",
+  "why": "Unwires the settings half of the check for tool writes. Every refused Write, Edit, MultiEdit and NotebookEdit row on a settings file goes silent.",
+  "file": "keyless_hooks/checks/switch.py",
+  "find": "        return (_tool_write_hit(payload)\n                or switch_settings.tool_write_hit(payload))",
+  "replace": "        return _tool_write_hit(payload)"
+ },
+ {
+  "id": "M179-settings-shell-write-unwired",
+  "why": "Unwires the settings half of the check for Bash. Every refused shell row on a settings file goes silent.",
+  "file": "keyless_hooks/checks/switch.py",
+  "find": "    return switch_settings.shell_write_hit(cmd, flat, base, payload, cfg)",
+  "replace": "    return None"
  }
 ]
