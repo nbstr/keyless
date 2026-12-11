@@ -79,6 +79,16 @@ _Avoid_: strict run, fail-closed mode
 A scheduled `keyless run` of a junk item, whose only purpose is to show the path from caller to store works end to end.
 _Avoid_: probe (that is a deliberate miss someone types), health check
 
+## Agents
+
+**Guide**:
+The agent instructions compiled into the binary: what `keyless guide` prints, and what a session-start hook hands an agent. There is no other copy. See ADR-0006.
+_Avoid_: skill (that is a file a harness loads), prompt
+
+**Pointer**:
+An entry setup writes into an agent's configuration that names a `keyless` command and holds no text of its own, so it is the same in every version.
+_Avoid_: shim, wrapper
+
 ## The audit log
 
 **Chain**:
