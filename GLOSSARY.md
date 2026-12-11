@@ -86,8 +86,20 @@ The agent instructions compiled into the binary: what `keyless guide` prints, an
 _Avoid_: skill (that is a file a harness loads), prompt
 
 **Pointer**:
-An entry setup writes into an agent's configuration that names a `keyless` command and holds no text of its own, so it is the same in every version.
+An entry setup writes into an agent's configuration that names the `keyless` binary and a verb, and holds no text or logic of its own, so it is the same in every version. See ADR-0006.
 _Avoid_: shim, wrapper
+
+**Guard**:
+A check `keyless hook` runs on an agent's tool call, which may deny it, rewrite its input, or add context, and never approves it: `KL-FILE`, `KL-VAULT`, `KL-SWITCH`.
+_Avoid_: rule, policy, hook (that is the harness's mechanism that runs the engine)
+
+**Agent adapter**:
+The code that turns one agent's hook payload into the call the guards read, and their verdict into the bytes that agent expects. Claude Code's is the first.
+_Avoid_: driver, integration
+
+**Shadow mode**:
+The guards' state during the port, in which the Python engine's answer is the one given and the Rust engine runs beside it, recording every disagreement.
+_Avoid_: dry run, observe mode (that is a guard recording instead of blocking)
 
 ## The audit log
 
