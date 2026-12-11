@@ -354,6 +354,20 @@ fn dispatch() -> i32 {
             }
         }
 
+        // Reads no config, reaches no store and writes no audit row: the text
+        // is a constant compiled into this binary.
+        Verb::Guide(args) => {
+            let text = if args.session_start {
+                keyless::cmd::setup::guide_session_start()
+            } else {
+                keyless::cmd::setup::guide().to_owned()
+            };
+            match writeln!(io::stdout(), "{text}") {
+                Ok(()) => 0,
+                Err(_) => 1,
+            }
+        }
+
         Verb::Disable(scope) => switch(&scope, false, &paths),
         Verb::Enable(scope) => switch(&scope, true, &paths),
 
