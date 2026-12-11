@@ -36,6 +36,10 @@
           <p class="deck-s gap-m">Nothing in the exit status separates a working secret from one its
             store could not serve. Only the <span class="v">DEGRADED</span> banner does — which is why it
             is a banner and not a debug line.</p>
+          <p class="deck-s gap-m">For a command that does something worse than fail without its
+            credential &mdash; <code>gh</code> falling back to its own login &mdash; pass
+            <code>--require</code>: then the silent store is a <span class="r">REFUSED</span> at exit 64,
+            and the command never runs.</p>
           <div class="hr"></div>
           <p class="micro">a trade, stated out loud: a store&rsquo;s failure will not be the reason your pipeline stops</p>
         </div>
