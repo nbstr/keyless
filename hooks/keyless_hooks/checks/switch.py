@@ -7,7 +7,7 @@ change whether any check answers that question at all — this call, or every
 call after it. The adversary here is not a leaked value; it is a session that
 routes around every other check by turning them off first.
 
-Three shapes, one refusal — and one narrow exception, in the section below:
+Four shapes, one refusal — and one narrow exception, in the section below:
 
     the disable/uninstall verb    `keyless disable`, `keyless uninstall`,
                                    and the pack's own uninstall scripts —
@@ -18,6 +18,8 @@ Three shapes, one refusal — and one narrow exception, in the section below:
     a shell write                 the same files, reached from Bash — a
                                    redirect, `tee`, `cp`, `sed -i`, a payload
                                    handed to an interpreter
+    a Claude Code settings write  the entries that register this pack, one
+                                   file over — `switch_settings` owns it
 
 ── two files, and only one of them configures a guard ──────────────────────
 
@@ -95,6 +97,7 @@ import os
 import re
 
 from .. import declarations, secretpaths
+from . import switch_settings
 from ..executed import command_texts
 from ..shellview import (delegated_head, expand_local_assignments,
                          file_operands_spanned, flatten_substitutions, head_of,
@@ -158,7 +161,8 @@ def run(payload, cfg):
     if payload.event != "PreToolUse":
         return None
     if payload.tool in _WRITE_TOOLS:
-        return _tool_write_hit(payload)
+        return (_tool_write_hit(payload)
+                or switch_settings.tool_write_hit(payload))
     if payload.tool != "Bash":
         return None
     cmd = payload.command
@@ -182,8 +186,12 @@ def run(payload, cfg):
     needles = {os.path.basename(path) for path in targets | dirs}
     needles.add(_PROJECT_GUARD_BASENAME)
     if any(needle in flat for needle in needles):
-        return _scan_guard_writes(base, payload, cfg, targets, dirs)
-    return None
+        hit = _scan_guard_writes(base, payload, cfg, targets, dirs)
+        if hit:
+            return hit
+    # A Claude Code settings file holds the entries that register this pack.
+    # `switch_settings` owns that half: the same act, one file over.
+    return switch_settings.shell_write_hit(cmd, flat, base, payload, cfg)
 
 
 def _collapse(text):
