@@ -361,14 +361,23 @@ fn report_audit(audit: &AuditLog, style: Style, out: &mut dyn Write) -> io::Resu
     heading(out, style, "AUDIT")?;
     let path = audit.path().display().to_string();
     match audit.verify() {
-        Ok(0) => {
+        Ok(verified) if verified.rows == 0 => {
             row(out, style, Mark::Unproven, "audit", 6, "unproven", &path)?;
             note(out, style, "no rows yet, so there is no chain to check")?;
             Ok(0)
         }
-        Ok(rows) => {
+        Ok(verified) => {
             row(out, style, Mark::Proven, "audit", 6, "proven", &path)?;
-            note(out, style, &format!("{rows} rows, chain intact"))?;
+            note(out, style, &format!("{} rows, chain intact", verified.rows))?;
+            if !verified.torn.is_empty() {
+                note(out, style, &torn_note(&verified.torn))?;
+                note(
+                    out,
+                    style,
+                    "each row on a torn line verifies; a row after the first on one is \
+                     covered by no later link (docs/adr/0005-one-write-per-row.md)",
+                )?;
+            }
             Ok(0)
         }
         Err(error) => {
@@ -385,6 +394,16 @@ fn report_audit(audit: &AuditLog, style: Style, out: &mut dyn Write) -> io::Resu
             Ok(1)
         }
     }
+}
+
+/// The line naming every torn line, so a new one is seen the day it appears.
+fn torn_note(lines: &[usize]) -> String {
+    let at: Vec<String> = lines.iter().map(ToString::to_string).collect();
+    format!(
+        "torn lines: {}, at line {}, written before audit schema v2 made each row one write",
+        lines.len(),
+        at.join(", ")
+    )
 }
 
 /// State the one thing this report can never establish, every time it runs.
@@ -873,6 +892,29 @@ mod tests {
         assert_eq!(code, 1, "{text}");
 
         let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn a_torn_line_is_named_under_a_proven_chain_and_is_not_a_problem() {
+        use crate::audit::torn_tests::{hash, row, temp_path};
+        let path = temp_path("doctor");
+        let genesis = "0".repeat(64);
+        let r1 = row(1, &genesis, "one");
+        let r2 = row(1, hash(&r1), "two");
+        let r3 = row(1, hash(&r2), "three");
+        let r4 = row(1, hash(&r2), "four");
+        std::fs::write(&path, format!("{r1}\n{r2}{r3}\n{r4}\n")).expect("write");
+
+        let mut out = Vec::new();
+        let problems =
+            super::report_audit(&AuditLog::new(path), Style::PLAIN, &mut out).expect("report");
+        let text = String::from_utf8(out).expect("utf-8");
+        assert_eq!(problems, 0, "a torn line is not a problem: {text}");
+        assert!(text.contains("4 rows, chain intact"), "{text}");
+        assert!(
+            text.contains("torn lines: 1, at line 2, written before audit schema v2"),
+            "the torn line was not named: {text}"
+        );
     }
 
     #[test]

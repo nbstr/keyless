@@ -70,7 +70,10 @@ fn the_daemons_audit_log_chains_across_concurrent_sessions() {
     drop(running);
 
     let log = AuditLog::new(config.audit.to_path_buf());
-    let rows = log.verify().expect("the chain must hold under concurrency");
+    let rows = log
+        .verify()
+        .expect("the chain must hold under concurrency")
+        .rows;
     assert_eq!(rows, 60, "expected one row per request, got {rows}");
 
     let raw = std::fs::read_to_string(&config.audit).expect("read");
