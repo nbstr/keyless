@@ -13,6 +13,18 @@ use super::{SUBJECT, SetupRequest};
 mod text;
 use text::SKILL;
 
+/// The agent instructions without the skill frontmatter: what `keyless guide`
+/// prints and what a session-start hook hands the agent.
+///
+/// The same constant the skill file is written from, so the two cannot
+/// disagree while both exist.
+pub(super) fn guide_body() -> &'static str {
+    SKILL
+        .strip_prefix("---\n")
+        .and_then(|rest| rest.split_once("\n---\n"))
+        .map_or(SKILL, |(_, body)| body.trim_start_matches('\n'))
+}
+
 /// Where the agent instructions live.
 pub(super) fn skill_file(setup: &SetupPaths) -> PathBuf {
     setup

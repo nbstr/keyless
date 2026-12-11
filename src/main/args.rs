@@ -34,6 +34,7 @@ pub(crate) use declare_args::{DeclareArgs, UndeclareArgs};
                   nearest names served, exit 64, and your command never starts.\n\n\
                   WHAT EACH VERB IS FOR\n\
                   \x20 setup    install everything: config, guards, agent instructions\n\
+                  \x20 guide    the agent instructions this binary carries — never a value\n\
                   \x20 disable  confirm at a terminal, then stop every guard firing. Nothing \
                   is deleted\n\
                   \x20 enable   arm them again, no confirmation needed\n\
@@ -123,6 +124,9 @@ pub(crate) enum Verb {
     #[command(alias = "install")]
     Setup(SetupArgs),
 
+    /// Print the agent instructions this binary was built with.
+    Guide(GuideArgs),
+
     /// Confirm at a terminal, then stop every guard firing. Nothing is
     /// deleted.
     Disable(ScopeArgs),
@@ -162,6 +166,14 @@ pub(crate) enum Verb {
     /// already does.
     #[command(name = keyless::store::infisical::NAMES_VERB, hide = true)]
     Names,
+}
+
+#[derive(Args)]
+pub(crate) struct GuideArgs {
+    /// Answer as a Claude Code `SessionStart` hook: one JSON object carrying
+    /// the instructions as `additionalContext`.
+    #[arg(long)]
+    pub(crate) session_start: bool,
 }
 
 #[derive(Args)]

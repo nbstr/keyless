@@ -79,6 +79,25 @@ pub mod uninstall;
 use skill::skill_file;
 use steps::{step_binaries, step_config, step_daemon, step_guards};
 
+/// The agent instructions this binary was built with, as Markdown.
+#[must_use]
+pub fn guide() -> &'static str {
+    skill::guide_body()
+}
+
+/// The same instructions as a Claude Code `SessionStart` hook answer: one JSON
+/// object whose `additionalContext` the harness adds to the session.
+#[must_use]
+pub fn guide_session_start() -> String {
+    serde_json::json!({
+        "hookSpecificOutput": {
+            "hookEventName": "SessionStart",
+            "additionalContext": guide(),
+        }
+    })
+    .to_string()
+}
+
 /// The width every row in this report pads its subject to.
 const SUBJECT: usize = 9;
 
