@@ -266,7 +266,8 @@ pub(crate) struct RunArgs {
     ///
     /// Repeat the flag for each name. A name that cannot be resolved does not
     /// stop the run: it is reported on stderr and the command runs with that
-    /// variable unset.
+    /// variable unset — unless `--require` is given, which refuses the run
+    /// instead.
     //
     // `OsString` rather than `String`, and that is a never-block fix rather
     // than a nicety. clap rejects a non-UTF-8 value for a `String` argument
@@ -281,6 +282,17 @@ pub(crate) struct RunArgs {
     // reason for a type is not the answer to that question.
     #[arg(short = 's', long = "secret", value_name = "[ENV=]NAME")]
     pub(crate) secret: Vec<OsString>,
+
+    /// Refuse to run the command unless every `-s` name arrives.
+    ///
+    /// Without it, a name no store could answer for — a store that errors or
+    /// says nothing in time, an ambiguous route, a value no environment can
+    /// hold, a request that does not parse — is reported on stderr and the
+    /// command runs without it. With it, the command never starts: `keyless`
+    /// exits 64 and names each secret that did not arrive and why. Use it when a
+    /// command run without its credential does something worse than not running.
+    #[arg(long)]
+    pub(crate) require: bool,
 
     /// Infisical environment for names in this run that declare none.
     ///

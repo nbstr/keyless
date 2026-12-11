@@ -64,12 +64,16 @@ _Avoid_: stale window (for this case), offline cache
 A `keyless run` whose child started with every value it named.
 
 **Refused run**:
-A `keyless run` that exits without starting its child, because a name is unknown or empty, or the caller failed attestation.
+A `keyless run` that exits without starting its child, because a name is unknown or empty, the caller failed attestation, or a required run's name did not arrive.
 _Avoid_: failed run, blocked run
 
 **Degraded run**:
-A `keyless run` whose child started without a value, because its store was in silence and the silent window held nothing for that name.
+A `keyless run` whose child started without a value, because no store gave a verdict on the name — silence the silent window did not cover, a store or daemon that errored, an ambiguous route — or because the request never parsed or the value could not go into an environment.
 _Avoid_: partial run, soft failure
+
+**Required run**:
+A `keyless run --require`, which refuses wherever an ordinary run would degrade, so its child starts with every value it named or not at all.
+_Avoid_: strict run, fail-closed mode
 
 **Canary**:
 A scheduled `keyless run` of a junk item, whose only purpose is to show the path from caller to store works end to end.

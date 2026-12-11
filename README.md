@@ -26,6 +26,8 @@ Two rules shape everything else, and both are structural rather than advisory:
   command anyway, with an unmodified environment. It refuses only a name its
   store does not hold, an empty name, or a caller that fails attestation: exit
   64, the command never starts, and stderr names what to ask for instead.
+  `--require` turns every degrade of one run into that refusal, for a command
+  that must not run without its credential.
 - **[No verb prints a value.](docs/guide/reference.md#rule-2-there-is-no-verb-that-prints-a-value)**
   There is no `get`, no `--reveal`, no debug flag. If a command needs a
   credential, run the command under `keyless run`.

@@ -19,6 +19,18 @@
 //! two are [`RunError::NoCommand`] (nothing was asked for) and
 //! [`RunError::SpawnFailed`] (the command does not exist).
 //!
+//! # The caller's exception: a required run
+//!
+//! The invariant is the default, and a caller can waive it for one run with
+//! [`Unresolved::Refuse`] — `keyless run --require`. Then every path that
+//! would degrade refuses instead, with the same [`EXIT_REFUSED`] and the same
+//! [`State::Refused`]: a store that errors or is silent, an ambiguous route, a
+//! value holding a NUL byte, a request that never parsed, and an environment the
+//! kernel will not start the child with. A caller asks for that when a child
+//! running without its credential does something worse than not running — falls
+//! through to another identity, say — and it is never the default, because the
+//! reason below still holds for everyone who did not ask.
+//!
 //! The reason is not politeness. A tool that occasionally blocks the work gets
 //! removed, and what comes back is the plaintext literal on the command line.
 //! Degrading loses the protection for one command; failing loses it for good.
@@ -84,7 +96,27 @@ const MAX_REASONS_SHOWN: usize = 3;
 
 /// The exit code of a refused run: `EX_USAGE`, because the request was wrong
 /// and the child never started, so no exit code of its own exists.
+///
+/// A required run refused because a name did not arrive exits with this too.
+/// Its request was not wrong, but one code answers the one question a caller's
+/// exit status can carry — did the command run — and a single run can refuse
+/// for both kinds of reason at once, so no second code could name its cause.
+/// Which reason applied to which name is on stderr.
 pub const EXIT_REFUSED: i32 = 64;
+
+/// What a run does about a name no store answered for.
+///
+/// A store that answers that the name is wrong refuses the run either way; this
+/// decides only the requests that would otherwise degrade it.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub enum Unresolved {
+    /// The child runs without the value: a degraded run. The never-block
+    /// invariant, and the default.
+    #[default]
+    Degrade,
+    /// The child never starts: a required run, refused. `--require`.
+    Refuse,
+}
 
 /// How `run` decides whether the child gets a pseudo-terminal.
 ///
@@ -191,7 +223,19 @@ pub(crate) const PUMP_DRAIN_GRACE: std::time::Duration = std::time::Duration::fr
 ///
 /// `notes` receives the human-facing warnings. It is a parameter rather than
 /// `eprintln!` so tests can read what a caller would have seen.
+///
+/// A name that does not arrive degrades the run; see [`run_as`] for a run that
+/// refuses instead.
 pub fn run(request: RunRequest<'_>, notes: &mut dyn Write) -> Result<Outcome, RunError> {
+    run_as(request, Unresolved::Degrade, notes)
+}
+
+/// [`run`], deciding what a name no store answered for does to the run.
+pub fn run_as(
+    request: RunRequest<'_>,
+    on_unresolved: Unresolved,
+    notes: &mut dyn Write,
+) -> Result<Outcome, RunError> {
     let Some((program, args)) = request.argv.split_first() else {
         return Err(RunError::NoCommand);
     };
@@ -215,7 +259,8 @@ pub fn run(request: RunRequest<'_>, notes: &mut dyn Write) -> Result<Outcome, Ru
         mut unresolved,
         reasons,
         identities,
-        refusals,
+        mut refusals,
+        withheld,
     } = gather(&request, plans, notes);
 
     // Read after every resolve above has had its turn, never before: a
@@ -250,6 +295,9 @@ pub fn run(request: RunRequest<'_>, notes: &mut dyn Write) -> Result<Outcome, Ru
             .map(|((_, secret), name)| (name.as_str(), secret)),
     ));
 
+    if on_unresolved == Unresolved::Refuse {
+        refusals.extend(withheld);
+    }
     if !refusals.is_empty() {
         return Ok(refuse(&request, &refusals, &masker, notes));
     }
@@ -308,6 +356,26 @@ pub fn run(request: RunRequest<'_>, notes: &mut dyn Write) -> Result<Outcome, Ru
         // never-block invariant forbids. So the injection is dropped and the
         // command is spawned again, degraded, which is what every other
         // resolution failure already does.
+        // A required run takes no second attempt: the retry exists only to run
+        // the child without the values, which is what it asked never to happen.
+        Err(source)
+            if on_unresolved == Unresolved::Refuse
+                && state == State::Injected
+                && caused_by_the_environment(&source) =>
+        {
+            // Put the terminal back before saying anything on it.
+            drop(prepared);
+            let refusals: Vec<String> = injected_names
+                .iter()
+                .map(|name| {
+                    format!(
+                        "`{name}`: required, and the child could not be started with it in \
+                         its environment ({source})"
+                    )
+                })
+                .collect();
+            return Ok(refuse(&request, &refusals, &masker, notes));
+        }
         Err(source) if state == State::Injected && caused_by_the_environment(&source) => {
             let _ = writeln!(
                 notes,

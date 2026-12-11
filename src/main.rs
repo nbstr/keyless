@@ -14,7 +14,7 @@ use keyless::cmd::discover::{Format, Scope, fields, items};
 use keyless::cmd::doctor::{DoctorRequest, doctor};
 use keyless::cmd::init::{InitRequest, init};
 use keyless::cmd::refuse;
-use keyless::cmd::run::{Binding, RunRequest, TtyPolicy, run};
+use keyless::cmd::run::{Binding, RunRequest, TtyPolicy, Unresolved, run_as};
 use keyless::cmd::setup::uninstall::uninstall;
 use keyless::cmd::setup::{SetupRequest, setup};
 use keyless::cmd::status::Style;
@@ -131,7 +131,12 @@ fn dispatch() -> i32 {
             };
 
             let mut notes = io::stderr();
-            match run(request, &mut notes) {
+            let on_unresolved = if args.require {
+                Unresolved::Refuse
+            } else {
+                Unresolved::Degrade
+            };
+            match run_as(request, on_unresolved, &mut notes) {
                 Ok(outcome) => outcome.exit_code,
                 Err(error) => {
                     let _ = writeln!(notes, "{NAME}: {error}");
