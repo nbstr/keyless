@@ -19,7 +19,8 @@ Single context:
 ├── docs/adr/
 │   ├── 0001-serve-the-last-value-while-a-store-is-silent.md
 │   ├── 0002-refuse-unknown-names.md
-│   └── 0003-a-session-logs-back-in-only-when-asked.md
+│   ├── 0003-a-session-logs-back-in-only-when-asked.md
+│   └── 0004-a-required-run-refuses-where-a-run-would-degrade.md
 └── src/
 ```
 

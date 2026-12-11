@@ -47,6 +47,10 @@ pub(super) struct Gathered {
     /// One line per refused request, as the caller spelled it. Any entry
     /// refuses the whole run.
     pub(super) refusals: Vec<String>,
+    /// One line per request that degrades, as the caller spelled it, worded as
+    /// a refusal. Read only by a required run, where any entry refuses it; an
+    /// ordinary run degrades on the same requests and never prints these.
+    pub(super) withheld: Vec<String>,
 }
 
 /// Resolve every request and sort each answer by whether it can be injected.
@@ -65,6 +69,16 @@ pub(super) fn gather(
     // could not have come from here.
     let mut identities: Vec<String> = Vec::new();
     let mut refusals: Vec<String> = Vec::new();
+    // A request that never parsed was already explained by a warning printed
+    // before anything was resolved, and that warning is the only place its
+    // reason is kept.
+    let mut withheld: Vec<String> = request
+        .unusable
+        .iter()
+        .map(|spec| {
+            format!("`{spec}`: required, and it names no secret that can be looked up; the warning above says why")
+        })
+        .collect();
 
     for ((binding, plan), resolution) in request.bindings.iter().zip(plans).zip(resolve_all(
         request.registry,
@@ -100,20 +114,22 @@ pub(super) fn gather(
                     // and exit 127 — the child never runs. Refused here, where
                     // it costs the documented degrade instead.
                     unresolved.push(binding.name.clone());
-                    reasons.push(format!(
-                        "{}: the value contains a NUL byte, which no environment variable can hold",
-                        binding.name
+                    reasons.push(format!("{}: {NUL_IN_VALUE}", binding.name));
+                    withheld.push(format!(
+                        "`{}`: required, and {NUL_IN_VALUE}",
+                        binding.spelled()
                     ));
                 }
             }
             other => {
                 unresolved.push(binding.name.clone());
-                reasons.push(format!(
-                    "{}: {}{}",
-                    binding.name,
+                let reason = format!(
+                    "{}{}",
                     other.reason(),
                     addresses_of(request.registry, binding)
-                ));
+                );
+                withheld.push(format!("`{}`: required, and {reason}", binding.spelled()));
+                reasons.push(format!("{}: {reason}", binding.name));
             }
         }
     }
@@ -125,8 +141,12 @@ pub(super) fn gather(
         reasons,
         identities,
         refusals,
+        withheld,
     }
 }
+
+/// Why a value holding a NUL byte cannot be injected.
+const NUL_IN_VALUE: &str = "the value contains a NUL byte, which no environment variable can hold";
 
 /// The lines that follow a refused or degraded name: its item's addresses
 /// with their states, and the exact retry line.

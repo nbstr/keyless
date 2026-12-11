@@ -21,7 +21,8 @@
 //!
 //! - [`State::Injected`] — every requested name resolved, was injected, and is masked.
 //! - [`State::Degraded`] — a store could not answer. The child runs with an unmodified environment.
-//! - [`State::Refused`] — a store holds no such name, or declined the request. The child never starts.
+//! - [`State::Refused`] — a store holds no such name, or declined the request, or a required
+//!   run's name did not arrive. The child never starts.
 //!
 //! # The verb that does not exist
 //!
@@ -111,7 +112,8 @@ pub enum State {
     /// nothing to mask.
     Degraded,
     /// For at least one name, a store answered that it holds no such name or
-    /// declined the request. No child was started.
+    /// declined the request, or the run was required and a name did not
+    /// arrive. No child was started.
     Refused,
 }
 

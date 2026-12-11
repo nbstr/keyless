@@ -16,6 +16,26 @@ request is wrong:
 - **an empty name** — `-s VAR=`, or a shell that substituted nothing;
 - **a caller that fails attestation** — `keylessd` will not serve that program.
 
+**`--require` is the caller's exception.** With it, a run refuses on every path
+above that would otherwise degrade: a store or daemon that errors, is silent or
+cannot be reached, an ambiguous route, a value holding a NUL byte or too large
+for the kernel to put in an environment, and a `-s` that does not parse. It
+covers every `-s` in that run, and nothing else changes: a run without it
+degrades exactly as described here. Ask for it when a command run without its
+credential does something worse than not running — falls through to another
+identity, or writes somewhere it should not.
+
+```console
+$ keyless run --require -s GH_TOKEN -- gh api user
+keyless: REFUSED — 1 of 1 names refused; the command was not run
+keyless:   `GH_TOKEN`: required, and store `daemon` is unavailable: ...
+```
+
+There is no environment variable and no config key for it. Either would turn
+the never-block default off for every command beneath it, including the ones
+that rely on it, and a reader of the command line could no longer see which
+behaviour a command gets.
+
 A refused run exits **64** without starting the command, and prints why for
 each refused name, with the nearest names the daemon serves or the fields the
 item behind the name does have. One refused name refuses the whole run, so the
@@ -62,7 +82,8 @@ There are three states:
 - **DEGRADED** — a store could not answer for a name. The command runs with an
   untouched environment.
 - **REFUSED** — a store answered that it holds no such name, the name was empty,
-  or the caller failed attestation. The command never starts.
+  the caller failed attestation, or the run was `--require` and a name did not
+  arrive. The command never starts.
 
 A partial injection would be a fourth state, so it does not exist: if one name of
 three is missing, none of the three is injected. Fewer secrets, never more.
@@ -82,17 +103,20 @@ These are the ways out without a child:
 | Exit | Meaning | Who decided |
 |---:|---|---|
 | 2 | an argument could not be parsed — an unknown flag, a missing `--` | clap, before `keyless` runs |
-| 64 | a refused run, or no command followed the flags (`EX_USAGE`) | a store's answer, or `keyless` with nothing to spawn |
+| 64 | a refused run, a `--require` run a name did not arrive for, or no command followed the flags (`EX_USAGE`) | a store's answer, the caller's `--require`, or `keyless` with nothing to spawn |
 | 127 | the command exists as text but not as an executable | the kernel, at `execve` |
 
 Everything else — every unreachable store, every config, every deadline, every
 value the kernel will not accept — is a **degrade**: a line on stderr, the
-command runs, and its exit code is yours.
+command runs, and its exit code is yours. Under `--require` each of those is a
+refusal instead, and exits 64: one code, because the only question an exit
+status can answer is whether your command ran, and stderr says which reason
+applied to which name.
 
 A non-UTF-8 `-s` argument is deliberately **not** in that table. It used to be:
 clap rejected it and exited 2 while a perfectly runnable command sat after the
 `--`. It is taken as bytes now, so it becomes one unresolvable name and the run
-degrades.
+degrades — or, under `--require`, refuses.
 
 ## Rule 2: there is no verb that prints a value
 
