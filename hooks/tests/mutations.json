@@ -1660,30 +1660,30 @@
  },
  {
   "id": "M174-settings-copy-source-is-a-write",
-  "why": "Treats `cp` from a settings file as a write of it. Backing the file up is a read, and the allowed backup row reds as a false positive.",
-  "file": "keyless_hooks/checks/switch_settings.py",
-  "find": "    if head != \"cp\":\n        return False",
-  "replace": "    return False"
+  "why": "Treats every copier source as a destination. Backing the settings file up with `cp`, `ln -s`, `rsync` or `install` is a read, and those allowed rows red as false positives.",
+  "file": "keyless_hooks/written_operands.py",
+  "find": "            return flag_after[index]\n",
+  "replace": "            return True\n"
  },
  {
   "id": "M175-settings-unresolved-path-allowed",
   "why": "Lets a shell write to a settings path this process cannot resolve through. `$HOME/.claude/settings.json` is the spelling that reaches the user file without a tilde, and its row goes silent.",
   "file": "keyless_hooks/checks/switch_settings.py",
-  "find": "                if claude_settings.looks_like_settings_path(cand):\n                    return _deny(UNDETERMINED, head, shell=True)",
-  "replace": "                if False:\n                    return _deny(UNDETERMINED, head, shell=True)"
+  "find": "                if claude_settings.looks_like_settings_path(cand) and \\\n",
+  "replace": "                if False and \\\n"
  },
  {
   "id": "M176-settings-readers-are-writes",
-  "why": "Judges every statement naming a settings file as a write. `cat`, `jq` and `grep` over the user settings file are how a session looks at it, and the allowed reader rows red as false positives.",
-  "file": "keyless_hooks/checks/switch_settings.py",
-  "find": "            if not writes:\n                continue\n",
-  "replace": ""
+  "why": "Judges every reader head naming a settings file as a write. `cat`, `jq` and `grep` over the user settings file are how a session looks at it, and the allowed reader rows red as false positives.",
+  "file": "keyless_hooks/statement_writes.py",
+  "find": "        return not self.reader\n",
+  "replace": "        return True\n"
  },
  {
   "id": "M177-settings-executed-texts-unread",
-  "why": "Drops the texts the shell will run from a heredoc fed to an interpreter. A write to the user settings file inside `bash <<EOF` is then never seen, and that row goes silent.",
+  "why": "Drops the texts the shell will run from a heredoc fed to a shell. A write to the user settings file inside `bash <<EOF` is then never seen, and that row goes silent.",
   "file": "keyless_hooks/checks/switch_settings.py",
-  "find": "    texts.extend(command_texts(cmd, cfg.interpreters))\n",
+  "find": "    texts.extend((text, text) for text in command_texts(cmd, shells))\n",
   "replace": ""
  },
  {
@@ -1699,5 +1699,411 @@
   "file": "keyless_hooks/checks/switch.py",
   "find": "    return switch_settings.shell_write_hit(cmd, flat, base, payload, cfg)",
   "replace": "    return None"
+ },
+ {
+  "id": "M180-settings-interpreter-naming-is-a-write",
+  "why": "Judges every interpreter statement naming a settings file as a write again, which is the live false positive: `python3 -I -c 'json.load(open(...))'` and every other read form red.",
+  "file": "keyless_hooks/statement_writes.py",
+  "find": "            return self.program.writes(_namer(cand, path, cwd, explicit))\n",
+  "replace": "            return True\n"
+ },
+ {
+  "id": "M181-settings-foreign-payload-read-as-shell",
+  "why": "Re-reads a Python, Perl or Node payload as shell command lines. Words of the program become statement heads that are not readers, and read programs red as writes.",
+  "file": "keyless_hooks/checks/switch_settings.py",
+  "find": "    shells = frozenset(h for h in cfg.interpreters if not is_foreign(h))\n",
+  "replace": "    shells = cfg.interpreters\n"
+ },
+ {
+  "id": "M182-settings-fallback-unwired",
+  "why": "Stops judging a program that spells a settings file only in pieces. `(Path.home() / '.claude' / 'settings.json').write_text(...)` and `process.env.HOME + '/.claude/settings.json'` writes go silent.",
+  "file": "keyless_hooks/checks/switch_settings.py",
+  "find": "        if stmt.program is not None and not judged and \\\n",
+  "replace": "        if False and \\\n"
+ },
+ {
+  "id": "M183-settings-fallback-judged-by-any-candidate",
+  "why": "Counts a settings-shaped candidate that is not on disk as judged. `homedir() + '/.claude/settings.json'` yields `/.claude/settings.json`, which holds nothing, and the write through it goes silent.",
+  "file": "keyless_hooks/checks/switch_settings.py",
+  "find": "                judged = judged or os.path.lexists(path)\n",
+  "replace": "                judged = True\n"
+ },
+ {
+  "id": "M184-settings-namer-directory-blind",
+  "why": "Stops relating a path to the directory above or below it. A write of `~/.claude` + `/settings.json` against the `.claude` operand no longer aims at it, and that row goes silent.",
+  "file": "keyless_hooks/statement_writes.py",
+  "find": "            if a == b or b.startswith(a.rstrip(\"/\") + \"/\") or a.startswith(b + \"/\"):\n",
+  "replace": "            if a == b:\n"
+ },
+ {
+  "id": "M185-settings-namer-unresolvable-is-not-it",
+  "why": "Reads a path-shaped string this process cannot expand (`$HOME/...`) as some other file. `python3 <<< \"open('$HOME/.claude/settings.json', 'w')\"` goes silent.",
+  "file": "keyless_hooks/statement_writes.py",
+  "find": "            return value.startswith((\"~\", \"$\", \"/\")) or \"/\" in value\n",
+  "replace": "            return False\n"
+ },
+ {
+  "id": "M186-settings-pipe-program-unfed",
+  "why": "Stops feeding an `echo`/`printf` pipe to the interpreter that reads it as its program. Every piped read is then an unknown program and reds as a write.",
+  "file": "keyless_hooks/statement_writes.py",
+  "find": "            program = program.fed(programs.produced_program(producer,\n                                                            heads[index - 1]))\n",
+  "replace": "            program = program.fed(None)\n"
+ },
+ {
+  "id": "M188-settings-script-operands-unread",
+  "why": "Stops reading paths inside a sed or awk script. `sed -n 'w <settings>' /tmp/x` names the file only inside its quoted script and goes silent.",
+  "file": "keyless_hooks/statement_writes.py",
+  "find": "        out.extend(written_operands.script_operands(self.text, self.head))\n",
+  "replace": ""
+ },
+ {
+  "id": "M189-settings-operand-dedup-by-string",
+  "why": "Keeps one operand per string. `sed -n 'w F' F` names F as the script's write target and as its input, and the read one wins.",
+  "file": "keyless_hooks/statement_writes.py",
+  "find": "            if item not in seen:\n                seen.add(item)\n",
+  "replace": "            if item[0] not in {u[0] for u in unique}:\n                seen.add(item)\n"
+ },
+ {
+  "id": "M190-settings-shell-reads-advice-dropped",
+  "why": "Drops the read forms from a shell refusal, so an agent refused for a write is not told which read goes through.",
+  "file": "keyless_hooks/checks/switch_settings.py",
+  "find": "    if shell:\n        text += \"\\n\\n\" + _SHELL_READS\n",
+  "replace": "    pass\n"
+ },
+ {
+  "id": "M191-python-open-never-writes",
+  "why": "Reads every opener as a read. `open(p, 'w')`, `mode='a'`, `'r+'` and `json.dump` into a handle opened for writing go silent.",
+  "file": "keyless_hooks/programs/python.py",
+  "find": "            return\n        self._write(target)\n\n    def _check_os_open",
+  "replace": "            return\n\n    def _check_os_open"
+ },
+ {
+  "id": "M192-python-mode-letters-only-w",
+  "why": "Recognises only `w` as a write mode. `mode='a'` and `'r+'` go silent.",
+  "file": "keyless_hooks/programs/python.py",
+  "find": "not any(c in value for c in \"wax+\")",
+  "replace": "not any(c in value for c in \"w\")"
+ },
+ {
+  "id": "M193-python-dynamic-mode-is-a-read",
+  "why": "Reads a mode that is not a constant as a read. `open(<settings>, sys.argv[1])` goes silent.",
+  "file": "keyless_hooks/programs/python.py",
+  "find": "        if value is not None and not any(c in value for c in \"wax+\"):",
+  "replace": "        if value is None or not any(c in value for c in \"wax+\"):"
+ },
+ {
+  "id": "M194-python-dynamic-target-allowed",
+  "why": "Lets a write whose target is not a constant through. `open(sys.argv[1], 'w')` with the settings file as argv goes silent.",
+  "file": "keyless_hooks/programs/python.py",
+  "find": "        if value is None or self.names(value):\n            self.hit = True\n",
+  "replace": "        if value is not None and self.names(value):\n            self.hit = True\n"
+ },
+ {
+  "id": "M195-python-receiver-writes-unseen",
+  "why": "Stops judging `Path(...).write_text`/`write_bytes`/`unlink`. Both pathlib write rows go silent.",
+  "file": "keyless_hooks/programs/python.py",
+  "find": "        if attr in T.RECEIVER_WRITES:\n            self._write(receiver)\n            return True\n",
+  "replace": "        if attr in T.RECEIVER_WRITES:\n            return True\n"
+ },
+ {
+  "id": "M196-python-replace-destination-unseen",
+  "why": "Stops judging the destination of `os.replace`/`os.rename`/`shutil.move`. `os.replace(tmp, <settings>)` goes silent.",
+  "file": "keyless_hooks/programs/python.py",
+  "find": "            self._write(_arg(node, 0, \"src\"))\n            self._write(_arg(node, 1, \"dst\"))\n",
+  "replace": "            self._write(_arg(node, 0, \"src\"))\n"
+ },
+ {
+  "id": "M197-python-copy-destination-is-source",
+  "why": "Aims `shutil.copy` and `os.link` at their SOURCE. `shutil.copy('/tmp/x.json', <settings>)` goes silent.",
+  "file": "keyless_hooks/programs/python.py",
+  "find": "        if name in T.SECOND_TARGET:\n            self._write(_arg(node, 1, \"dst\"))\n",
+  "replace": "        if name in T.SECOND_TARGET:\n            self._write(_arg(node, 0, \"src\"))\n"
+ },
+ {
+  "id": "M198-python-one-target-unseen",
+  "why": "Stops judging `os.remove`/`truncate`/`chmod`/`shutil.rmtree`. Removing the file or the directory holding it goes silent.",
+  "file": "keyless_hooks/programs/python.py",
+  "find": "        if name in T.ONE_TARGET:\n            self._write(_arg(node, 0, \"path\"))\n",
+  "replace": "        if name in T.ONE_TARGET:\n            pass\n"
+ },
+ {
+  "id": "M199-python-ambiguous-modules-allowed",
+  "why": "Lets a program import `subprocess`, `ctypes`, `sqlite3` and the rest. A program that runs a command beside a read goes silent.",
+  "file": "keyless_hooks/programs/python.py",
+  "find": "        if name == ambiguous or name.startswith(ambiguous + \".\"):\n            raise _Ambiguous()\n",
+  "replace": "        if name == ambiguous or name.startswith(ambiguous + \".\"):\n            pass\n"
+ },
+ {
+  "id": "M200-python-exec-allowed",
+  "why": "Lets `exec`/`eval`/`getattr` through. A program that runs a string as code beside a read goes silent.",
+  "file": "keyless_hooks/programs/python.py",
+  "find": "        if name in T.AMBIGUOUS_CALLS or (name and name.startswith(T.AMBIGUOUS_PREFIXES)):\n            raise _Ambiguous()\n",
+  "replace": "        if False:\n            raise _Ambiguous()\n"
+ },
+ {
+  "id": "M201-python-unparsed-is-a-read",
+  "why": "Reads a program that does not parse as a read. Code this cannot see the shape of is code it cannot vouch for, and that row goes silent.",
+  "file": "keyless_hooks/programs/python.py",
+  "find": "    if tree is None:\n        return True\n",
+  "replace": "    if tree is None:\n        return False\n"
+ },
+ {
+  "id": "M202-python-module-as-value-allowed",
+  "why": "Lets a judged module's function be handed around as a value. `f = os.remove; f(...)` goes silent.",
+  "file": "keyless_hooks/programs/python.py",
+  "find": "        if root in T.JUDGED_MODULES and full not in T.PATH_TYPES:\n            raise _Ambiguous()\n",
+  "replace": "        if False:\n            raise _Ambiguous()\n"
+ },
+ {
+  "id": "M203-python-chdir-ignored",
+  "why": "Ignores `os.chdir`. A relative `open('settings.json', 'w')` after changing into `~/.claude` goes silent.",
+  "file": "keyless_hooks/programs/python.py",
+  "find": "            self.moved = True\n",
+  "replace": "            pass\n"
+ },
+ {
+  "id": "M204-python-os-open-flags-ignored",
+  "why": "Reads every `os.open` as a read. `os.open(<settings>, os.O_WRONLY | os.O_TRUNC)` goes silent.",
+  "file": "keyless_hooks/programs/python.py",
+  "find": "        if seen and seen <= T.OS_READ_FLAGS:\n            return\n",
+  "replace": "        if True:\n            return\n"
+ },
+ {
+  "id": "M205-python-unlisted-os-call-allowed",
+  "why": "Lets an `os` or `shutil` call this module has not read through. `shutil.unpack_archive(..., '~/.claude')` goes silent.",
+  "file": "keyless_hooks/programs/python.py",
+  "find": "            self._write(None)\n            return True\n        return False\n",
+  "replace": "            return True\n        return False\n"
+ },
+ {
+  "id": "M206-python-unknown-consumer-allowed",
+  "why": "Lets the path be handed to a call nobody listed as a reader. `mailbox.mbox(<settings>)` goes silent.",
+  "file": "keyless_hooks/programs/python.py",
+  "find": "        if any(self._naming(arg) for arg in _args(node)):\n            self.hit = True\n\n    def _check_function",
+  "replace": "        if False:\n            self.hit = True\n\n    def _check_function"
+ },
+ {
+  "id": "M207-python-unknown-method-on-path-allowed",
+  "why": "Lets an unlisted method be called on a value of the path. `expanduser(<settings>).zfill(3)` goes silent.",
+  "file": "keyless_hooks/programs/python.py",
+  "find": "        if self._naming(receiver) and attr not in T.SAFE_METHODS:\n            self.hit = True\n",
+  "replace": "        if False:\n            self.hit = True\n"
+ },
+ {
+  "id": "M208-python-names-not-followed",
+  "why": "Stops following a name bound to the path. `p = <settings>; p += ''; mailbox.mbox(p)` goes silent.",
+  "file": "keyless_hooks/programs/python.py",
+  "find": "                if target not in self.tainted and any(self._naming(v) for v in values):\n",
+  "replace": "                if False:\n"
+ },
+ {
+  "id": "M209-scripted-write-calls-unseen",
+  "why": "Stops reading the write calls of Perl, Ruby, Node and PHP. `writeFileSync`, `unlink`, `File.write` and `file_put_contents` rows go silent.",
+  "file": "keyless_hooks/programs/scripted.py",
+  "find": "    if _AMBIGUOUS[language].search(text) or _WRITES[language].search(text):\n",
+  "replace": "    if _AMBIGUOUS[language].search(text):\n"
+ },
+ {
+  "id": "M210-scripted-ambiguity-allowed",
+  "why": "Lets a computed member access or a spawned process through. `fs['write' + 'FileSync'](...)` goes silent.",
+  "file": "keyless_hooks/programs/scripted.py",
+  "find": "    if _AMBIGUOUS[language].search(text) or _WRITES[language].search(text):\n",
+  "replace": "    if _WRITES[language].search(text):\n"
+ },
+ {
+  "id": "M211-scripted-open-mode-ignored",
+  "why": "Reads every `open` as a read. Perl's `open(..., '>', ...)` and Node's `openSync(p, 'w')` go silent.",
+  "file": "keyless_hooks/programs/scripted.py",
+  "find": "        if not _open_reads(language, _call_args(text, m.end())):\n            return True\n",
+  "replace": "        if False:\n            return True\n"
+ },
+ {
+  "id": "M212-scripted-perl-two-arg-variable-is-a-read",
+  "why": "Reads Perl's two-argument `open(F, $var)` as a read. Its mode comes from the variable's value, and that row goes silent.",
+  "file": "keyless_hooks/programs/scripted.py",
+  "find": "            if spec is None:\n                return False\n",
+  "replace": "            if spec is None:\n                return True\n"
+ },
+ {
+  "id": "M213-scripted-unread-language-is-a-read",
+  "why": "Reads a program in a language not read here (AppleScript) as a read. `osascript -e 'do shell script ...'` goes silent.",
+  "file": "keyless_hooks/programs/scripted.py",
+  "find": "    if language not in _WRITES:\n        return True\n",
+  "replace": "    if language not in _WRITES:\n        return False\n"
+ },
+ {
+  "id": "M214-source-inplace-ignored",
+  "why": "Ignores Perl's and Ruby's `-i`. `perl -i -pe`, `perl -pi -e` and `ruby -i -pe` over the settings file go silent.",
+  "file": "keyless_hooks/programs/source.py",
+  "find": "            src.inplace = True\n",
+  "replace": "            src.inplace = False\n"
+ },
+ {
+  "id": "M215-source-script-is-known",
+  "why": "Treats a script file as a known program with no code. `python3 /tmp/edit_settings.py <settings>` goes silent.",
+  "file": "keyless_hooks/programs/source.py",
+  "find": "    if script:\n        src.known = False\n",
+  "replace": "    if script:\n        pass\n"
+ },
+ {
+  "id": "M216-source-module-read-as-code",
+  "why": "Stops treating `python3 -m <module>` as unknown. `-mcompileall` is read as `-c` code and goes silent.",
+  "file": "keyless_hooks/programs/source.py",
+  "find": "        if letter == \"m\" and language == \"python\":\n            # `python3 -m <module>` runs a module this cannot read.\n            return None\n",
+  "replace": ""
+ },
+ {
+  "id": "M217-source-herestring-ignored",
+  "why": "Ignores a here-string program. `python3 <<< '<read>'` is then a stdin program nothing feeds, and reds as a write.",
+  "file": "keyless_hooks/programs/source.py",
+  "find": "            if kind == \"<<<\":\n                herestring = operand\n",
+  "replace": "            if kind == \"<<<\":\n                pass\n"
+ },
+ {
+  "id": "M218-source-heredoc-ignored",
+  "why": "Ignores a here-document program. `python3 - <<'EOF'` reads then red as writes, and writes inside the body are never seen.",
+  "file": "keyless_hooks/programs/source.py",
+  "find": "            src.texts.append(doc.body)\n",
+  "replace": "            src.known = False\n"
+ },
+ {
+  "id": "M219-source-python-code-flag-unread",
+  "why": "Stops reading `-c` as Python's code flag. The code becomes a script path, every `python3 -c` read reds as a write.",
+  "file": "keyless_hooks/programs/source.py",
+  "find": "_CODE_LETTERS = {\"python\": \"c\",",
+  "replace": "_CODE_LETTERS = {\"python\": \"\","
+ },
+ {
+  "id": "M220-operands-dd-if-is-a-write",
+  "why": "Judges `dd if=` like `of=`. Copying the settings file out with `dd` reds as a false positive.",
+  "file": "keyless_hooks/written_operands.py",
+  "find": "        if word.startswith(\"of=\") and _same(word[3:], cand, path, cwd, resolve):\n",
+  "replace": "        if \"=\" in word and _same(word.split(\"=\", 1)[1], cand, path, cwd, resolve):\n"
+ },
+ {
+  "id": "M221-operands-sed-inplace-unseen",
+  "why": "Reads sed's `-i` as an option taking a value. `sed -i '' 's/keyless/true/' <settings>` goes silent.",
+  "file": "keyless_hooks/written_operands.py",
+  "find": "_SED_ROLES = {\"i\": \"self\",",
+  "replace": "_SED_ROLES = {\"i\": \"flag\","
+ },
+ {
+  "id": "M222-operands-sed-script-target-is-a-read",
+  "why": "Reads a path inside a sed script as an input. `sed -n 'w <settings>' /tmp/x` goes silent.",
+  "file": "keyless_hooks/written_operands.py",
+  "find": "    return any(start is not None and s_start <= start < s_start + len(tok)\n",
+  "replace": "    return False and any(start is not None and s_start <= start < s_start + len(tok)\n"
+ },
+ {
+  "id": "M223-operands-script-file-allowed",
+  "why": "Treats a script read from a file (`sed -f`, `awk -f`) as one that writes nothing. `sed -f /tmp/script.sed <settings>` goes silent.",
+  "file": "keyless_hooks/written_operands.py",
+  "find": "            elif role == \"file\":\n                from_file = explicit = True\n",
+  "replace": "            elif role == \"file\":\n                explicit = True\n"
+ },
+ {
+  "id": "M224-operands-awk-redirect-allowed",
+  "why": "Reads an awk program with `>`, `|` or `system` as a read. `awk '{print > FILENAME}' <settings>` goes silent.",
+  "file": "keyless_hooks/written_operands.py",
+  "find": "        if \">\" in program or \"|\" in program or \"system\" in program:\n",
+  "replace": "        if False:\n"
+ },
+ {
+  "id": "M225-operands-awk-inplace-unseen",
+  "why": "Ignores gawk's in-place extension. `gawk -i inplace '{print}' <settings>` goes silent.",
+  "file": "keyless_hooks/written_operands.py",
+  "find": "            elif role == \"inplace\":\n                inplace = inplace or unquote(value[0]) == \"inplace\"\n",
+  "replace": "            elif role == \"inplace\":\n                pass\n"
+ },
+ {
+  "id": "M226-operands-copier-flags-ignored",
+  "why": "Ignores `--remove-source-files` and `-t`. `rsync --remove-source-files <settings> /tmp/x` deletes the source and goes silent.",
+  "file": "keyless_hooks/written_operands.py",
+  "find": "        if tok.startswith(_TARGET_FLAGS) or tok == \"--remove-source-files\":\n            return True\n",
+  "replace": "        if False:\n            return True\n"
+ },
+ {
+  "id": "M227-operands-trailing-flag-value-is-destination",
+  "why": "Lets a trailing flag's value pass as the destination. `rsync /tmp/x.json <settings> --exclude foo` goes silent.",
+  "file": "keyless_hooks/written_operands.py",
+  "find": "            flag_after = [True] * len(positionals)\n",
+  "replace": "            pass\n"
+ },
+ {
+  "id": "M228-operands-redirect-is-destination",
+  "why": "Reads a redirect's target as a copier's destination. `cp /tmp/x.json <settings> > /tmp/cp.log` goes silent.",
+  "file": "keyless_hooks/written_operands.py",
+  "find": "            skip = not tok.strip(\"<>&|0123456789\")\n",
+  "replace": "            skip = False\n"
+ },
+ {
+  "id": "M229-output-sort-is-a-writer",
+  "why": "Takes away sort's own judgment, leaving it a writer of every file it names. `sort <settings>` reds as a false positive.",
+  "file": "keyless_hooks/output_operands.py",
+  "find": "    if head == \"sort\":\n        return _sort_writes(stmt, same)\n",
+  "replace": ""
+ },
+ {
+  "id": "M230-output-sort-o-unseen",
+  "why": "Ignores sort's short `-o`. `sort -o <settings> <settings>` and `sort -ro <settings>` go silent.",
+  "file": "keyless_hooks/output_operands.py",
+  "find": "            if same(tail):\n                return True\n",
+  "replace": "            pass\n"
+ },
+ {
+  "id": "M231-output-sort-output-long-unseen",
+  "why": "Ignores sort's `--output=`. `sort <settings> --output=<settings>` goes silent.",
+  "file": "keyless_hooks/output_operands.py",
+  "find": "            if same(value):\n                return True\n",
+  "replace": "            pass\n"
+ },
+ {
+  "id": "M232-output-json-tool-outfile-unseen",
+  "why": "Ignores json.tool's output file. `python3 -m json.tool <settings> <settings>` rewrites the file and goes silent.",
+  "file": "keyless_hooks/output_operands.py",
+  "find": "    if len(positionals) == 2 and same(positionals[1]):\n        return True\n",
+  "replace": ""
+ },
+ {
+  "id": "M233-output-json-tool-indent-value-is-a-file",
+  "why": "Reads `--indent`'s value as a file. `python3 -m json.tool --indent 2 <settings> /tmp/pretty.json` then has three positionals and reds as a write.",
+  "file": "keyless_hooks/output_operands.py",
+  "find": "            if tok in _JSON_TOOL_VALUE_FLAGS:\n                i += 1\n",
+  "replace": "            pass\n"
+ },
+ {
+  "id": "M234-output-json-tool-input-is-a-write",
+  "why": "Judges json.tool's input as written. `python3 -m json.tool <settings>` reds as a false positive.",
+  "file": "keyless_hooks/output_operands.py",
+  "find": "    return not any(same(tok) for tok in positionals[:1])\n",
+  "replace": "    return True\n"
+ },
+ {
+  "id": "M235-output-redirect-is-an-operand",
+  "why": "Counts a redirect's target as an operand. `python3 -m json.tool <settings> /tmp/pretty.json > /tmp/tool.log` then has three positionals and reds as a write.",
+  "file": "keyless_hooks/output_operands.py",
+  "find": "            skip = not tok.strip(\"<>&|0123456789\")\n",
+  "replace": "            skip = False\n"
+ },
+ {
+  "id": "M236-output-plutil-print-is-a-write",
+  "why": "Judges `plutil -p` and `-lint` as writes. Both print rows red as false positives.",
+  "file": "keyless_hooks/output_operands.py",
+  "find": "    return not all(flag in _PLUTIL_READS or flag == \"-s\" for flag in flags)\n",
+  "replace": "    return True\n"
+ },
+ {
+  "id": "M238-output-plutil-rewrite-beside-print",
+  "why": "Lets a rewriting plutil verb through when `-p` stands beside it. `plutil -convert json -p <settings>` goes silent.",
+  "file": "keyless_hooks/output_operands.py",
+  "find": "    return not all(flag in _PLUTIL_READS or flag == \"-s\" for flag in flags)\n",
+  "replace": "    return False\n"
+ },
+ {
+  "id": "M239-settings-operator-after-program",
+  "why": "Judges an interpreter by its program before its operands. `python3 -m json.tool <settings>` is then an unknown module and reds as a write.",
+  "file": "keyless_hooks/statement_writes.py",
+  "find": "        if verdict is not None:\n            return verdict\n",
+  "replace": "        if verdict is not None and self.program is None:\n            return verdict\n"
  }
 ]
