@@ -71,8 +71,8 @@ const CLOSE: &[u8] = b"keyless-envnames-1-end";
 /// Every environment variable NAME of the current process.
 ///
 /// `vars_os` rather than `vars`, and that is not a style choice: `vars` PANICS
-/// on a variable whose value is not valid UTF-8, and this crate's release
-/// profile sets `panic = "abort"`. A single binary secret in the environment
+/// on a variable whose value is not valid UTF-8, and a panic in this crate's
+/// binaries aborts (`crate::panics`). A single binary secret in the environment
 /// would end the probe with no output, no exit code and no message.
 ///
 /// The value of each pair is dropped at the destructuring and is never bound to

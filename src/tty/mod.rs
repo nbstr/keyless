@@ -384,9 +384,10 @@ pub unsafe fn adopt_controlling_terminal() -> io::Result<()> {
 /// Three exits are covered, and they need three different mechanisms:
 ///
 /// - **Normal return and unwinding panic** — this type's `Drop`.
-/// - **Aborting panic** — a panic hook, installed once. `[profile.release]` sets
-///   `panic = "abort"`, so `Drop` does *not* run there; the hook still does,
-///   before the abort.
+/// - **Aborting panic** — a panic hook, installed once. A panic in either
+///   binary aborts from `crate::panics`' hook before any frame unwinds, so
+///   `Drop` does *not* run there; this hook, chained in front of that one,
+///   still does, before the abort.
 /// - **A signal that would otherwise kill the process** — not handled here at
 ///   all. [`relay::Relay`] blocks those signals and forwards them to the child,
 ///   so the process leaves through the normal return path above.

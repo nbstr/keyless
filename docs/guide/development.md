@@ -56,6 +56,23 @@ purpose and requires every breakage to be caught. Both print their own counts â€
 this document deliberately does not restate one, because a count copied into
 prose goes stale the next time a check is added.
 
+The Rust hook engine (`src/hook/`, `keyless hook <event> --agent <agent>`) is
+tested in three places. Its rules run in process against test-only checks, in
+the `*_tests.rs` files beside each module. Its process boundary runs in
+`tests/hook_cli.rs`, `tests/hook_latency.rs` and `tests/panic_aborts.rs`. Its
+parser and pipeline take arbitrary payloads in `tests/hook_fuzz.rs` from a fixed
+seed, and under libFuzzer as a campaign:
+
+```console
+cd fuzz && cargo +nightly fuzz run hook_payload
+```
+
+A debug build reads `KEYLESS_TEST_PANIC`, and a release build does not:
+`keyless` and `keylessd` panic at the top of `main`, `hook-engine` panics inside
+the engine outside any check, and `hook-check` registers a check that always
+panics ahead of every other. The first three must end on `SIGABRT`; the last
+must cost that check alone and leave one `error` row.
+
 Two guards police what this repository publishes about the person who wrote it.
 `tests/publication.rs` refuses a vault, item, account or service name that is
 not an allowlisted decoy, any prose that makes a claim about the machine it was

@@ -77,4 +77,10 @@ unexpected_cfgs = { level = "warn", check-cfg = ['cfg(keyless_force_xnu)'] }
 strip = true
 lto = true
 codegen-units = 1
-panic = "abort"
+# Unwind, so the hook engine can catch a panicking check and skip that check
+# alone. Everywhere else a panic still aborts before a frame unwinds: the first
+# statement of both `main`s installs `keyless::panics`, whose hook aborts unless
+# the panic is inside a check being isolated. `tests/panic_aborts.rs` drives a
+# panic through each entry point and requires SIGABRT. See
+# docs/adr/0006-the-binary-is-the-only-artifact.md.
+panic = "unwind"

@@ -35,8 +35,8 @@
 //!
 //! # A panic here aborts, and that is the correct direction
 //!
-//! The release profile sets `panic = "abort"`, so a panic on a connection
-//! thread ends the daemon rather than leaving it running in an unknown state.
+//! `main` installs `keyless::panics` first, so a panic on a connection
+//! thread aborts the daemon rather than leaving it running in an unknown state.
 //! The blast radius is that every session degrades — one stderr line each, and
 //! their commands run with unmodified environments. Degrading the fleet is a
 //! bad afternoon; a security daemon continuing past a broken invariant is worse.

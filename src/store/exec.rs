@@ -299,8 +299,8 @@ fn persisting<T>(
                 }
                 let wait = jittered(backoff);
                 // Subtraction rather than `deadline > now + wait`: `Instant +
-                // Duration` PANICS on overflow, and this crate's release profile
-                // sets `panic = "abort"` — the same trap `deadline_for` exists
+                // Duration` PANICS on overflow, and a panic in this crate's
+                // binaries aborts (`crate::panics`) — the same trap `deadline_for` exists
                 // to keep out of this file.
                 if let Some(deadline) = until
                     && wait >= deadline.saturating_duration_since(Instant::now())
@@ -416,8 +416,8 @@ pub enum CaptureError {
     ///
     /// A separate variant rather than a `panic`, and that is the whole reason it
     /// exists. `thread::spawn` panics when the OS says no — a process limit, a
-    /// thread limit, exhausted address space — and this crate's release profile
-    /// sets `panic = "abort"`, so a panic here is an immediate abort with no
+    /// thread limit, exhausted address space — and a panic in this crate's
+    /// binaries aborts (`crate::panics`), so a panic here is an immediate abort with no
     /// child, no exit code and no message. Every lookup on the Infisical and
     /// Proton paths goes through here, which puts that abort **before** the
     /// spawn `keyless run` promises always to reach.
@@ -540,8 +540,8 @@ struct Budget {
 impl Budget {
     /// A budget of `total`, counted from now.
     ///
-    /// `Instant + Duration` PANICS on overflow, and this crate's release profile
-    /// sets `panic = "abort"` — so a caller passing a duration the clock cannot
+    /// `Instant + Duration` PANICS on overflow, and a panic in this crate's
+    /// binaries aborts (`crate::panics`) — so a caller passing a duration the clock cannot
     /// hold would end the process with no child, no exit code and no message,
     /// which is the exact failure [`CaptureError::Threads`] exists to avoid.
     /// A timeout no clock can represent is not a timeout anyone meant, so it

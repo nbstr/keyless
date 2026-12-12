@@ -25,13 +25,16 @@
 //!
 //! What that does **not** reach, stated rather than implied:
 //!
-//! - **A panic does not run it.** This crate's release profile sets `panic =
-//!   "abort"`, deliberately — see the `Threads` variant in `store::exec`, which
-//!   exists because of it. An abort runs no destructor at all. Nothing lingers
-//!   in *freed* memory, because nothing is freed and the process ends; the
-//!   residual exposure is a core dump written from a still-populated address
-//!   space. `the_release_profile_aborts_rather_than_unwinding` pins that fact so
-//!   the sentence above cannot go quietly out of date.
+//! - **A panic does not run it.** A panic in either binary aborts before a
+//!   single frame unwinds, deliberately — see the `Threads` variant in
+//!   `store::exec`, which exists because of it. The first statement of each
+//!   `main` installs [`crate::panics`], whose hook aborts on every panic except
+//!   one inside a hook check the engine is isolating, and no check holds a
+//!   `Secret`. An abort runs no destructor at all. Nothing lingers in *freed*
+//!   memory, because nothing is freed and the process ends; the residual
+//!   exposure is a core dump written from a still-populated address space.
+//!   `tests/panic_aborts.rs` drives a panic through each entry point and
+//!   requires `SIGABRT`, so the sentence above cannot go quietly out of date.
 //! - **Copies this type never owned.** The pipe buffer a backend wrote through,
 //!   the environment block `std::process::Command` builds, and the kernel's copy
 //!   of it are not ours to scrub.
@@ -279,26 +282,6 @@ mod tests {
             state,
             Released::Dirty,
             "a plain String must come back dirty, or the probe proves nothing"
-        );
-    }
-
-    #[test]
-    fn the_release_profile_aborts_rather_than_unwinding() {
-        // `panic = "abort"` runs no destructor, so the scrub is not a guarantee
-        // on the panic path. That is a deliberate choice — `store::exec` carries
-        // a whole error variant because of it — and the module documentation
-        // above states the limit. This pins the fact the documentation rests on:
-        // flipping the profile makes that paragraph wrong, and this test is what
-        // makes the reader notice.
-        let manifest = include_str!("../Cargo.toml");
-        let release = manifest
-            .split("[profile.release]")
-            .nth(1)
-            .expect("the release profile is declared");
-        assert!(
-            release.contains("panic = \"abort\""),
-            "the release profile no longer aborts; the scrub limit documented in \
-             this module must be revisited"
         );
     }
 
