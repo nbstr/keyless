@@ -207,11 +207,24 @@ fn sample(case: &Case) -> bool {
         == 0
 }
 
+/// Every call to a file-reading tool: the only calls that write a view, which
+/// are too rare for a hash sample to be sure of catching.
+fn reads(case: &Case) -> bool {
+    let stdin = case.stdin.as_deref().unwrap_or("");
+    stdin.contains("\"tool_name\": \"Read\"") || stdin.contains("\"tool_name\": \"NotebookRead\"")
+}
+
 /// Run the seeded engine and require: a mismatch on `facet` exactly where
 /// `applies` says the seed changed something, and on no other facet anywhere.
-fn seed_is_caught(seed: &str, facet: Facet, floor: usize, applies: fn(&Observation) -> bool) {
+fn seed_is_caught(
+    seed: &str,
+    facet: Facet,
+    floor: usize,
+    keep: fn(&Case) -> bool,
+    applies: fn(&Observation) -> bool,
+) {
     let corpus = load();
-    let run = pass(&corpus, seed, &Engine::Python, &seeded(seed), &sample);
+    let run = pass(&corpus, seed, &Engine::Python, &seeded(seed), &keep);
     let expected: BTreeSet<&String> = run
         .observations
         .iter()
@@ -257,7 +270,7 @@ fn seed_is_caught(seed: &str, facet: Facet, floor: usize, applies: fn(&Observati
 
 #[test]
 fn a_seeded_stdout_difference_is_caught() {
-    seed_is_caught("stdout", Facet::Stdout, 50, |o| match &o.stdout {
+    seed_is_caught("stdout", Facet::Stdout, 50, sample, |o| match &o.stdout {
         Stdout::Json(v) => {
             let hso = v.get("hookSpecificOutput");
             hso.and_then(|h| h.get("permissionDecisionReason"))
@@ -271,17 +284,19 @@ fn a_seeded_stdout_difference_is_caught() {
 
 #[test]
 fn a_seeded_row_difference_is_caught() {
-    seed_is_caught("rows", Facet::Rows, 50, |o| !o.rows.is_empty());
+    seed_is_caught("rows", Facet::Rows, 50, sample, |o| !o.rows.is_empty());
 }
 
 #[test]
 fn a_seeded_view_difference_is_caught() {
-    seed_is_caught("views", Facet::Views, 2, |o| !o.views.is_empty());
+    seed_is_caught("views", Facet::Views, 15, reads, |o| !o.views.is_empty());
 }
 
 #[test]
 fn a_seeded_exit_difference_is_caught() {
-    seed_is_caught("exit", Facet::Exit, 50, |o| o.exit == ExitClass::Zero);
+    seed_is_caught("exit", Facet::Exit, 50, sample, |o| {
+        o.exit == ExitClass::Zero
+    });
 }
 
 /// The opposite control: whitespace between JSON tokens is not compared.
