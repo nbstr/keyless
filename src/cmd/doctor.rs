@@ -79,6 +79,7 @@
 //! absence rather than leave a hole a hand-written note drifts into.
 
 mod build;
+mod hooks;
 mod names;
 mod stores;
 
@@ -92,6 +93,8 @@ use crate::paths::Paths;
 use crate::store::Registry;
 
 use self::build::report_build;
+pub use self::hooks::HookEnv;
+use self::hooks::report_hooks;
 use self::names::report_names;
 use self::stores::{report_stores, store_rows};
 use super::status::{Mark, Style, action, heading, note, row};
@@ -135,6 +138,11 @@ pub struct DoctorRequest<'a> {
     /// Where this checkout stands against its upstream, injected for the reason
     /// above.
     pub checkout: &'a Checkout,
+    /// What the `hook` rows under GUARDS look a registered command up against:
+    /// the `PATH`, the home directory and the source tree this binary came
+    /// from. Injected for the reason `freshness` is. Read only when `setup` is
+    /// `Some`.
+    pub hook_env: &'a HookEnv,
     /// Colour and character set.
     ///
     /// A field rather than something detected inside, for the reason
@@ -164,6 +172,7 @@ pub fn doctor(request: &DoctorRequest<'_>, out: &mut dyn Write) -> io::Result<i3
         probe,
         freshness,
         checkout,
+        hook_env,
         style,
     } = *request;
     let mut problems = 0;
@@ -171,6 +180,9 @@ pub fn doctor(request: &DoctorRequest<'_>, out: &mut dyn Write) -> io::Result<i3
     header(paths, load, style, out)?;
     if let Some(setup) = setup {
         guards(setup, audit, style, out)?;
+        // Every Python registration, beside the switch: a script that has gone
+        // refuses every tool call, so it is red at the top, not a footnote.
+        problems += report_hooks(&setup.settings(), hook_env, style, out)?;
     }
     problems += report_build(freshness, checkout, style, out)?;
 
@@ -632,6 +644,7 @@ mod tests {
                     ahead: 0,
                     fetched_ago: None,
                 },
+                hook_env: &super::HookEnv::unknown(),
                 style: Style::PLAIN,
             },
             &mut out,
@@ -1124,6 +1137,7 @@ mod tests {
                     ahead: 0,
                     fetched_ago: None,
                 },
+                hook_env: &super::HookEnv::unknown(),
                 style: Style::PLAIN,
             },
             &mut out,
@@ -1172,6 +1186,52 @@ mod tests {
         assert!(
             flat(&text).contains("switched off at"),
             "the guards row does not name when disable ran:\n{text}"
+        );
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn a_registration_whose_script_is_gone_fails_the_whole_report() {
+        use crate::paths::SetupPaths;
+
+        // The rows are rendered by `hooks`; this case is about the wiring: the
+        // report must reach them and count them, or a bricked agent exits 0.
+        let dir = scratch("hook-gone");
+        let setup = SetupPaths::under(&dir);
+        std::fs::create_dir_all(&setup.claude_dir).expect("claude dir");
+        let script = dir.join("moved/hooks/keyless_hook.py");
+        std::fs::write(
+            setup.settings(),
+            format!(
+                r#"{{"hooks":{{"PreToolUse":[{{"hooks":[{{"type":"command","command":"python3 {}"}}]}}]}}}}"#,
+                script.display()
+            ),
+        )
+        .expect("settings");
+        let audit = AuditLog::new(dir.join("audit.jsonl"));
+
+        // Counted against the same report without the entry, rather than as an
+        // exit code: this fixture's empty registry already exits 1, so `code ==
+        // 1` holds whether or not the hook row is counted.
+        let problems = |text: &str| -> usize {
+            text.lines()
+                .find_map(|line| {
+                    line.strip_suffix(
+                        " problem(s). A problem here degrades a run; it never blocks one.",
+                    )
+                })
+                .and_then(|n| n.trim().parse().ok())
+                .unwrap_or_else(|| panic!("no problem count in:\n{text}"))
+        };
+        let (text, code) = report_with_switch(&audit, &setup);
+        assert_eq!(state_of(&text, "hook"), "broken", "{text}");
+        assert_eq!(code, 1, "{text}");
+        std::fs::remove_file(setup.settings()).expect("drop the entry");
+        let (without, _) = report_with_switch(&audit, &setup);
+        assert_eq!(problems(&text), problems(&without) + 1, "{text}\n{without}");
+        assert!(
+            text.find("hook").expect("hook row") < text.find("AUDIT").expect("audit"),
+            "the hook row belongs at the top, under GUARDS:\n{text}"
         );
         let _ = std::fs::remove_dir_all(&dir);
     }

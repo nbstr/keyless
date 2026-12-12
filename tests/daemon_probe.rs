@@ -54,6 +54,7 @@ fn probed_through_the_daemon(dir: &Path, socket: &Path, names: &[&str]) -> (Stri
             probe: true,
             freshness: &keyless::freshness::Freshness::NoSourceTree,
             checkout: &keyless::checkout::Checkout::NoSourceTree,
+            hook_env: &keyless::cmd::doctor::HookEnv::unknown(),
             style: keyless::cmd::status::Style::PLAIN,
         },
         &mut out,
