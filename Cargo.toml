@@ -49,6 +49,9 @@ nix = { version = "0.31", features = [
 ] }
 
 [dev-dependencies]
+# `tests/hook_parity/differences.toml`, the parity harness's list of allowed
+# differences (ADR 0006). Parsing only; nothing in the shipped binaries links it.
+toml = { version = "1", default-features = false, features = ["parse", "serde"] }
 
 # ---------------------------------------------------------------------------
 # `keyless_force_xnu` — the cfg that keeps the platform boundary provable

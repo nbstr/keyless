@@ -1049,13 +1049,15 @@ const HOME_SEGMENT_METAVARIABLES: &[&str] = &[
 
 /// The tilde spellings this repository legitimately writes.
 ///
-/// **A dot-segment is exempt without being listed**, and that is the rule that
-/// makes this grammar shippable rather than noisy. `~/.config`, `~/.cargo/bin`,
+/// **A dot-segment is exempt without being listed**, under `~/`, `/Users/` and
+/// `/home/` alike, and that is the rule that makes this grammar shippable
+/// rather than noisy. `~/.config`, `~/.cargo/bin`,
 /// `~/.ssh/id_*`, `~/.keyless-pass-session` and the rest of the credential
 /// estate this tool exists to talk about are locations that mean the same thing
 /// in everybody's home. A home directory's own name never begins with a dot, so
 /// exempting the dot-segments costs nothing and removes the entire body of
-/// correct writing at once.
+/// correct writing at once — including a fixture directory that happens to be
+/// called `home`, whose `home/.claude/settings.json` names no login.
 ///
 /// What is left is a `~/` followed by an ordinary directory name, and each one
 /// has to be answered for out loud — the argument this file's header already
@@ -1101,8 +1103,10 @@ fn home_paths_in(text: &str) -> Vec<String> {
         while let Some(offset) = text[from..].find(root) {
             let start = from + offset;
             let (segment, end) = segment_at(bytes, start + root.len());
-            // `/home/` with nothing after it is a prefix in prose, not a path.
+            // `/home/` with nothing after it is a prefix in prose, not a path,
+            // and a dot-segment is no login name (see HOME_TILDE_SEGMENTS).
             if !segment.is_empty()
+                && !segment.starts_with('.')
                 && !HOME_SEGMENT_METAVARIABLES.contains(&segment.to_lowercase().as_str())
             {
                 found.push(format!("{root}{segment}"));
@@ -1177,6 +1181,7 @@ fn the_home_directory_scanner_can_actually_fail() {
         "~/Library/Application Support",
         "the resolver is handed ~/foo and ~/no-home-here",
         "under /home/ on Linux",
+        "a fixture tree's switch-settings/home/.claude/settings.json",
     ] {
         assert!(
             home_paths_in(exempt).is_empty(),

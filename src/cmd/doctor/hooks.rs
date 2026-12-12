@@ -220,6 +220,17 @@ pub(super) fn report_hooks(
                 ),
                 None,
             ),
+            Verdict::ShellProgram { script } => (
+                Mark::Unproven,
+                "unproven",
+                format!(
+                    "{event}: {} is there. The command is a shell program, so which \
+                     program runs it is decided when it runs and was not checked. A file \
+                     on disk is not proof the guard fires",
+                    script.display()
+                ),
+                None,
+            ),
             Verdict::Present {
                 script,
                 interpreter,
@@ -248,6 +259,7 @@ pub(super) fn report_hooks(
             Verdict::Missing { script }
             | Verdict::Unreadable { script, .. }
             | Verdict::NoInterpreter { script, .. }
+            | Verdict::ShellProgram { script }
             | Verdict::Present { script, .. } => Some(script),
             Verdict::Relative { .. } | Verdict::Opaque => None,
         };
@@ -289,9 +301,12 @@ mod tests {
     /// A fresh scratch directory for one case.
     pub(super) fn scratch(tag: &str) -> PathBuf {
         let dir = std::env::temp_dir().join(format!(
-            "keyless-doctor-hooks-{}-{tag}-{:?}",
+            "keyless-doctor-hooks-{}-{tag}-{}",
             std::process::id(),
-            std::thread::current().id()
+            // `ThreadId(19)` without its parentheses: an unquoted `(` in a
+            // registered command is shell syntax, and the fixtures write paths
+            // unquoted.
+            format!("{:?}", std::thread::current().id()).replace(['(', ')'], "")
         ));
         let _ = std::fs::remove_dir_all(&dir);
         std::fs::create_dir_all(&dir).expect("temp dir");
@@ -561,6 +576,27 @@ mod tests {
         );
         let (text, _) = render(&file, &env);
         assert!(!text.contains("another checkout"), "{text}");
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn a_shell_program_entry_is_unproven_and_never_a_missing_interpreter() {
+        let dir = scratch("shell-row");
+        let env = env_with_python(&dir);
+        let script = checkout(&dir, "repo").join("hooks/keyless_hook.py");
+        let file = settings(
+            &dir,
+            &[format!(
+                r#"w="/nowhere/runner"; [ -x "$w" ] || w=python3; exec "$w" "{}""#,
+                script.display()
+            )],
+        );
+        let (text, problems) = render(&file, &env);
+        assert_eq!(state_of(&text, "hook"), "unproven", "{text}");
+        assert_eq!(problems, 0, "{text}");
+        assert!(flat(&text).contains("is a shell program"), "{text}");
+        // Nothing was looked up, so the PATH caveat would describe nothing.
+        assert!(!flat(&text).contains("PATH doctor runs with"), "{text}");
         let _ = std::fs::remove_dir_all(&dir);
     }
 

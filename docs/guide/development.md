@@ -36,13 +36,15 @@ than skipping, because a skip and a pass look identical once the run is over.
 The underlying commands, if you want one on its own:
 
 ```console
-cargo test                              # 15 ignored (the live Proton suite)
+cargo test                              # 17 ignored (see below)
 cargo clippy --all-targets -- -D warnings
 cargo fmt --check
 ```
 
-The 15 ignored are the entire live Proton Pass suite, which needs a real
-account. `scripts/verify.sh` asserts `ignored == 15`, so that stays visible
+Of the 17 ignored, 15 are the entire live Proton Pass suite, which needs a
+real account, and two are the hook-parity tests that need `keyless hook`, which
+does not exist yet (ADR 0006); `the_parity_pass_is_not_left_pending` fails the
+day it does. `scripts/verify.sh` asserts `ignored == 17`, so that stays visible
 rather than quietly drifting.
 
 Every step in those scripts asserts the SIZE of what it did, not just its exit
@@ -56,6 +58,22 @@ purpose and requires every breakage to be caught. Both print their own counts â€
 this document deliberately does not restate one, because a count copied into
 prose goes stale the next time a check is added.
 
+The port of that pack to Rust is held to it by `tests/hook_parity.rs`, which
+runs both engines on every case in `tests/hook_parity/` and compares what each
+did. The cases are exported, not written: `python3
+hooks/tests/export_corpus.py` runs the battery with every hook call wrapped and
+rewrites `battery.jsonl`, `generated.jsonl` and `trees.jsonl`, and `--check`
+regenerates them into a scratch directory and fails on drift. Re-export after a
+change to the battery or to `parity_generated.py`. A third corpus of real tool
+calls, masked, is `hooks/tests/record_corpus.py`'s, and stays on the machine
+that recorded it.
+
+Until every check family is ported, the comparison covers the cases whose
+Python decision names only checks the Rust registry carries. Every other case is
+pending, never agreement: each run prints the pending count per check id and the
+pending total, and the switch to the Rust engine waits for that total to reach
+zero.
+
 The Rust hook engine (`src/hook/`, `keyless hook <event> --agent <agent>`) is
 tested in three places. Its rules run in process against test-only checks, in
 the `*_tests.rs` files beside each module. Its process boundary runs in
@@ -67,11 +85,12 @@ seed, and under libFuzzer as a campaign:
 cd fuzz && cargo +nightly fuzz run hook_payload
 ```
 
-A debug build reads `KEYLESS_TEST_PANIC`, and a release build does not:
-`keyless` and `keylessd` panic at the top of `main`, `hook-engine` panics inside
-the engine outside any check, and `hook-check` registers a check that always
-panics ahead of every other. The first three must end on `SIGABRT`; the last
-must cost that check alone and leave one `error` row.
+A debug build reads two test switches, and a release build reads neither.
+`KEYLESS_TEST_PANIC` names where to panic: `keyless` and `keylessd` at the top of
+`main`, `hook-engine` inside the engine outside any check; each must end on
+`SIGABRT`. `KEYLESS_HOOK_TEST_PANICKING_CHECK=1` registers `KL-TEST-PANIC`, a
+check that always panics, ahead of every other; it must cost that check alone
+and leave one `error` row.
 
 Two guards police what this repository publishes about the person who wrote it.
 `tests/publication.rs` refuses a vault, item, account or service name that is

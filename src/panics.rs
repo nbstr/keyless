@@ -75,9 +75,9 @@ pub const TEST_PANIC: &str = "KEYLESS_TEST_PANIC";
 /// variable, so no environment can crash a shipped binary on purpose.
 ///
 /// The sites are `keyless` and `keylessd` (the first statement after
-/// [`install`] in each `main`), `hook-engine` (inside the hook engine, outside
-/// any check) and `hook-check` (a registered check that always panics). The
-/// tests that drive them are what prove the hook is installed first and aborts.
+/// [`install`] in each `main`) and `hook-engine` (inside the hook engine,
+/// outside any check). The tests that drive them are what prove the hook is
+/// installed first and aborts.
 #[must_use]
 pub fn test_trigger(site: &str) -> bool {
     #[cfg(debug_assertions)]
@@ -87,6 +87,26 @@ pub fn test_trigger(site: &str) -> bool {
     #[cfg(not(debug_assertions))]
     {
         let _ = site;
+        false
+    }
+}
+
+/// The variable that registers the hook engine's always-panicking check,
+/// `KL-TEST-PANIC`, ahead of every other, in a debug build. The parity harness
+/// sets it for its isolation pass.
+pub const PANICKING_CHECK: &str = "KEYLESS_HOOK_TEST_PANICKING_CHECK";
+
+/// Whether this debug build was asked to register the panicking check:
+/// `KEYLESS_HOOK_TEST_PANICKING_CHECK` is exactly `1`. Always `false` in a
+/// release build, which reads no such variable.
+#[must_use]
+pub fn panicking_check_requested() -> bool {
+    #[cfg(debug_assertions)]
+    {
+        std::env::var_os(PANICKING_CHECK).is_some_and(|value| value == "1")
+    }
+    #[cfg(not(debug_assertions))]
+    {
         false
     }
 }

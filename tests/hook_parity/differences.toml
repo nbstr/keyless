@@ -1,0 +1,11 @@
+# The differences the parity harness allows between `python3 hooks/keyless_hook.py`
+# and `keyless hook`, each with the cases it covers and why (ADR 0006).
+#
+#   [[difference]]
+#   facets = ["stdout"]          # any of: exit, stdout, rows, views
+#   cases = ["battery/test_contract.run#0123456789ab"]
+#   why = "what differs, and why the Rust answer is the one to keep"
+#
+# Every case an entry lists must really differ on one of its facets, and must be
+# a case some corpus holds. An entry that excuses nothing fails the harness, so
+# this list cannot outlive what it excuses.

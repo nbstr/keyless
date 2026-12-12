@@ -66,14 +66,14 @@ pub const PANICKING_CHECK: &str = "KL-TEST-PANIC";
 
 /// The checks this process runs.
 ///
-/// In a debug build, `KEYLESS_TEST_PANIC=hook-check` registers a check that
+/// In a debug build, `KEYLESS_HOOK_TEST_PANICKING_CHECK=1` registers a check that
 /// always panics ahead of every other, which is how the parity harness and this
 /// crate's own tests prove that a panicking check costs that check alone. A
 /// release build has no such row and reads no such variable.
 #[must_use]
 pub fn for_process() -> Vec<Check> {
     let mut checks = Vec::with_capacity(CHECKS.len() + 1);
-    if crate::panics::test_trigger("hook-check") {
+    if crate::panics::panicking_check_requested() {
         for event in [Event::PreToolUse, Event::PostToolUse] {
             checks.push(Check {
                 id: PANICKING_CHECK,

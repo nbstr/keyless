@@ -6,7 +6,7 @@
 //! `allow`. The engine's rules are tested in process against test-only checks
 //! (`src/hook/engine_tests.rs`); these hold the process boundary. Where a test
 //! needs a check to fire, it registers the debug build's test-only panicking
-//! check with `KEYLESS_TEST_PANIC=hook-check`, whose `error` row is observable.
+//! check with `KEYLESS_HOOK_TEST_PANICKING_CHECK=1`, whose `error` row is observable.
 
 mod hook_support;
 
@@ -126,20 +126,20 @@ fn the_disable_switch_and_the_enabled_key_turn_it_off() {
     let args = ["pre-tool-use", "--agent", "claude-code"];
     // The test-only panicking check is what makes "off" observable: on, it
     // leaves a row; off, nothing runs and nothing is written.
-    let on = sandbox.hook_with(&args, &stdin, &[("KEYLESS_TEST_PANIC", "hook-check")]);
+    let on = sandbox.hook_with(&args, &stdin, &[("KEYLESS_HOOK_TEST_PANICKING_CHECK", "1")]);
     exit_zero_and_silent(&on, "control");
     assert_eq!(sandbox.rows().len(), 1, "the control must leave a row");
     let off = sandbox.hook_with(
         &args,
         &stdin,
         &[
-            ("KEYLESS_TEST_PANIC", "hook-check"),
+            ("KEYLESS_HOOK_TEST_PANICKING_CHECK", "1"),
             ("KEYLESS_HOOKS_DISABLE", "1"),
         ],
     );
     exit_zero_and_silent(&off, "disabled");
     std::fs::write(sandbox.root.join("hooks.json"), r#"{"enabled": false}"#).unwrap();
-    let off = sandbox.hook_with(&args, &stdin, &[("KEYLESS_TEST_PANIC", "hook-check")]);
+    let off = sandbox.hook_with(&args, &stdin, &[("KEYLESS_HOOK_TEST_PANICKING_CHECK", "1")]);
     exit_zero_and_silent(&off, "enabled false");
     assert_eq!(sandbox.rows().len(), 1, "a disabled engine ran a check");
 }
@@ -159,7 +159,7 @@ fn the_project_file_cannot_turn_it_off() {
     let output = sandbox.hook_with(
         &["pre-tool-use", "--agent", "claude-code"],
         &stdin,
-        &[("KEYLESS_TEST_PANIC", "hook-check")],
+        &[("KEYLESS_HOOK_TEST_PANICKING_CHECK", "1")],
     );
     exit_zero_and_silent(&output, "project");
     let rows: Vec<Value> = sandbox.rows();

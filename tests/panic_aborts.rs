@@ -6,7 +6,8 @@
 //! scrub limit in `src/secret.rs` says so. That sentence is true only while the
 //! first statement of each `main` installs `keyless::panics`, and these tests
 //! are what tie it to a fact: each drives a real panic through one entry point,
-//! with `KEYLESS_TEST_PANIC`, and requires `SIGABRT`. A default panic exits 101,
+//! with `KEYLESS_TEST_PANIC`, and requires `SIGABRT`. The isolated check is
+//! registered by `KEYLESS_HOOK_TEST_PANICKING_CHECK=1` instead. A default panic exits 101,
 //! so a hook installed late, or one that returns instead of aborting, fails
 //! here.
 //!
@@ -98,7 +99,7 @@ fn a_panicking_check_is_skipped_and_leaves_one_error_row_with_nothing_from_the_p
     let output = sandbox.hook_with(
         &["pre-tool-use", "--agent", "claude-code"],
         &stdin,
-        &[("KEYLESS_TEST_PANIC", "hook-check")],
+        &[("KEYLESS_HOOK_TEST_PANICKING_CHECK", "1")],
     );
     assert_eq!(output.status.code(), Some(0), "{output:?}");
     assert!(output.stdout.is_empty());

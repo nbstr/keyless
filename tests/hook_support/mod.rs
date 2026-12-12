@@ -42,7 +42,8 @@ impl Sandbox {
             .env_remove("KEYLESS_HOOKS_DISABLE")
             .env_remove("KEYLESS_HOOKS_OBSERVE")
             .env_remove("KEYLESS_SOCKET")
-            .env_remove("KEYLESS_TEST_PANIC");
+            .env_remove("KEYLESS_TEST_PANIC")
+            .env_remove("KEYLESS_HOOK_TEST_PANICKING_CHECK");
         command
     }
 
