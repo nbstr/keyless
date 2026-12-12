@@ -33,7 +33,7 @@
 //! child, a real terminal and descriptors another process can hold open, which
 //! is the exact set of ingredients whose failure mode is silence.
 //!
-//! # No test here sleeps for a fixed period and then asserts
+//! # No test here waits a fixed period and then asserts a PRESENCE
 //!
 //! Every one waits for a marker to appear in the output instead. That is not
 //! tidiness. The first version of this file slept 400ms before typing at the
@@ -42,6 +42,38 @@
 //! a moment too early are thrown away and the child waits for a line that will
 //! never arrive. A fixed sleep does not fail there — it hangs, which reports
 //! nothing at all.
+//!
+//! # An ABSENCE is the one thing a marker cannot prove, so it carries a control
+//!
+//! [`a_forwarded_signal_reaches_the_childs_whole_process_group`] concludes that
+//! a grandchild is DEAD, and there is nothing it can wait for: no marker is
+//! ever written for a file that will never appear. So that case waits a bounded
+//! window — [`ORPHAN_WINDOW`] — and the window is evidence only because the
+//! same fixture, un-signalled, runs FIRST and is proven to write the marker
+//! inside it. Without that control, *the file is absent* and *this fixture
+//! would never have written the file* are one reading, and the comfortable one
+//! is wrong. A bounded wait whose window nothing has measured is the fixture
+//! that passes twice in four runs under load.
+
+// A plain comment and NOT a `//!` one, which is the difference between a marker
+// and a marker nobody harvests: the debt ledger strips a language's line-comment
+// prefix before it looks for the word, so `//` off `//! debt:` leaves `! debt:`
+// and matches nothing.
+//
+// debt: this file is ONE responsibility — the pty relay, end to end — and its
+//       size is the BREADTH of that one surface: detection, masking, resize,
+//       signal forwarding and input, every case driving a real child, a real
+//       terminal and descriptors another process can hold open. What it cannot
+//       do at this size is let anyone change the harness those cases share —
+//       `UnderTerminal` and `start` are declared here, and every case goes
+//       through them — without holding all thirteen in mind at once. Splitting
+//       by case group either duplicates that harness or moves it under
+//       `support/`, where it stops being readable beside the thing it drives,
+//       so the split costs more than it buys until the file holds a concern
+//       that is not the relay. Measured 2026-12-12: 1,156 lines, 711 CODE,
+//       13 cases.
+//       Upgrade trigger: a group of cases arrives that does NOT drive the pty
+//       relay, or the CODE count passes 850.
 
 mod support;
 
@@ -828,6 +860,88 @@ fn a_signal_to_the_run_reaches_the_child() {
     );
 }
 
+/// How long the process-group case waits for a cued grandchild to answer.
+///
+/// It is not a margin against a timer. The control below writes its marker
+/// inside this window with the subshell alive, and that measurement is the
+/// whole of the window's justification — see the module docstring.
+const ORPHAN_WINDOW: Duration = Duration::from_secs(3);
+
+/// Wait for `path` to appear, and report how long it took.
+///
+/// `None` means it never appeared inside `window`. A caller asserting an
+/// ABSENCE must pair that `None` with a run where the same wait returns
+/// `Some`, or it cannot tell a dead writer from a fixture that writes nothing.
+fn await_file(path: &std::path::Path, window: Duration) -> Option<Duration> {
+    let started = Instant::now();
+    while started.elapsed() < window {
+        if path.exists() {
+            return Some(started.elapsed());
+        }
+        thread::sleep(Duration::from_millis(10));
+    }
+    None
+}
+
+/// A child holding a background subshell that outlives its session, and the
+/// three files that make its state readable from here.
+struct OrphanFixture {
+    session: UnderTerminal,
+    /// Written by the subshell once it has trapped SIGHUP: the fixture is
+    /// ARMED rather than merely started.
+    trapped: std::path::PathBuf,
+    /// The cue. The subshell writes `orphan` only after this appears, so the
+    /// conclusion rests on having TOLD it to write rather than on a margin.
+    go: std::path::PathBuf,
+    /// Written by the subshell in answer to the cue — so its presence means
+    /// the grandchild was ALIVE when cued.
+    orphan: std::path::PathBuf,
+}
+
+/// Start a child with a SIGHUP-ignoring background subshell and block until it
+/// says `ready>`, which it does only once that subshell has armed itself.
+fn arm_orphan_fixture(tag: &str) -> OrphanFixture {
+    let dir = scratch(tag);
+    let config = config_with_stub(&dir, &Stub::Returns(DECOY_VALUE));
+    let trapped = dir.join("trapped");
+    let go = dir.join("go");
+    let orphan = dir.join("orphan");
+
+    // The background subshell inherits the child's process group, because job
+    // control is off in `sh -c`. The child waits for it to have trapped SIGHUP
+    // before announcing itself, so `ready>` means the fixture is armed.
+    let body = format!(
+        "(trap '' HUP; : > '{trapped}'; \
+          while [ ! -f '{go}' ]; do sleep 0.02; done; : > '{orphan}') & \
+         while [ ! -f '{trapped}' ]; do sleep 0.01; done; \
+         printf 'ready>'; sleep 5",
+        trapped = trapped.display(),
+        go = go.display(),
+        orphan = orphan.display(),
+    );
+
+    let session = start_under_terminal(&[
+        "--config",
+        &config.display().to_string(),
+        "--no-audit",
+        "run",
+        "-s",
+        "DECOY",
+        "--",
+        "/bin/sh",
+        "-c",
+        &body,
+    ]);
+    session.await_output("ready>");
+
+    OrphanFixture {
+        session,
+        trapped,
+        go,
+        orphan,
+    }
+}
+
 #[test]
 fn a_forwarded_signal_reaches_the_childs_whole_process_group() {
     within(
@@ -860,39 +974,39 @@ fn a_forwarded_signal_reaches_the_childs_whole_process_group() {
             // that period and how long this test takes to send its signal, and a
             // margin that holds on an idle machine is exactly the fixture that
             // passes twice in four runs under load.
-            let dir = scratch("pty-signal-process-group");
-            let config = config_with_stub(&dir, &Stub::Returns(DECOY_VALUE));
-            let trapped = dir.join("trapped");
-            let go = dir.join("go");
-            let orphan = dir.join("orphan");
+            //
+            // 🚨 The conclusion below is an ABSENCE, and that is a different
+            // kind of claim from everything else in this file: there is no
+            // marker for a file that will never be written, so the only
+            // instrument left is a bounded wait. A bounded wait proves nothing
+            // on its own — *the grandchild is dead* and *this fixture never
+            // writes that file* are the same reading of the same empty
+            // directory, and the comfortable one is wrong. So the CONTROL runs
+            // first, on the same fixture with no signal sent, and the arm's
+            // window is evidence only because the control answered inside it.
 
-            // The background subshell inherits the child's process group,
-            // because job control is off in `sh -c`. The child waits for it to
-            // have trapped SIGHUP before announcing itself, so `ready>` means
-            // the fixture is armed and not merely started.
-            let body = format!(
-                "(trap '' HUP; : > '{trapped}'; \
-                  while [ ! -f '{go}' ]; do sleep 0.02; done; : > '{orphan}') & \
-                 while [ ! -f '{trapped}' ]; do sleep 0.01; done; \
-                 printf 'ready>'; sleep 5",
-                trapped = trapped.display(),
-                go = go.display(),
-                orphan = orphan.display(),
-            );
+            // ── CONTROL. Nothing is signalled, so the subshell is alive when
+            // cued, and its marker MUST appear inside the window the arm waits.
+            let control = arm_orphan_fixture("pty-signal-process-group-control");
+            std::fs::write(&control.go, b"").expect("cue the control subshell");
+            let answered_in = await_file(&control.orphan, ORPHAN_WINDOW).unwrap_or_else(|| {
+                panic!(
+                    "the CONTROL never wrote its marker inside {ORPHAN_WINDOW:?} with its \
+                     subshell alive and nothing signalled. So this fixture cannot detect a \
+                     LIVE grandchild at all, and the absence the arm below reads would prove \
+                     nothing about the relay"
+                )
+            });
+            control.session.signal(Signal::SIGTERM);
+            let _ = control.session.finish();
 
-            let session = start_under_terminal(&[
-                "--config",
-                &config.display().to_string(),
-                "--no-audit",
-                "run",
-                "-s",
-                "DECOY",
-                "--",
-                "/bin/sh",
-                "-c",
-                &body,
-            ]);
-            session.await_output("ready>");
+            // ── ARM.
+            let OrphanFixture {
+                session,
+                trapped,
+                go,
+                orphan,
+            } = arm_orphan_fixture("pty-signal-process-group");
             session.signal(Signal::SIGTERM);
             let (code, seen) = session.finish();
 
@@ -906,17 +1020,16 @@ fn a_forwarded_signal_reaches_the_childs_whole_process_group() {
                 "the background subshell never armed itself, so this case tested nothing"
             );
 
-            // Now cue it. A subshell that is still alive writes within its 20 ms
-            // poll; three seconds is 150 polls. The conclusion rests on having
-            // TOLD it to write and waited, not on a margin against a timer.
+            // Now cue it, and wait the window the control just answered inside.
             std::fs::write(&go, b"").expect("cue the background subshell");
-            thread::sleep(Duration::from_secs(3));
-            assert!(
-                !orphan.exists(),
-                "a process the child had started was still alive three seconds after the \
-                 signal and answered its cue; the relay is signalling the child alone rather \
-                 than its process group, so everything the child spawned keeps running"
-            );
+            if let Some(late) = await_file(&orphan, ORPHAN_WINDOW) {
+                panic!(
+                    "a process the child had started answered its cue {late:?} after the \
+                     signal — the control answered in {answered_in:?} — so the relay is \
+                     signalling the child alone rather than its process group, and everything \
+                     the child spawned keeps running"
+                );
+            }
         },
     );
 }
