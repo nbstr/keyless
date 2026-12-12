@@ -39,6 +39,16 @@ and any write to `hooks.json` or the project-layer `.keyless-hooks.json`, howeve
 the call is wrapped or spelled, from inside a session. The switch still works; it
 just is not reachable from in here.
 
+The entries that make Claude Code run this pack are held the same way. A tool write
+to a Claude Code settings file (`settings.json` or `settings.local.json` in any
+`.claude` directory, `$CLAUDE_CONFIG_DIR`'s, or the file setup recorded) is judged
+on the document it would produce, and refused when that document drops or changes
+a hook entry naming `keyless` or `keyless_hook.py`, drops a `permissions.deny` rule
+the setup receipt records, or turns `disableAllHooks` on. Every other edit to the
+file goes through. A shell write to a settings file is refused when the file holds
+one of those entries or the command spells `disableAllHooks`, because its content
+cannot be judged before it runs. Managed-policy files are root-owned and outside it.
+
 `config.json` is the one file with an exception, and it is a narrow one. That file
 declares credential COORDINATES and configures no guard, so a write that only ADDS
 names under `secrets` — every name already declared still pointing where it
@@ -67,7 +77,7 @@ than a retry or a question.
 | `KL-HEREDOC` | a credential literal written into a file through a here-document — `cat > f <<EOF` | **deny**, **warn** when no file is named |
 | `KL-WRITE` | a credential literal in a `Write`, `Edit`, `MultiEdit` or `NotebookEdit` | **rewrite**, **deny** or **warn** — see below |
 | `KL-DEST` | a `Write`/`Edit`/`MultiEdit`/`NotebookEdit` landing on an existing credential file, which copies its whole content to the host's file-history store on the way through | **deny** |
-| `KL-SWITCH` | a session reaching for the pack's own off switch — `keyless disable`/`uninstall`, its own uninstall scripts, or a write to `hooks.json` — and every write to `config.json` but one that only ADDS a declared name | **deny** |
+| `KL-SWITCH` | a session reaching for the pack's own off switch — `keyless disable`/`uninstall`, its own uninstall scripts, a write to `hooks.json`, or a Claude Code settings write that drops a keyless hook entry or recorded deny rule or turns `disableAllHooks` on — and every write to `config.json` but one that only ADDS a declared name | **deny** |
 | `KL-SEEN` | a credential shape in tool output | **warn** |
 
 ### It prefers rewriting to refusing — where the rewrite is a repair

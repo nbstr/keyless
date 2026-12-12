@@ -298,6 +298,7 @@ fn dispatch() -> i32 {
                 // what keeps the report testable.
                 freshness: &keyless::freshness::check(),
                 checkout: &keyless::checkout::check(),
+                hook_env: &keyless::cmd::doctor::HookEnv::discover(),
                 // The stream being decorated is the one asked about, exactly as
                 // `ls` asks about its own. A redirected report gets clean text.
                 style: Style::detect(io::stdout().is_terminal()),

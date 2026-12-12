@@ -215,6 +215,7 @@ pub fn doctor_report(dir: &Path, config: &str) -> (String, i32) {
             // branch happened to be ahead of its remote.
             freshness: &keyless::freshness::Freshness::NoSourceTree,
             checkout: &keyless::checkout::Checkout::NoSourceTree,
+            hook_env: &keyless::cmd::doctor::HookEnv::unknown(),
             style: keyless::cmd::status::Style::PLAIN,
         },
         &mut out,
