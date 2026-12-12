@@ -20,16 +20,21 @@ Two shapes, one per kind of write:
                     for reasons that have nothing to do with this pack, and a
                     gate that refuses those gets switched off.
     a shell write   a redirect, `tee`, `cp`/`mv` onto the file, `sed -i`, an
-                    editor, an interpreter payload. Its content does not exist
-                    when this has to decide, so it is refused when the file
-                    already holds something of keyless's, when the command spells
-                    `disableAllHooks`, or when a file the same statement copies
-                    from spells it. A shell write to a settings file that holds
-                    nothing of keyless's, and turns nothing off, goes through.
+                    editor, an interpreter program that writes it. Its content
+                    does not exist when this has to decide, so it is refused
+                    when the file already holds something of keyless's, when the
+                    command spells `disableAllHooks`, or when a file the same
+                    statement copies from spells it. A shell write to a settings
+                    file that holds nothing of keyless's, and turns nothing off,
+                    goes through.
 
-Reading is never refused here: the reader heads `switch` already trusts — `cat`,
-`jq`, `grep`, `git diff` — are the ones a session uses to look, and `cp` FROM a
-settings file is a read of it.
+Reading is never refused here. Whether a statement WRITES a file it names is
+decided by the operator that writes, in `statement_writes`, never by the name
+alone: the reader heads `switch` trusts (`cat`, `jq`, `grep`, `git diff`), a
+copier's source, `dd if=`, `sed` and `awk` without in-place, and an interpreter
+program that only opens the file for reading are all reads. A program that
+spells a settings file only in pieces and writes somewhere it cannot name is
+refused as undeterminable.
 
 The refusals name what was refused, what keeps an ordinary edit going through,
 and where removing keyless's entries is decided: by a person, editing the file
@@ -43,9 +48,11 @@ from .. import claude_settings, declarations, secretpaths
 from ..claude_settings import (DENY_RULE, HOOK_ENTRY, SWITCH_OFF,
                                UNDETERMINED)
 from ..executed import command_texts
-from ..shellview import (expand_local_assignments, file_operands_spanned,
-                         flatten_substitutions, head_of, statements,
-                         substitution_payloads, unquote, words)
+from ..languages import is_foreign
+from ..shellview import (expand_local_assignments, flatten_substitutions,
+                         substitution_payloads)
+from ..statement_writes import (spells_settings, statements_of,
+                                writes_a_settings_file)
 from . import switch
 
 CHECK = "KL-SWITCH"
@@ -106,16 +113,20 @@ def shell_write_hit(cmd, flat, base, payload, cfg):
     context = _Context(explicit, claude_settings.receipt_deny_rules(),
                        claude_settings.names_switch(cmd))
     # The views `switch` reads a guard-file write through, plus every text the
-    # shell will run — `bash -c '…'` and a heredoc fed to a shell.
-    texts = [base, expand_local_assignments(base), flatten_substitutions(base)]
-    texts.extend(substitution_payloads(base))
-    texts.extend(command_texts(cmd, cfg.interpreters))
+    # shell will run — `bash -c '…'` and a heredoc fed to a shell. A program in
+    # a language of its own is not shell: `statement_writes` judges it as the
+    # program it is, so its text is not re-read here as command lines.
+    shells = frozenset(h for h in cfg.interpreters if not is_foreign(h))
+    texts = [(view, cmd) for view in
+             [base, expand_local_assignments(base), flatten_substitutions(base)]
+             + substitution_payloads(base)]
+    texts.extend((text, text) for text in command_texts(cmd, shells))
     seen = set()
-    for text in texts:
+    for text, raw in texts:
         if text in seen:
             continue
         seen.add(text)
-        hit = _scan(text, payload, cfg, context)
+        hit = _scan(text, raw, payload, cfg, context)
         if hit:
             return hit
     return None
@@ -130,30 +141,27 @@ class _Context(object):
         self.names_switch = names_switch
 
 
-def _scan(text, payload, cfg, context):
+def _scan(text, raw, payload, cfg, context):
     cwd = payload.cwd
-    for stmt in statements(text):
-        head = head_of(stmt)
-        moved = switch._cd_target(stmt, head, cwd)
+    for stmt in statements_of(text, raw):
+        head = stmt.head
+        moved = switch._cd_target(stmt.text, head, cwd)
         if moved is not None:
             cwd = moved
             continue
-        redirected = switch._redirect_targets(stmt)
-        reader = switch._is_reader(head, stmt)
-        operands = [cand for cand, _start in
-                    file_operands_spanned(stmt, head, cfg.interpreters)]
-        resolved = {cand: secretpaths.resolve(cand, cwd) for cand in operands}
-        for cand in operands:
-            writes = cand in redirected or not reader
-            if not writes:
-                continue
+        operands = stmt.operands(cfg.interpreters)
+        resolved = {cand: secretpaths.resolve(cand, cwd) for cand, _s in operands}
+        judged = False
+        for cand, start in operands:
             path = resolved[cand]
             if path is None:
-                if claude_settings.looks_like_settings_path(cand):
+                if claude_settings.looks_like_settings_path(cand) and \
+                        stmt.writes(cand, start, None, cwd, context.explicit):
                     return _deny(UNDETERMINED, head, shell=True)
                 continue
             if claude_settings.is_settings_path(path, context.explicit):
-                if cand not in redirected and _is_copy_source(stmt, head, path, cwd):
+                judged = judged or os.path.lexists(path)
+                if not stmt.writes(cand, start, path, cwd, context.explicit):
                     continue
                 reason = _file_reason(path, resolved, context)
                 if reason:
@@ -161,31 +169,19 @@ def _scan(text, payload, cfg, context):
                 continue
             if head not in switch._DIR_SAFE_HEADS and os.path.isdir(path):
                 reason = _directory_reason(path, context)
-                if reason:
+                judged = judged or reason is not None
+                if reason and stmt.writes(cand, start, path, cwd, context.explicit):
                     return _deny(reason, head, shell=True)
+        if stmt.program is not None and not judged and \
+                spells_settings(stmt.text + "\n" + stmt.program.spelled(),
+                                context.explicit) and \
+                writes_a_settings_file(stmt.program, cwd, context.explicit):
+            # No operand named a settings file on disk, but the program spells
+            # one in pieces — `(Path.home() / '.claude' / 'settings.json')
+            # .write_text(…)`, `process.env.HOME + '/.claude/settings.json'` —
+            # and writes one, or writes somewhere it does not spell at all.
+            return _deny(UNDETERMINED, head, shell=True)
     return None
-
-
-def _positionals(stmt):
-    """The words after the head that are not flags or redirects, unquoted."""
-    out = []
-    for start, end in words(stmt)[1:]:
-        tok = stmt[start:end]
-        if tok.startswith("-") or switch._REDIRECT_OUT.match(tok):
-            continue
-        out.append(unquote(tok))
-    return out
-
-
-def _is_copy_source(stmt, head, path, cwd):
-    """`cp <settings> <elsewhere>` reads the settings file; only the LAST
-    positional is what `cp` writes."""
-    if head != "cp":
-        return False
-    positionals = _positionals(stmt)
-    if len(positionals) < 2:
-        return False
-    return secretpaths.resolve(positionals[-1], cwd) != path
 
 
 def _read_or_none(path):
@@ -283,12 +279,25 @@ _PERSON = (
     "at their own terminal, where it asks them to confirm.")
 
 
-def _message(reason):
-    return "[%s] %s Refused.\n\n%s\n\n%s\n\n%s" % (
+_SHELL_READS = (
+    "Reading a settings file is never refused. `cat` or `jq` with no "
+    "redirect, the Read tool, and an interpreter whose program only opens it "
+    "for reading — `python3 -c 'import json; print(json.load(open(p)))'`, "
+    "`perl -ne`, `node -e 'fs.readFileSync(p)'` — all go through. An "
+    "interpreter program counts as a write when it opens the file for writing, "
+    "renames or deletes it, or decides at run time what it runs (`exec`, "
+    "`eval`, `subprocess`, a script file).")
+
+
+def _message(reason, shell=False):
+    text = "[%s] %s Refused.\n\n%s\n\n%s\n\n%s" % (
         CHECK, _WHAT[reason], _INSTEAD[reason], _WHY, _PERSON)
+    if shell:
+        text += "\n\n" + _SHELL_READS
+    return text
 
 
 def _deny(reason, tool_or_head, shell=False):
     key = "head" if shell else "tool"
-    return ("deny", _message(reason),
+    return ("deny", _message(reason, shell),
             {key: tool_or_head, "role": "claude-settings", "reason": reason})
