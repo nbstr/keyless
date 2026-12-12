@@ -29,13 +29,15 @@ site does AROUND the call (a stubbed function, a truncated module, a check that
 raises) is the test's condition, not the input, and is not part of the case: the
 case is the call an intact engine would get.
 
-A case is self-contained. Every temporary directory a payload, an environment
-override or a fixture file names is snapshotted at the moment of the call into a
+A case is self-contained. Every temporary directory or file a payload, an
+environment override or a fixture file names, absolutely or as `../<name>`
+beside another, is snapshotted at the moment of the call into a
 content-addressed tree, and its path is replaced by a placeholder the harness
 expands to where it built that tree:
 
   @TREE:<id>@       the tree's directory, as spelled by `tempfile`
   @REALTREE:<id>@   the same directory, symlinks resolved
+  @TREENAME:<id>@   the tree's directory name, for `../<name>` from a sibling
   @SELF@            inside a tree's own files, that tree's directory
   @STATE@           the case's hook state directory
   @HOME@            the case's isolated home
@@ -141,7 +143,12 @@ def install(recorder):
                         overrides[k] = env.get(k)
             out = proc.stdout.decode("utf-8", "replace") if isinstance(proc.stdout, bytes) else (proc.stdout or "")
             v = harness._classify(out, "", proc.returncode)
-            recorder.record(data, overrides, _site(), observed=_observed(v))
+            # A spawn of a COPY of the pack (the fail-open layer truncates a
+            # module in one) answered for that copy, not for this engine, so
+            # its verdict is no reference for the replay.
+            real = os.path.realpath(str(argv[1])) == os.path.realpath(HOOK)
+            recorder.record(data, overrides, _site(),
+                            observed=_observed(v) if real else None)
         return proc
 
     subprocess.run = run
@@ -359,11 +366,11 @@ def main(argv=None):
                 b = os.path.join(target, name)
                 if not os.path.exists(a) or open(a, "rb").read() != open(b, "rb").read():
                     drift.append(name)
-            shutil.rmtree(target, ignore_errors=True)
             if drift:
-                print("DRIFT: %s differ from a fresh export; run export_corpus.py"
-                      % ", ".join(drift))
+                print("DRIFT: %s differ from a fresh export, kept in %s; "
+                      "run export_corpus.py" % (", ".join(drift), target))
                 return 1
+            shutil.rmtree(target, ignore_errors=True)
             print("no drift")
         return 0
     except ExportRefused as exc:

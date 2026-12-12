@@ -36,13 +36,15 @@ than skipping, because a skip and a pass look identical once the run is over.
 The underlying commands, if you want one on its own:
 
 ```console
-cargo test                              # 15 ignored (the live Proton suite)
+cargo test                              # 17 ignored (see below)
 cargo clippy --all-targets -- -D warnings
 cargo fmt --check
 ```
 
-The 15 ignored are the entire live Proton Pass suite, which needs a real
-account. `scripts/verify.sh` asserts `ignored == 15`, so that stays visible
+Of the 17 ignored, 15 are the entire live Proton Pass suite, which needs a
+real account, and two are the hook-parity tests that need `keyless hook`, which
+does not exist yet (ADR 0006); `the_parity_pass_is_not_left_pending` fails the
+day it does. `scripts/verify.sh` asserts `ignored == 17`, so that stays visible
 rather than quietly drifting.
 
 Every step in those scripts asserts the SIZE of what it did, not just its exit
@@ -55,6 +57,16 @@ against fixed inputs, and `python3 hooks/tests/mutate.py` breaks each check on
 purpose and requires every breakage to be caught. Both print their own counts —
 this document deliberately does not restate one, because a count copied into
 prose goes stale the next time a check is added.
+
+The port of that pack to Rust is held to it by `tests/hook_parity.rs`, which
+runs both engines on every case in `tests/hook_parity/` and compares what each
+did. The cases are exported, not written: `python3
+hooks/tests/export_corpus.py` runs the battery with every hook call wrapped and
+rewrites `battery.jsonl`, `generated.jsonl` and `trees.jsonl`, and `--check`
+regenerates them into a scratch directory and fails on drift. Re-export after a
+change to the battery or to `parity_generated.py`. A third corpus of real tool
+calls, masked, is `hooks/tests/record_corpus.py`'s, and stays on the machine
+that recorded it.
 
 Two guards police what this repository publishes about the person who wrote it.
 `tests/publication.rs` refuses a vault, item, account or service name that is

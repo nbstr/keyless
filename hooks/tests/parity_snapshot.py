@@ -60,11 +60,21 @@ _BASES = _temp_bases()
 _ROOT_RE = re.compile("(%s)/([A-Za-z0-9._-]+)" % "|".join(re.escape(b) for b in _BASES))
 
 
+# A sibling reached relatively: `../<name>` from a case whose cwd is a tree.
+_SIBLING_RE = re.compile(r"\.\./([A-Za-z0-9._-]+)")
+
+
 def _roots_in(text):
-    """Existing directories, direct children of a temp base, that `text` names."""
+    """Existing directories and files, direct children of a temp base, that
+    `text` names: absolutely, or as `../<name>` beside another one."""
     found = []
     for m in _ROOT_RE.finditer(text):
         path = m.group(0)
+        if (os.path.isdir(path) or os.path.isfile(path)) and not os.path.islink(path):
+            found.append(path)
+    base = tempfile.gettempdir()
+    for m in _SIBLING_RE.finditer(text):
+        path = os.path.join(base, m.group(1))
         if os.path.isdir(path) and not os.path.islink(path):
             found.append(path)
     return found
@@ -72,8 +82,35 @@ def _roots_in(text):
 
 # ── snapshots ───────────────────────────────────────────────────────────────
 
+def _file_root_name(root):
+    """A file root's name inside its tree. `mkstemp` names are random, and a
+    random name would make the export differ on every run, so only the
+    extension, which a reader may act on, survives."""
+    return "file" + os.path.splitext(root)[1]
+
+
+# What `hook-decisions.jsonl` stamps each row with. A state directory a test
+# hands `drive` carries earlier rows; the engine only appends to that file, so
+# their timestamps are not an input, and left in they would change every run.
+_TS_RE = re.compile(r'"ts":"[0-9T:Z-]+"')
+_TS_FIXED = '"ts":"1970-01-01T00:00:00Z"'
+
+# A socket a test names under `/tmp` carries the test process's pid. Nothing
+# listens there in a replay either way, and the pid would change every run.
+_PID_RE = re.compile(r"(/tmp/[A-Za-z0-9._]+)-%d-" % os.getpid())
+
+
 def _entries(root):
-    """Every entry under `root`, sorted, as (relpath, kind, mode, payload)."""
+    """Every entry under `root`, sorted, as (relpath, kind, mode, payload).
+
+    A root that is a file is a tree holding that one file, so a config written
+    with `mkstemp` replays at `@TREE:<id>@/<its name>`."""
+    if os.path.isfile(root):
+        with open(root, "rb") as fh:
+            data = fh.read()
+        if len(data) > _MAX_FILE:
+            raise ExportRefused("%s is %d bytes; no fixture is that large" % (root, len(data)))
+        return 0o700, [(_file_root_name(root), "file", os.stat(root).st_mode & 0o7777, data)]
     out = []
     for dirpath, dirnames, filenames in os.walk(root, followlinks=False):
         dirnames.sort()
@@ -96,7 +133,10 @@ def _entries(root):
                                         % (rel, st.st_size))
                 try:
                     with open(full, "rb") as fh:
-                        out.append((rel, "file", mode, fh.read()))
+                        data = fh.read()
+                    if name == "hook-decisions.jsonl":
+                        data = _TS_RE.sub(_TS_FIXED, data.decode("utf-8", "replace")).encode()
+                    out.append((rel, "file", mode, data))
                 except OSError:
                     # An unreadable file is a fixture too (a permission test).
                     out.append((rel, "file", mode, b""))
@@ -137,9 +177,15 @@ class Normaliser(object):
             if root == self_root:
                 subs.append((os.path.realpath(root), "@SELF@"))
                 subs.append((root, "@SELF@"))
+            elif os.path.isfile(root):
+                name = _file_root_name(root)
+                subs.append((os.path.realpath(root), "@REALTREE:%s@/%s" % (tid, name)))
+                subs.append((root, "@TREE:%s@/%s" % (tid, name)))
             else:
                 subs.append((os.path.realpath(root), "@REALTREE:%s@" % tid))
                 subs.append((root, "@TREE:%s@" % tid))
+                # Trees are built side by side, so a sibling is `../<id>`.
+                subs.append(("../" + os.path.basename(root), "../@TREENAME:%s@" % tid))
         subs.extend(self._fixed())
         # Longest first, and never re-substitute inside a placeholder.
         subs.sort(key=lambda p: len(p[0]), reverse=True)
@@ -149,6 +195,7 @@ class Normaliser(object):
             if a and a not in seen:
                 seen.add(a)
                 uniq.append((a, b))
+        s = _PID_RE.sub(r"\1-0-", s)
         if not uniq:
             return s
         pattern = re.compile("|".join(re.escape(a) for a, _ in uniq))
