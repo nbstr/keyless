@@ -35,6 +35,20 @@ pub fn rfc3339_utc(millis: u128) -> String {
     format!("{year:04}-{month:02}-{day:02}T{hour:02}:{minute:02}:{second:02}.{millis_part:03}Z")
 }
 
+/// Render epoch milliseconds as `YYYY-MM-DDTHH:MM:SSZ`, the milliseconds dropped.
+///
+/// The hook engine's decision log writes this form, the one the Python engine
+/// writes with `%Y-%m-%dT%H:%M:%SZ`, so a reader of that file sees one shape
+/// whichever engine wrote the row.
+#[must_use]
+pub fn rfc3339_utc_seconds(millis: u128) -> String {
+    let full = rfc3339_utc(millis);
+    match full.rsplit_once('.') {
+        Some((seconds, _)) => format!("{seconds}Z"),
+        None => full,
+    }
+}
+
 /// Whole days from today (UTC) until `date`, written `YYYY-MM-DD`.
 ///
 /// Negative when the date has passed, `0` on the day itself.
@@ -115,7 +129,13 @@ fn civil_from_days(days: i64) -> (i64, u32, u32) {
 
 #[cfg(test)]
 mod tests {
-    use super::{days_from_civil, days_until_utc, rfc3339_utc};
+    use super::{days_from_civil, days_until_utc, rfc3339_utc, rfc3339_utc_seconds};
+
+    #[test]
+    fn the_seconds_form_drops_the_milliseconds_and_keeps_the_zone() {
+        assert_eq!(rfc3339_utc_seconds(0), "1970-01-01T00:00:00Z");
+        assert_eq!(rfc3339_utc_seconds(951_782_400_999), "2000-02-29T00:00:00Z");
+    }
 
     #[test]
     fn the_two_civil_date_conversions_are_inverses() {

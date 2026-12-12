@@ -817,6 +817,10 @@ mod daemon {
 
 #[cfg(any(target_os = "macos", keyless_force_xnu))]
 fn main() -> std::process::ExitCode {
+    // First: a panic in any daemon thread aborts the process rather than
+    // unwinding one thread and serving on without it. See `keyless::panics`.
+    keyless::panics::install();
+    keyless::panics::test_panic_at("keylessd");
     daemon::main()
 }
 
@@ -827,6 +831,8 @@ fn main() -> std::process::ExitCode {
 /// platform interface, not a missing feature.
 #[cfg(not(any(target_os = "macos", keyless_force_xnu)))]
 fn main() -> std::process::ExitCode {
+    keyless::panics::install();
+    keyless::panics::test_panic_at("keylessd");
     eprintln!(
         "keylessd: this daemon runs on macOS only, and this build is not macOS.\n\
          \n\

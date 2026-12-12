@@ -37,6 +37,11 @@ const VIEWS_FLOOR: usize = 15;
 /// registers it. Both are named in ADR 0006; only a debug build honours the
 /// switch.
 const PANIC_PROBE_ENV: &str = "KEYLESS_HOOK_TEST_PANICKING_CHECK";
+/// The debug-build switch that aborts the engine at the top of its check loop,
+/// which is how the isolation pass tells a case that reaches the checks from one
+/// that never does.
+const REACH_PROBE_ENV: &str = "KEYLESS_TEST_PANIC";
+const REACH_PROBE_SITE: &str = "hook-engine";
 const PANIC_PROBE_CHECK: &str = "KL-TEST-PANIC";
 
 fn load() -> Corpus {
@@ -415,19 +420,181 @@ fn an_entry_without_a_justification_is_refused() {
 
 // ── the port ────────────────────────────────────────────────────────────────
 
-/// The harness itself: the Python engine against `keyless hook`.
-///
-/// Until the Rust engine exists this fails by name, never vacuously, when run
-/// with `--ignored`; `the_parity_pass_is_not_left_pending` fails the moment the
-/// verb exists while this is still ignored.
+/// The ids of the checks the Rust registry carries.
+fn ported() -> BTreeSet<&'static str> {
+    keyless::hook::registry::CHECKS
+        .iter()
+        .map(|c| c.id)
+        .collect()
+}
+
+/// Every check an observation names: the `check` of each decision row, and each
+/// `[KL-…]` a message on stdout opens with. Both, because a call whose decision
+/// log cannot be written still answers, and its answer still names the check.
+fn checks_named(o: &Observation) -> BTreeSet<String> {
+    let mut out: BTreeSet<String> = o
+        .rows
+        .iter()
+        .filter_map(|row| row.get("check").and_then(|c| c.as_str()))
+        .map(str::to_owned)
+        .collect();
+    let text = match &o.stdout {
+        Stdout::Empty => String::new(),
+        Stdout::Json(value) => value.to_string(),
+        Stdout::Raw(raw) => raw.clone(),
+    };
+    let mut rest = text.as_str();
+    while let Some(at) = rest.find("[KL-") {
+        let tail = &rest[at + 1..];
+        match tail.find(']') {
+            Some(end) => {
+                out.insert(tail[..end].to_owned());
+                rest = &tail[end..];
+            }
+            None => break,
+        }
+    }
+    out
+}
+
+/// The port pass split in two: the cases whose Python decision rows name only
+/// ported checks, which are compared, and every other case, which is pending
+/// and counted against each unported check it names.
+struct Split {
+    compared: BTreeMap<String, Vec<Mismatch>>,
+    compared_cases: usize,
+    pending: BTreeMap<String, usize>,
+    pending_cases: usize,
+}
+
+fn split(run: &Pass, ported: &BTreeSet<&str>) -> Split {
+    let mut out = Split {
+        compared: BTreeMap::new(),
+        compared_cases: 0,
+        pending: BTreeMap::new(),
+        pending_cases: 0,
+    };
+    for (id, (python, _)) in &run.observations {
+        let unported: BTreeSet<String> = checks_named(python)
+            .into_iter()
+            .filter(|check| !ported.contains(check.as_str()))
+            .collect();
+        if unported.is_empty() {
+            out.compared_cases += 1;
+            if let Some(found) = run.mismatches.get(id) {
+                out.compared.insert(id.clone(), found.clone());
+            }
+        } else {
+            out.pending_cases += 1;
+            for check in unported {
+                *out.pending.entry(check).or_default() += 1;
+            }
+        }
+    }
+    out
+}
+
+/// What every port pass prints, whatever it found: one line per unported check
+/// with the cases it holds pending, and the pending total. A pending case is
+/// never agreement, so this is said on every run, zero included.
+fn pending_report(
+    pending: &BTreeMap<String, usize>,
+    pending_cases: usize,
+    compared: usize,
+) -> String {
+    let mut out = String::new();
+    for (check, cases) in pending {
+        out.push_str(&format!(
+            "parity: PENDING {check}: {cases} cases (not ported)\n"
+        ));
+    }
+    out.push_str(&format!(
+        "parity: pending total: {pending_cases} cases not compared; {compared} cases compared. \
+         The flip requires a pending total of zero (ADR 0006)."
+    ));
+    out
+}
+
 #[test]
-#[ignore = "pending L2: `keyless hook` does not exist yet (ADR 0006). \
-            Remove this once it does; the_parity_pass_is_not_left_pending enforces that"]
+fn the_pending_total_is_reported_on_every_run() {
+    let none = pending_report(&BTreeMap::new(), 0, 12);
+    assert!(
+        none.contains("pending total: 0 cases not compared; 12 cases compared"),
+        "{none}"
+    );
+    let mut pending = BTreeMap::new();
+    pending.insert("KL-FILE".to_owned(), 3);
+    pending.insert("KL-VAULT".to_owned(), 2);
+    let some = pending_report(&pending, 4, 9);
+    assert!(some.contains("PENDING KL-FILE: 3 cases"), "{some}");
+    assert!(some.contains("PENDING KL-VAULT: 2 cases"), "{some}");
+    assert!(
+        some.contains("pending total: 4 cases not compared; 9 cases compared"),
+        "{some}"
+    );
+}
+
+#[test]
+fn a_pending_case_is_never_counted_as_agreement() {
+    use serde_json::json;
+    let obs = |rows: Vec<serde_json::Value>| Observation {
+        exit: ExitClass::Zero,
+        stdout: Stdout::Empty,
+        rows,
+        views: BTreeMap::new(),
+        stderr: String::new(),
+    };
+    let mut run = Pass {
+        mismatches: BTreeMap::new(),
+        exercised: Default::default(),
+        observations: BTreeMap::new(),
+    };
+    run.observations
+        .insert("silent".into(), (obs(vec![]), obs(vec![])));
+    run.observations.insert(
+        "fired".into(),
+        (
+            obs(vec![json!({"check": "KL-FILE", "verdict": "deny"})]),
+            obs(vec![]),
+        ),
+    );
+    run.mismatches
+        .insert("fired".into(), vec![mismatch(Facet::Rows)]);
+    // A deny whose decision log could not be written names its check on
+    // stdout alone.
+    let mut unlogged = obs(vec![]);
+    unlogged.stdout = Stdout::Json(json!({"hookSpecificOutput": {
+        "permissionDecisionReason": "[KL-FILE] .env matched"}}));
+    run.observations
+        .insert("unlogged".into(), (unlogged, obs(vec![])));
+    run.mismatches
+        .insert("unlogged".into(), vec![mismatch(Facet::Stdout)]);
+    let none: BTreeSet<&str> = BTreeSet::new();
+    let s = split(&run, &none);
+    assert_eq!((s.compared_cases, s.pending_cases), (1, 2));
+    assert!(
+        s.compared.is_empty(),
+        "a pending case's mismatch reached the comparison"
+    );
+    assert_eq!(s.pending.get("KL-FILE"), Some(&2));
+    let with_file: BTreeSet<&str> = ["KL-FILE"].into_iter().collect();
+    let s = split(&run, &with_file);
+    assert_eq!((s.compared_cases, s.pending_cases), (3, 0));
+    assert_eq!(
+        s.compared.len(),
+        2,
+        "a ported check's mismatch must be compared"
+    );
+}
+
+/// The harness itself: the Python engine against `keyless hook`, over the cases
+/// whose Python decision names only ported checks. Every other case is pending,
+/// reported on every run, and never counted as agreement.
+#[test]
 fn python_against_keyless_hook_agrees_on_every_corpus() {
     assert!(
         keyless_hook_exists(),
-        "PARITY HARNESS: `keyless hook` does not exist in {}. The Rust engine of ADR 0006 \
-         has not landed, so nothing was compared.",
+        "PARITY HARNESS: `keyless hook` does not exist in {}, so nothing was compared.",
         keyless_bin().display()
     );
     let corpus = load();
@@ -440,7 +607,18 @@ fn python_against_keyless_hook_agrees_on_every_corpus() {
         &every,
     );
     eprintln!("parity: {}", report(&run));
-    let verdict = judge(&run.mismatches, &all_ids(&corpus), &entries);
+    let ported = ported();
+    let s = split(&run, &ported);
+    eprintln!(
+        "{}",
+        pending_report(&s.pending, s.pending_cases, s.compared_cases)
+    );
+    assert_eq!(s.compared_cases + s.pending_cases, corpus.len());
+    assert!(
+        s.compared_cases > 0,
+        "PARITY HARNESS: every case is pending, so nothing was compared"
+    );
+    let verdict = judge(&s.compared, &all_ids(&corpus), &entries);
     eprintln!(
         "parity: {} differences excused by differences.toml",
         verdict.excused
@@ -452,8 +630,6 @@ fn python_against_keyless_hook_agrees_on_every_corpus() {
 /// alone: every case gets the verdict, messages and rows it gets without it,
 /// plus that check's `error` row.
 #[test]
-#[ignore = "pending L2: needs the Rust engine and its panicking test check (ADR 0006). \
-            Remove this once they exist; the_parity_pass_is_not_left_pending enforces that"]
 fn a_panicking_check_costs_that_check_alone() {
     assert!(
         keyless_hook_exists(),
@@ -463,8 +639,23 @@ fn a_panicking_check_costs_that_check_alone() {
     let corpus = load();
     let bin = keyless_bin();
     let probe = Engine::KeylessWith(bin.clone(), vec![(PANIC_PROBE_ENV.into(), "1".into())]);
-    let run = pass(&corpus, "panic", &Engine::Keyless(bin), &probe, &every);
+    let run = pass(
+        &corpus,
+        "panic",
+        &Engine::Keyless(bin.clone()),
+        &probe,
+        &every,
+    );
+    // Which cases reach the checks at all: a debug build aborts at the top of
+    // the check loop under this switch, so SIGABRT here means the probe ran.
+    let reach = Engine::KeylessWith(
+        bin.clone(),
+        vec![(REACH_PROBE_ENV.into(), REACH_PROBE_SITE.into())],
+    );
+    let reached = pass(&corpus, "reach", &Engine::Keyless(bin), &reach, &every);
+    let by_id: BTreeMap<&str, &Case> = corpus.cases().map(|c| (c.id.as_str(), c)).collect();
     let mut failures = Vec::new();
+    let mut with_row = 0;
     for (id, (plain, probed)) in &run.observations {
         let (errors, rest): (Vec<_>, Vec<_>) = probed.rows.iter().cloned().partition(|row| {
             row.get("check").and_then(|c| c.as_str()) == Some(PANIC_PROBE_CHECK)
@@ -474,33 +665,46 @@ fn a_panicking_check_costs_that_check_alone() {
             && plain.stdout == probed.stdout
             && plain.views == probed.views
             && plain.rows == rest;
-        if !same || errors.len() != 1 {
+        // No row is right only where the probe never ran, or where the case
+        // supplies the state directory, which is how the fail-open layer makes
+        // the decision log unwritable.
+        let ran = reached
+            .observations
+            .get(id)
+            .is_some_and(|(_, r)| r.exit == ExitClass::Signal);
+        let shaped_state = by_id
+            .get(id.as_str())
+            .is_some_and(|c| c.state_tree.is_some());
+        let rows_ok = match errors.len() {
+            1 => {
+                with_row += 1;
+                true
+            }
+            0 => !ran || shaped_state,
+            _ => false,
+        };
+        if !same || !rows_ok {
             failures.push(format!(
-                "{id}: {} error rows, same otherwise: {same}",
+                "{id}: {} error rows, probe ran: {ran}, same otherwise: {same}",
                 errors.len()
             ));
         }
     }
     assert_eq!(run.exercised.cases, corpus.len());
+    eprintln!(
+        "panic isolation: the error row on {with_row} of {} cases; the rest never reached a check \
+         or could not write a row",
+        corpus.len()
+    );
+    assert!(
+        with_row >= corpus.len() * 9 / 10,
+        "PANIC ISOLATION: the probe left its row on only {with_row} of {} cases",
+        corpus.len()
+    );
     assert!(
         failures.is_empty(),
         "PANIC ISOLATION FAILED on {} cases:\n{}",
         failures.len(),
         failures.join("\n")
     );
-}
-
-/// The two tests above are ignored only while there is nothing to run them
-/// against. The moment the verb exists, this fails until they are un-ignored.
-#[test]
-fn the_parity_pass_is_not_left_pending() {
-    if keyless_hook_exists() {
-        panic!(
-            "`keyless hook` now exists: remove #[ignore] from \
-             python_against_keyless_hook_agrees_on_every_corpus and \
-             a_panicking_check_costs_that_check_alone in tests/hook_parity.rs, and restore \
-             IGNORED_EXACTLY in scripts/verify.sh"
-        );
-    }
-    eprintln!("PENDING L2: `keyless hook` does not exist yet; the parity pass is ignored");
 }

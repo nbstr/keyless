@@ -68,6 +68,30 @@ change to the battery or to `parity_generated.py`. A third corpus of real tool
 calls, masked, is `hooks/tests/record_corpus.py`'s, and stays on the machine
 that recorded it.
 
+Until every check family is ported, the comparison covers the cases whose
+Python decision names only checks the Rust registry carries. Every other case is
+pending, never agreement: each run prints the pending count per check id and the
+pending total, and the switch to the Rust engine waits for that total to reach
+zero.
+
+The Rust hook engine (`src/hook/`, `keyless hook <event> --agent <agent>`) is
+tested in three places. Its rules run in process against test-only checks, in
+the `*_tests.rs` files beside each module. Its process boundary runs in
+`tests/hook_cli.rs`, `tests/hook_latency.rs` and `tests/panic_aborts.rs`. Its
+parser and pipeline take arbitrary payloads in `tests/hook_fuzz.rs` from a fixed
+seed, and under libFuzzer as a campaign:
+
+```console
+cd fuzz && cargo +nightly fuzz run hook_payload
+```
+
+A debug build reads two test switches, and a release build reads neither.
+`KEYLESS_TEST_PANIC` names where to panic: `keyless` and `keylessd` at the top of
+`main`, `hook-engine` inside the engine outside any check; each must end on
+`SIGABRT`. `KEYLESS_HOOK_TEST_PANICKING_CHECK=1` registers `KL-TEST-PANIC`, a
+check that always panics, ahead of every other; it must cost that check alone
+and leave one `error` row.
+
 Two guards police what this repository publishes about the person who wrote it.
 `tests/publication.rs` refuses a vault, item, account or service name that is
 not an allowlisted decoy, any prose that makes a claim about the machine it was

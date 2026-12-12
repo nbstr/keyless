@@ -92,13 +92,11 @@ fi
 
 # Measured on macOS 2026-08-21: 714 passed, 15 ignored. Set below the measured
 # count, per above. The ignored figure is asserted EXACTLY -- it counts the
-# Proton live suite, which needs a real account, and the two hook-parity tests
-# that wait on `keyless hook` (ADR 0006), and nothing else. An eighteenth means
-# a test went quiet. `the_parity_pass_is_not_left_pending` fails the day the verb
-# exists, and this figure goes back to 15 with those two un-ignored.
+# Proton live suite, which needs a real account, and nothing else. A sixteenth
+# means a test went quiet.
 case "$(uname -s)" in
-  Darwin) TEST_FLOOR=480; IGNORED_EXACTLY=17 ;;
-  Linux)  TEST_FLOOR=420; IGNORED_EXACTLY=17 ;;
+  Darwin) TEST_FLOOR=480; IGNORED_EXACTLY=15 ;;
+  Linux)  TEST_FLOOR=420; IGNORED_EXACTLY=15 ;;
   *)      echo "unknown platform $(uname -s); no floors are recorded for it." >&2; exit 1 ;;
 esac
 HOOK_CHECK_FLOOR=500

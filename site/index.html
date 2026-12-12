@@ -1095,11 +1095,11 @@ html{scroll-behavior:smooth}
           <div class="hr"></div>
           <div class="lbl">observed, not quoted</div>
           <ul class="rows gap-s">
-            <li><span class="k">cargo test</span><span class="lbl g">464 passed, 0 failed, 15 ignored</span></li>
+            <li><span class="k">cargo test</span><span class="lbl g">all pass, the documented ignored ones aside</span></li>
             <li><span class="k">cargo fmt --check</span><span class="lbl g">exit 0 — zero bytes out</span></li>
-            <li><span class="k">hooks/tests/run.py</span><span class="lbl g">613 checks, all green</span></li>
-            <li><span class="k">hooks/tests/mutate.py</span><span class="lbl g">41 / 41 mutations caught</span></li>
-            <li><span class="k">packages in the lock file</span><span class="lbl">24</span></li>
+            <li><span class="k">hooks/tests/run.py</span><span class="lbl g">every check green</span></li>
+            <li><span class="k">hooks/tests/mutate.py</span><span class="lbl g">every mutation caught</span></li>
+            <li><span class="k">dependencies</span><span class="lbl">each justified in the development guide</span></li>
             <li><span class="k">values printed, ever</span><span class="lbl">0</span></li>
           </ul>
           <p class="micro gap-l">
@@ -1111,8 +1111,8 @@ html{scroll-behavior:smooth}
     </div>
 
     <p class="caveat reveal">
-      The 15 ignored tests are the entire live Proton Pass suite, which needs a real account &mdash; CI
-      asserts <b>ignored == 15</b> precisely so that stays visible rather than quietly drifting.
+      The ignored tests are the entire live Proton Pass suite, which needs a real account &mdash; the
+      gate asserts their <b>exact count</b> precisely so that stays visible rather than quietly drifting.
       &nbsp;&middot;&nbsp; There is no telemetry, and a test scans the binary for endpoint strings to keep
       it that way.
     </p>
