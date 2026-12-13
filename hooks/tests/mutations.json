@@ -688,7 +688,7 @@
  {
   "id": "M100-tee-admitted-as-a-reader",
   "why": "Admits `tee` to the closed reader set. `tee ~/.config/keyless/hooks.json <<< '{}'` then reads as a permitted read of the guard file instead of the write it is, which is exactly the KL-FILE non-reader trap this check reuses the shape of.",
-  "file": "keyless_hooks/checks/switch.py",
+  "file": "keyless_hooks/statement_writes.py",
   "find": "\"egrep\", \"fgrep\", \"rg\",",
   "replace": "\"egrep\", \"fgrep\", \"tee\","
  },
@@ -702,14 +702,14 @@
  {
   "id": "M102-cd-not-followed",
   "why": "Stops following `cd`/`pushd` through the command, so `cd ~/.config/keyless && echo '{}' > hooks.json` resolves `hooks.json` against the payload's own cwd and the write to the live guard file passes.",
-  "file": "keyless_hooks/checks/switch.py",
+  "file": "keyless_hooks/checks/switch_guardfile.py",
   "find": "        if moved is not None:\n            cwd = moved\n            continue",
   "replace": "        if moved is not None:\n            continue"
  },
  {
   "id": "M103-guard-directory-ignored",
   "why": "Drops the directory rule, so a recursive copy into `~/.config/keyless/`, a rename of it or a recursive delete of it rewrites every guard file without ever naming one.",
-  "file": "keyless_hooks/checks/switch.py",
+  "file": "keyless_hooks/checks/switch_guardfile.py",
   "find": "    dirs = {os.path.dirname(target) for target in targets}",
   "replace": "    dirs = set()"
  },
@@ -730,7 +730,7 @@
  {
   "id": "M106-find-always-a-reader",
   "why": "Treats `find` as a reader even with `-delete` or `-exec`, so a find over the guard directory deletes every guard file unrefused.",
-  "file": "keyless_hooks/checks/switch.py",
+  "file": "keyless_hooks/statement_writes.py",
   "find": "        return \"-delete\" not in tokens(stmt) and not delegated_head(stmt)",
   "replace": "        return True"
  },
@@ -1681,9 +1681,9 @@
  },
  {
   "id": "M177-settings-executed-texts-unread",
-  "why": "Drops the texts the shell will run from a heredoc fed to a shell. A write to the user settings file inside `bash <<EOF` is then never seen, and that row goes silent.",
-  "file": "keyless_hooks/checks/switch_settings.py",
-  "find": "    texts.extend((text, text) for text in command_texts(cmd, shells))\n",
+  "why": "Drops the texts the shell will run from a heredoc fed to a shell, for both KL-SWITCH arms. A write to the user settings file, or to `hooks.json`, inside `bash <<EOF` is then never seen, and those rows go silent.",
+  "file": "keyless_hooks/statement_writes.py",
+  "find": "    out.extend((text, text) for text in command_texts(cmd, shells))\n",
   "replace": ""
  },
  {
@@ -1702,17 +1702,17 @@
  },
  {
   "id": "M180-settings-interpreter-naming-is-a-write",
-  "why": "Judges every interpreter statement naming a settings file as a write again, which is the live false positive: `python3 -I -c 'json.load(open(...))'` and every other read form red.",
+  "why": "Judges every interpreter statement naming a protected file as a write again, which is the live false positive in both arms: `python3 -I -c 'json.load(open(...))'` on a settings file or on `hooks.json`, and every other interpreter read form, red.",
   "file": "keyless_hooks/statement_writes.py",
-  "find": "            return self.program.writes(_namer(cand, path, cwd, explicit))\n",
+  "find": "            return self.program.writes(_namer(cand, path, cwd, protected))\n",
   "replace": "            return True\n"
  },
  {
   "id": "M181-settings-foreign-payload-read-as-shell",
   "why": "Re-reads a Python, Perl or Node payload as shell command lines. Words of the program become statement heads that are not readers, and read programs red as writes.",
-  "file": "keyless_hooks/checks/switch_settings.py",
-  "find": "    shells = frozenset(h for h in cfg.interpreters if not is_foreign(h))\n",
-  "replace": "    shells = cfg.interpreters\n"
+  "file": "keyless_hooks/statement_writes.py",
+  "find": "    shells = frozenset(h for h in interpreters if not is_foreign(h))\n",
+  "replace": "    shells = interpreters\n"
  },
  {
   "id": "M182-settings-fallback-unwired",
@@ -2105,5 +2105,131 @@
   "file": "keyless_hooks/statement_writes.py",
   "find": "        if verdict is not None:\n            return verdict\n",
   "replace": "        if verdict is not None and self.program is None:\n            return verdict\n"
+ },
+ {
+  "id": "M240-guardfile-naming-is-a-write",
+  "why": "Judges every statement naming a guard file as a write, whatever its operator, which is the false positive this arm shipped with. `python3 -c 'json.load(open(...hooks.json))'`, `sed -n`, `dd if=`, `cp` from the file and every other read form red.",
+  "file": "keyless_hooks/checks/switch_guardfile.py",
+  "find": "                if stmt.writes(cand, start, path or None, cwd, protected):\n",
+  "replace": "                if True:\n"
+ },
+ {
+  "id": "M241-guardfile-directory-naming-is-a-write",
+  "why": "Judges every statement naming the guard directory as a write: `cp -r ~/.config/keyless /tmp/x`, `rsync` from it and a Python `os.listdir` of it red.",
+  "file": "keyless_hooks/checks/switch_guardfile.py",
+  "find": "                if stmt.writes(cand, start, directory, cwd, protected):\n",
+  "replace": "                if True:\n"
+ },
+ {
+  "id": "M242-guardfile-pieces-fallback-unwired",
+  "why": "Drops the judgment of a program that spells a guard file only in pieces. `(Path.home() / '.config' / 'keyless' / 'hooks.json').write_text(...)`, `os.path.join(...)` and a `homedir() + '/.config/keyless/hooks.json'` write go silent.",
+  "file": "keyless_hooks/checks/switch_guardfile.py",
+  "find": "        if stmt.program is not None and not judged and \\\n",
+  "replace": "        if False and \\\n"
+ },
+ {
+  "id": "M243-guardfile-fallback-ignores-a-judged-operand",
+  "why": "Runs the pieces fallback even when an operand already named the guard file whole and was judged a read. `python3 -m json.tool <hooks.json>` is an unknown module to the fallback and reds as a write.",
+  "file": "keyless_hooks/checks/switch_guardfile.py",
+  "find": "        if stmt.program is not None and not judged and \\\n",
+  "replace": "        if stmt.program is not None and \\\n"
+ },
+ {
+  "id": "M244-guardfile-override-variable-not-a-needle",
+  "why": "Drops `KEYLESS_HOOKS_CONFIG` and `KEYLESS_CONFIG` from the needles. A program writing `os.environ['KEYLESS_HOOKS_CONFIG']` never spells lowercase `keyless`, so the scan never starts and the write goes silent.",
+  "file": "keyless_hooks/checks/switch_guardfile.py",
+  "find": "    needles.update(_GUARD_ENV)\n",
+  "replace": ""
+ },
+ {
+  "id": "M245-guardfile-override-variable-not-spelled",
+  "why": "Stops counting an override variable as a guard file spelled. The scan starts, but the program writing `os.environ['KEYLESS_HOOKS_CONFIG']` is never judged and goes silent.",
+  "file": "keyless_hooks/checks/switch_guardfile.py",
+  "find": "    if any(name in flat for name in _GUARD_ENV):\n        return True\n",
+  "replace": "    if False:\n        return True\n"
+ },
+ {
+  "id": "M246-guardfile-directory-pieces-not-spelled",
+  "why": "Stops counting `.config` + `keyless` as the guard directory spelled. `shutil.rmtree(Path.home() / '.config' / 'keyless')` goes silent.",
+  "file": "keyless_hooks/checks/switch_guardfile.py",
+  "find": "                or os.path.basename(os.path.dirname(parent)) in flat):\n",
+  "replace": "                or False):\n"
+ },
+ {
+  "id": "M247-guardfile-directory-not-protected",
+  "why": "Drops the guard directory from what a program's string may name. A program deleting the directory through a constant it builds in pieces is no longer a write of a guard file.",
+  "file": "keyless_hooks/checks/switch_guardfile.py",
+  "find": "        return (path in targets or path in dirs\n",
+  "replace": "        return (path in targets\n"
+ },
+ {
+  "id": "M248-guardfile-views-unshared",
+  "why": "Reads the guard arm through the command as written only: an assignment resolved (`F=...hooks.json; echo x > $F`), a substitution, and a here-document fed to a shell (`bash <<EOF ... > hooks.json`) go silent.",
+  "file": "keyless_hooks/checks/switch_guardfile.py",
+  "find": "    for text, raw in views(cmd, base, cfg.interpreters):\n",
+  "replace": "    for text, raw in [(base, cmd)]:\n"
+ },
+ {
+  "id": "M249-guardfile-arm-unwired",
+  "why": "Unwires the guard-file shell scan from KL-SWITCH. Every shell write to `hooks.json`, `config.json` and `.keyless-hooks.json` goes silent.",
+  "file": "keyless_hooks/checks/switch.py",
+  "find": "    hit = switch_guardfile.shell_write_hit(cmd, flat, base, payload, cfg)\n",
+  "replace": "    hit = None\n"
+ },
+ {
+  "id": "M250-guardfile-shell-reads-advice-dropped",
+  "why": "Drops the shell read forms from the guard-file shell refusal. A session refused a write is no longer told which interpreter read passes.",
+  "file": "keyless_hooks/checks/switch.py",
+  "find": "        + (_SHELL_READS if kind == \"shell-write\" else \"\"))\n",
+  "replace": "        )\n"
+ },
+ {
+  "id": "M251-declarations-shell-reads-advice-dropped",
+  "why": "Drops the shell read forms from the `config.json` shell refusal.",
+  "file": "keyless_hooks/checks/switch.py",
+  "find": "    % CHECK) + _DECLARE_ROUTE + _SHELL_READS\n",
+  "replace": "    % CHECK) + _DECLARE_ROUTE\n"
+ },
+ {
+  "id": "M252-redirect-onto-a-protected-file-ignored",
+  "why": "Ignores a redirect onto the operand. `echo '{}' > <hooks.json>` is then judged by `echo`, a reader, and goes silent; the settings arm's redirect rows go with it.",
+  "file": "keyless_hooks/statement_writes.py",
+  "find": "        if cand in self.redirected or self.computed:\n            return True\n",
+  "replace": "        if False:\n            return True\n"
+ },
+ {
+  "id": "M253-redirect-onto-a-substitution-not-a-write",
+  "why": "Drops the rule that a redirect onto a command substitution writes every protected file the statement names. `echo x > $(echo <hooks.json>)` and its backtick and double-quoted spellings go silent.",
+  "file": "keyless_hooks/statement_writes.py",
+  "find": "        if cand in self.redirected or self.computed:\n",
+  "replace": "        if cand in self.redirected:\n"
+ },
+ {
+  "id": "M254-substitution-body-not-the-redirect-target",
+  "why": "Stops carrying a computed redirect into the substitution body the statement scan cuts off. `echo x > $(echo <hooks.json>)` names the file only in that body, and goes silent.",
+  "file": "keyless_hooks/statement_writes.py",
+  "find": "            out[index].computed = True\n",
+  "replace": "            pass\n"
+ },
+ {
+  "id": "M255-quoted-substitution-target-unread",
+  "why": "Stops reading the words of a quoted substitution a redirect writes onto. `echo x > \"$(echo <hooks.json>)\"` is one quoted word with spaces, which the operand walk reads as prose, and goes silent.",
+  "file": "keyless_hooks/statement_writes.py",
+  "find": "        if self.computed:\n            # A quoted",
+  "replace": "        if False:\n            # A quoted"
+ },
+ {
+  "id": "M257-refusal-names-a-retired-verb",
+  "why": "Points the guard-file refusal back at `keyless ls`, a verb the CLI answers with a pointer elsewhere and a non-zero exit.",
+  "file": "keyless_hooks/checks/switch.py",
+  "find": "configured, and `keyless items` and `keyless doctor` report it.",
+  "replace": "configured, and `keyless ls` and `keyless doctor` report it."
+ },
+ {
+  "id": "M256-substitution-bodies-read-unquoted",
+  "why": "Reads every back-quoted span as a command again, including those inside single quotes. Prose naming a guard file as markdown code, `printf '%s\\n' 'it reads `~/.config/keyless/hooks.json` first' > /tmp/x`, reds as a write in both KL-SWITCH arms.",
+  "file": "keyless_hooks/statement_writes.py",
+  "find": "    out.extend((text, text) for text in command_texts(cmd, shells))\n",
+  "replace": "    out.extend((text, text) for text in command_texts(cmd, shells))\n    out.extend((text, cmd) for text in __import__('keyless_hooks.shellview', fromlist=['x']).substitution_payloads(base))\n"
  }
 ]

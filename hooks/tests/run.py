@@ -29,6 +29,7 @@ import test_publication  # noqa: E402
 import test_script_indirection  # noqa: E402
 import test_shell_grammar  # noqa: E402
 import test_switch  # noqa: E402
+import test_switch_guardfile_programs  # noqa: E402
 import test_switch_settings  # noqa: E402
 import test_switch_settings_programs  # noqa: E402
 
@@ -51,6 +52,7 @@ MIN_CHECKS = {
     "test_script_indirection": 50,
     "test_shell_grammar": 40,
     "test_switch": 40,
+    "test_switch_guardfile_programs": 400,
     "test_switch_settings": 150,
     "test_switch_settings_programs": 120,
 }
@@ -61,6 +63,7 @@ def main():
     layers = [test_contract, test_false_positive, test_failopen,
               test_adversarial, test_shell_grammar, test_daemon_advice,
               test_install, test_publication, test_switch,
+              test_switch_guardfile_programs,
               test_switch_settings, test_switch_settings_programs,
               test_mutate,
               test_no_value_reaches_a_transcript, test_script_indirection,
