@@ -89,6 +89,36 @@ GATE_SCRIPTS_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 #       cache. Upgrade trigger: a cold first gate past 5 minutes, or gate caches
 #       together past 100 GB.
 #
+# THE REGISTRY IS SHARED, AND EVERY CHANGE TO IT IS SERIALISED. Every copy is a
+# linked worktree, so every copy is an entry in the clone's ONE `.git/worktrees/`
+# -- named `tree`, `tree1`, ... after the copy's directory. Choosing that name is
+# safe, because git creates the entry with `mkdir` and takes the next number when
+# it exists. What is not safe is everything around it (#152):
+#
+#   `git worktree add` reads EVERY entry before adding its own, and git writes an
+#   entry's files with an open-then-write, not a rename. In the instant between
+#   the two, another entry's `commondir` exists and is empty, and an add that
+#   reads it dies: `fatal: failed to read .git/worktrees/tree/commondir:
+#   Undefined error: 0`. An add that reads an entry a concurrent `worktree
+#   remove` or `prune` is deleting dies too, on `Invalid path`. Measured with
+#   three loops of plain `git worktree add`/`remove` in a scratch clone, no gate
+#   involved: 4 failures in 1200 adds. Two first gates in two new worktrees hit
+#   it as two adds; every gate's prune widens it.
+#
+#   So the gate's registry work -- the prune, retiring the old copy, clearing a
+#   half-made copy, and the add -- runs under one lock per CLONE, on fd 8, in
+#   `<common git dir>/keyless-staged-gate.lock`. It is held for the seconds that
+#   work takes and never for the build, so worktrees still gate in parallel.
+#   Giving each copy a unique name would not help: the add reads every entry,
+#   whatever its own is called. The lock file is never deleted, because deleting
+#   a flock file lets a newcomer lock a fresh inode while a holder keeps the old.
+#
+#   A `git worktree add` or `prune` from OUTSIDE any gate -- a lane being made or
+#   removed -- takes no lock of ours, and git has none to take. The add is
+#   retried for that: a failed add has written nothing, and the window it lost to
+#   lasts microseconds, so a persistent failure still fails every attempt and is
+#   reported in git's own words.
+#
 # The copy is checked out DETACHED, on a commit no ref points at, and is never
 # a ref itself. tests/publication.rs walks the published refs and its own HEAD,
 # never another worktree's HEAD, so one lane's staged and unpublished tree can
@@ -131,6 +161,59 @@ take_gate_lock() {
     return 1
   fi
   echo $$ > "$gate/holder"
+}
+
+# GATE_REGISTRY_WAIT_SECS -- how long a gate waits for another gate's registry
+# work. That work is a prune and, once per worktree, an add: seconds. Retiring
+# the old copy deletes its build cache and happens once per clone.
+GATE_REGISTRY_WAIT_SECS="${KEYLESS_GATE_REGISTRY_WAIT_SECS:-600}"
+
+# take_registry_lock <common git dir> -- hold the clone's worktree-registry lock
+# on fd 8 until release_registry_lock. Waits, and says so, when another gate
+# holds it.
+take_registry_lock() {
+  local lock="$1/keyless-staged-gate.lock"
+  local helper="$GATE_SCRIPTS_DIR/gate_lock.py"
+  exec 8>> "$lock" || { fail "could not open $lock"; return 1; }
+  python3 -I "$helper" --fd 8 try
+  local code=$?
+  if [ "$code" -eq 1 ]; then
+    printf '  %swaiting for the worktree registry, held by another gate (%s), up to %ss%s\n' \
+      "$DIM" "$lock" "$GATE_REGISTRY_WAIT_SECS" "$OFF"
+    python3 -I "$helper" --fd 8 wait "$GATE_REGISTRY_WAIT_SECS"
+    code=$?
+    if [ "$code" -eq 2 ]; then
+      exec 8>&-
+      fail "another gate held the worktree registry ($lock) for ${GATE_REGISTRY_WAIT_SECS}s, so nothing was gated"
+      return 1
+    fi
+  fi
+  if [ "$code" -ne 0 ]; then
+    exec 8>&-
+    fail "could not take the worktree registry lock on $lock (gate_lock.py exit $code)"
+    return 1
+  fi
+}
+
+release_registry_lock() { exec 8>&-; }
+
+# GATE_REGISTER_ATTEMPTS -- how many times the add is tried. Each retry is for a
+# registry change from outside the gates; see the header.
+GATE_REGISTER_ATTEMPTS=3
+
+# register_copy <work> <commit> -- make the copy a linked worktree at <commit>.
+# Called under the registry lock.
+register_copy() {
+  local work="$1" commit="$2" attempt
+  for ((attempt = 1; attempt <= GATE_REGISTER_ATTEMPTS; attempt++)); do
+    git -c advice.detachedHead=false worktree add --detach --quiet "$work" "$commit" \
+      && return 0
+    [ "$attempt" -lt "$GATE_REGISTER_ATTEMPTS" ] || break
+    echo "attempt $attempt of $GATE_REGISTER_ATTEMPTS failed; retrying"
+    rm -rf "$work"
+    sleep 1
+  done
+  return 1
 }
 
 # retire_legacy_gate <common git dir> -- remove the one-per-clone copy that
@@ -219,11 +302,6 @@ gate_staged_tree() {
   mkdir -p "$gate" || { fail "could not create $gate"; return 1; }
   take_gate_lock "$gate" || return 1
 
-  # The registrations of copies whose worktree has been removed. Only entries
-  # whose directory is already gone are touched.
-  git worktree prune > /dev/null 2>&1
-  retire_legacy_gate "$common"
-
   # A real commit object, because the suite reads history and a tree alone
   # cannot be checked out. The identity is fixed here rather than read from the
   # developer's configuration: this object is scaffolding for one gate run, it
@@ -242,6 +320,15 @@ gate_staged_tree() {
     return 1
   fi
 
+  # Everything that reads or writes the clone's shared `.git/worktrees/`, under
+  # the clone's registry lock; see the header.
+  take_registry_lock "$common" || return 1
+
+  # The registrations of copies whose worktree has been removed. Only entries
+  # whose directory is already gone are touched.
+  git worktree prune > /dev/null 2>&1
+  retire_legacy_gate "$common"
+
   # A copy left half-made by a killed run is a checkout of a commit and nobody's
   # work, so it can simply go.
   if [ -e "$work" ] && ! git -C "$work" rev-parse --git-dir > /dev/null 2>&1; then
@@ -249,15 +336,22 @@ gate_staged_tree() {
     git worktree prune > /dev/null 2>&1
   fi
 
-  local placed=0
-  if [ -d "$work" ]; then
-    git -c advice.detachedHead=false -C "$work" checkout --detach --force --quiet "$commit" \
-      && git -C "$work" clean -qfdx \
-      && placed=1
-  else
-    git -c advice.detachedHead=false worktree add --detach --quiet "$work" "$commit" \
-      && placed=1
-  fi > "$log" 2>&1
+  local placed=0 fresh=0
+  if [ ! -d "$work" ]; then
+    fresh=1
+    register_copy "$work" "$commit" > "$log" 2>&1 && placed=1
+  fi
+  release_registry_lock
+
+  # Moving an existing copy reads its own entry and nobody else's, so it runs
+  # outside the registry lock.
+  if [ "$fresh" -eq 0 ]; then
+    {
+      git -c advice.detachedHead=false -C "$work" checkout --detach --force --quiet "$commit" \
+        && git -C "$work" clean -qfdx \
+        && placed=1
+    } > "$log" 2>&1
+  fi
   if [ "$placed" -ne 1 ]; then
     fail "could not materialise the staged tree in $work"
     cat "$log"
