@@ -69,6 +69,7 @@ mod tests {
     use std::path::{Path, PathBuf};
 
     use super::report_paths;
+    use crate::cmd::doctor::tests::flat;
     use crate::cmd::status::Style;
     use crate::paths::Resolution;
 
@@ -99,23 +100,23 @@ mod tests {
         );
         assert!(text.contains("PATHS"), "{text}");
         assert!(
-            text.contains("/x/keyless/hooks.json, set by $XDG_CONFIG_HOME"),
+            flat(&text).contains("/x/keyless/hooks.json, set by $XDG_CONFIG_HOME"),
             "{text}"
         );
         assert!(
-            text.contains("/x/keyless/config.json, set by $XDG_CONFIG_HOME"),
+            flat(&text).contains("/x/keyless/config.json, set by $XDG_CONFIG_HOME"),
             "{text}"
         );
         assert!(
-            text.contains("/cc/settings.json, set by $CLAUDE_CONFIG_DIR"),
+            flat(&text).contains("/cc/settings.json, set by $CLAUDE_CONFIG_DIR"),
             "{text}"
         );
         assert!(
-            text.contains("/h/.local/state/keyless/hook-decisions.jsonl, under $HOME"),
+            flat(&text).contains("/h/.local/state/keyless/hook-decisions.jsonl, under $HOME"),
             "{text}"
         );
         assert!(
-            text.contains("/h/.local/state/keyless/setup-receipt.json, under $HOME"),
+            flat(&text).contains("/h/.local/state/keyless/setup-receipt.json, under $HOME"),
             "{text}"
         );
     }
@@ -124,11 +125,11 @@ mod tests {
     fn the_flag_and_the_fallbacks_are_named_too() {
         let text = report(&[], Some("/f"));
         assert!(
-            text.contains("/f/settings.json, set by --claude-dir"),
+            flat(&text).contains("/f/settings.json, set by --claude-dir"),
             "{text}"
         );
         assert!(
-            text.contains("/pw/.config/keyless/config.json, under the home directory"),
+            flat(&text).contains("/pw/.config/keyless/config.json, under the home directory"),
             "{text}"
         );
     }

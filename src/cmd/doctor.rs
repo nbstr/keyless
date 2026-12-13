@@ -194,7 +194,13 @@ pub fn doctor(request: &DoctorRequest<'_>, out: &mut dyn Write) -> io::Result<i3
     if let Some(resolved) = resolution {
         report_paths(resolved, style, out)?;
     }
-    problems += report_build(freshness, checkout, style, out)?;
+    problems += report_build(
+        freshness,
+        checkout,
+        crate::freshness::source_dir(),
+        style,
+        out,
+    )?;
 
     if !notes.is_empty() {
         heading(out, style, "NOTES")?;
@@ -708,8 +714,11 @@ mod tests {
         for probe in [false, true] {
             let (text, code) = report(&load, Registry::new(vec![Box::new(Healthy)]), probe);
             assert!(text.contains("SCOPE"), "{text}");
-            assert!(text.contains("not checked, and never will be"), "{text}");
-            assert!(text.contains("WHOSE it is"), "{text}");
+            assert!(
+                flat(&text).contains("not checked, and never will be"),
+                "{text}"
+            );
+            assert!(flat(&text).contains("WHOSE it is"), "{text}");
             // Never counted as a problem: it is a standing boundary, not a
             // finding, and a health command that always exits 1 gets ignored.
             assert_eq!(code, 0, "the boundary was counted as a problem: {text}");
@@ -735,16 +744,19 @@ mod tests {
         // only by people who had already gone looking elsewhere.
         let load = loaded(r#"{"secrets":{"DECOY":{}}}"#);
         let (unprobed, _) = report(&load, Registry::new(vec![Box::new(Healthy)]), false);
-        assert!(unprobed.contains("not probed"), "{unprobed}");
+        assert!(flat(&unprobed).contains("not probed"), "{unprobed}");
         assert!(unprobed.contains("--probe"), "{unprobed}");
         // The cost, so the reader can tell why it is not the default rather than
         // concluding the default is simply lazy.
-        assert!(unprobed.contains("READS each credential"), "{unprobed}");
+        assert!(
+            flat(&unprobed).contains("READS each credential"),
+            "{unprobed}"
+        );
 
         // And the line is absent when the names WERE probed, so it can never
         // describe a report that does not match it.
         let (probed, _) = report(&load, Registry::new(vec![Box::new(Healthy)]), true);
-        assert!(!probed.contains("not probed"), "{probed}");
+        assert!(!flat(&probed).contains("not probed"), "{probed}");
     }
 
     #[test]
@@ -889,7 +901,7 @@ mod tests {
             &Freshness::Current,
             &[],
         );
-        assert!(intact.contains("chain intact"), "{intact}");
+        assert!(flat(&intact).contains("chain intact"), "{intact}");
         assert_eq!(code, 0, "an intact log must not be a problem: {intact}");
 
         let raw = std::fs::read_to_string(&log_path).expect("read");
@@ -906,11 +918,11 @@ mod tests {
             &[],
         );
         assert!(
-            text.contains("truncated or replaced"),
+            flat(&text).contains("truncated or replaced"),
             "a log with its last row removed was not reported: {text}"
         );
         assert!(
-            !text.contains("chain intact"),
+            !flat(&text).contains("chain intact"),
             "a truncated log must not also be described as intact: {text}"
         );
         assert_eq!(code, 1, "{text}");
@@ -934,9 +946,9 @@ mod tests {
             super::report_audit(&AuditLog::new(path), Style::PLAIN, &mut out).expect("report");
         let text = String::from_utf8(out).expect("utf-8");
         assert_eq!(problems, 0, "a torn line is not a problem: {text}");
-        assert!(text.contains("4 rows, chain intact"), "{text}");
+        assert!(flat(&text).contains("4 rows, chain intact"), "{text}");
         assert!(
-            text.contains("torn lines: 1, at line 2, written before audit schema v2"),
+            flat(&text).contains("torn lines: 1, at line 2, written before audit schema v2"),
             "the torn line was not named: {text}"
         );
     }

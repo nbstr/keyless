@@ -124,6 +124,17 @@ pub const NEIGHBOUR_DECOY: &str = "decoy-Nb42-the-name-nobody-asked-for-0303";
 /// What the vendor CLIs' output masking substitutes for a value.
 pub const CONCEALED: &str = "<concealed by Proton Pass>";
 
+/// A rendered report with every run of whitespace collapsed to one space.
+///
+/// `keyless doctor`, `setup` and `init` wrap a row's detail and its action line
+/// to a fixed column budget, on word boundaries, and a long word (a path) moves
+/// the wrap point. A phrase asserted on the raw output therefore passes or fails
+/// with the length of whatever path shares its line (#155). Assert a phrase on
+/// this; assert a column or a line structure on the raw text.
+pub fn flat(text: &str) -> String {
+    text.split_whitespace().collect::<Vec<_>>().join(" ")
+}
+
 /// A fresh, empty directory for one test.
 pub fn scratch(tag: &str) -> PathBuf {
     let mut path = std::env::temp_dir();
