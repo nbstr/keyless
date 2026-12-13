@@ -1212,7 +1212,7 @@
  },
  {
   "id": "MR1-every-head-runs-elsewhere",
-  "why": "REMOTE_FS is the WITHHOLDING set. Widening it to every head stops a glob being expanded anywhere, so `cat .n*` opens `.npmrc` with this check silent. tests/test_false_positive.py's FILE_TRUE_POSITIVES_REGEX_CWD is what must red, every row of it: this is the widest of the five and it silences the local-interpreter deny half wholesale.",
+  "why": "REMOTE_FS is the WITHHOLDING set. Widening it to every head stops a glob being expanded anywhere, so `cat .n*` opens `.npmrc` with this check silent. tests/test_false_positive_file.py's FILE_TRUE_POSITIVES_REGEX_CWD is what must red, every row of it: this is the widest of the five and it silences the local-interpreter deny half wholesale.",
   "file": "keyless_hooks/checks/file_read.py",
   "find": "        remote_fs = head in REMOTE_FS",
   "replace": "        remote_fs = True"

@@ -94,10 +94,10 @@ _NAME_KEYED = frozenset(["named_credential"])
 # The plainest value `fingerprint` accepts, and the one the refusal shows. ONE
 # character repeated has exactly one distinct character, so it sits under
 # `_MIN_DISTINCT` whatever that floor is set to and the example cannot go stale
-# against the predicate it illustrates. `tests/test_false_positive.py` drives
-# both halves — that the refusal still names it, and that the scanner still
-# accepts it — because a remedy printed in prose and a predicate in code are two
-# things that can disagree in silence.
+# against the predicate it illustrates. `tests/test_false_positive_assign.py`
+# drives both halves — that the refusal still names it, and that the scanner
+# still accepts it — because a remedy printed in prose and a predicate in code
+# are two things that can disagree in silence.
 _PLAINEST = "z" * 12
 
 

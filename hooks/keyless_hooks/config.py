@@ -229,8 +229,8 @@ DEFAULT_VAULT_VERBS = [
     # token create` each print a token once, and neither is a bootstrap an
     # agent needs. `signin` prints a session token when the app integration is
     # off and is left open as the store's own bootstrap — a named gap, see
-    # `tests/test_false_positive.py`. `item list`, `vault list`, `vault get`
-    # and `run` print no value.
+    # `tests/test_false_positive_vault.py`. `item list`, `vault list`,
+    # `vault get` and `run` print no value.
     ["op", r"^(read|inject)\b", "", None],
     ["op", r"^item\s+get\b", "", None],
     ["op", r"^document\s+get\b", "", None],

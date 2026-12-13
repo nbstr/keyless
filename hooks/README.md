@@ -688,7 +688,7 @@ Measured on Claude Code 2.1.223, not inferred:
   A member path, a call, an expression ending on `(`, `,` or `)`, a value spelled
   as an environment-variable NAME (`AWS_SECRET_ACCESS_KEY=STORE_KEY_NAME`), and a
   run-time `$( … )` are withheld before that point, each with a false-positive row
-  driving it in `tests/test_false_positive.py`.
+  driving it in `tests/test_false_positive_write.py`.
 
   The marker is at the head of `checks/literal_write.py` with its ceiling — only
   the name-keyed rule loses the edit, vendor and positional findings are

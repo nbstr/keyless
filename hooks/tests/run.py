@@ -26,7 +26,11 @@ import test_contract_vault  # noqa: E402
 import test_contract_write  # noqa: E402
 import test_daemon_advice  # noqa: E402
 import test_failopen  # noqa: E402
-import test_false_positive  # noqa: E402
+import test_false_positive_assign  # noqa: E402
+import test_false_positive_env  # noqa: E402
+import test_false_positive_file  # noqa: E402
+import test_false_positive_vault  # noqa: E402
+import test_false_positive_write  # noqa: E402
 import test_fingerprint  # noqa: E402
 import test_guard_grammar  # noqa: E402
 import test_install  # noqa: E402
@@ -61,7 +65,19 @@ MIN_CHECKS = {
     "test_contract_vault": 102,
     "test_contract_write": 76,
     "test_fingerprint": 55,
-    "test_false_positive": 120,
+    # The false-positive layer is five modules now, and each floor below is
+    # its own module's runtime assertion count scaled by the fraction the
+    # single-module floor used — so none of them is a round number somebody
+    # picked, and all five stay deliberately well under, like every other
+    # entry here. Write down neither term of that fraction: a ratio of two
+    # measured counts is a census claim, and a count copied in beside a
+    # floor reads as checked long after the next case has moved it. The
+    # floors are the only figures this block carries.
+    "test_false_positive_vault": 34,
+    "test_false_positive_file": 23,
+    "test_false_positive_env": 6,
+    "test_false_positive_assign": 20,
+    "test_false_positive_write": 38,
     "test_failopen": 60,
     "test_guard_grammar": 100,
     "test_adversarial": 60,
@@ -88,7 +104,12 @@ def main():
               test_contract_env, test_contract_write,
               test_contract_heredoc, test_fingerprint,
               test_contract_dest, test_contract,
-              test_false_positive, test_failopen,
+              # the five false-positive modules, in the order the single
+              # module ran them
+              test_false_positive_vault, test_false_positive_file,
+              test_false_positive_env, test_false_positive_assign,
+              test_false_positive_write,
+              test_failopen,
               test_adversarial, test_shell_grammar, test_guard_grammar,
               test_daemon_advice,
               test_install, test_publication, test_switch,
