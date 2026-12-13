@@ -1,20 +1,6 @@
 use super::*;
 
 #[test]
-fn arithmetic_ends_only_on_a_genuine_double_close() {
-    assert_eq!(arithmetic_end("$((1+2)) x", 0), 8);
-    assert_eq!(arithmetic_end("((a))", 0), 5);
-    assert_eq!(
-        arithmetic_end("$((x) y)", 0),
-        0,
-        "a subshell in a substitution"
-    );
-    assert_eq!(arithmetic_end("$((", 0), 0, "unterminated");
-    assert_eq!(arithmetic_end("x $((1))", 2), 8);
-    assert_eq!(arithmetic_end("x", 9), 0);
-}
-
-#[test]
 fn in_is_not_a_keyword_and_do_is() {
     assert_eq!(
         statements("for w in pass fail; do echo $w; done"),
@@ -68,4 +54,21 @@ fn statement_spans_are_byte_offsets() {
     assert_eq!(statement_spans("é; cat x"), vec![(0, 2), (4, 9)]);
     assert_eq!(separator_positions("   "), Vec::<usize>::new());
     assert_eq!(separator_positions("a && b"), vec![0, 4]);
+}
+
+#[test]
+fn every_other_reading_of_a_head_is_a_statement_of_its_own() {
+    assert_eq!(
+        statements("sudo --frob x zz rd"),
+        vec!["sudo --frob x zz rd", "zz rd"]
+    );
+    assert_eq!(
+        statements("sudo -Z x -Z y cat; ls"),
+        vec!["sudo -Z x -Z y cat", "y cat", "cat", "ls"]
+    );
+}
+
+#[test]
+fn a_reading_headed_where_the_primary_is_adds_no_statement() {
+    assert_eq!(statements("timeout -5 1 cat"), vec!["timeout -5 1 cat"]);
 }

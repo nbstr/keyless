@@ -99,8 +99,8 @@ fn dump_position(code: &str, lang: &str) -> Option<String> {
 /// `bash`, which this gate does not read.
 pub fn interpreter_dump(cmd: &str, cfg: &Config) -> Option<Opinion> {
     let interpreters: Vec<&str> = cfg.interpreters.iter().filter_map(Value::as_str).collect();
-    let mut texts = vec![cmd];
-    texts.extend(interpreter_payloads(cmd, &interpreters, PAYLOAD_DEPTH));
+    let payloads = interpreter_payloads(cmd, &interpreters, PAYLOAD_DEPTH);
+    let texts = std::iter::once(cmd).chain(payloads.iter().map(String::as_str));
     let mut seen = HashSet::new();
     for text in texts {
         if text.is_empty() || !seen.insert(text) {

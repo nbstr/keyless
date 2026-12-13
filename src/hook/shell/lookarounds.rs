@@ -1,4 +1,4 @@
-//! The five lookarounds and the one backreference of the Python grammar,
+//! The seven lookarounds and the one backreference of the Python grammar,
 //! rewritten for the `regex` crate, which has neither: every match there is
 //! linear in its input.
 //!
@@ -14,12 +14,12 @@
 //! | `(?<![…])NAME(?![…])` | `bindings._only_reads_elsewhere` | [`name_occurrences`] |
 //! | `(?![A-Za-z0-9_])` | `bindings.resolve` | [`replace_var_refs`] |
 //! | `(?<!\\)"` | `pattern_token._received` | [`has_unescaped_dquote`] |
-//! | `\1` | `shellview._HEREDOC_OPEN` | [`heredoc_opens`] |
+//! | `(?<!<)`, `(?!<)`, `\1` | `heredoc_lex.HEREDOC_OPEN` | [`heredoc_open_at`] |
 
 use regex::Captures;
 
 use super::patterns::{
-    HEREDOC_OPEN, KEYWORD_BAIL, KEYWORD_CUT, UNESCAPED_DQUOTE, VAR_REF, holds_any, re, var_name,
+    KEYWORD_BAIL, KEYWORD_CUT, UNESCAPED_DQUOTE, VAR_REF, holds_any, re, var_name,
 };
 use super::text::py_space;
 
@@ -155,41 +155,86 @@ pub fn has_unescaped_dquote(inner: &str) -> bool {
     re(&UNESCAPED_DQUOTE).is_some_and(|r| r.is_match(inner))
 }
 
-/// Every here-document opener on one line: `(tag, quoted)`.
+/// One match of Python's `HEREDOC_OPEN`: its byte span, the quote around its
+/// delimiter if any, and the delimiter.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct HeredocOpen<'a> {
+    pub start: usize,
+    pub end: usize,
+    pub quote: Option<char>,
+    pub tag: &'a str,
+}
+
+/// Python's `HEREDOC_OPEN.match(text, at)`, at byte `at`.
 ///
-/// Python's `<<-?\s*(['"]?)([A-Za-z_][A-Za-z0-9_]*)\1` ends in a backreference:
-/// the delimiter closes with the quote it opened with. The rewrite matches
-/// without `\1` and then requires the closing quote by hand. It is exact
-/// because no backtracking can rescue a start whose quote does not close: the
-/// tag is greedy over its own class, so a shorter tag is followed by a tag
-/// character rather than a quote; and with no opening quote the tag would have
-/// to begin at the quote, which is not in its class. So such a start has no
-/// match at all, and the scan moves one character on, as `finditer` does.
-pub fn heredoc_opens(line: &str) -> Vec<(String, bool)> {
-    if !line.contains("<<") {
-        return Vec::new();
+/// The pattern is `(?<!<)<<(?!<)-?[ \t]*(['"]?)([A-Za-z_][A-Za-z0-9_]*)\1`:
+/// two lookarounds that keep a here-STRING's `<<<` out, and a backreference
+/// that closes the delimiter with the quote it opened with. Each becomes a test
+/// by hand, and no backtracking could find a second way to match: `-?` and
+/// `[ \t]*` given back leave a `-`, a space or a tab where a quote or a tag
+/// must start; and with the quote group empty the tag would have to start at
+/// the quote. The tag is greedy over its own class, so a shorter tag is
+/// followed by a tag character, never the closing quote. Every character the
+/// pattern names is ASCII, so it walks bytes.
+pub fn heredoc_open_at(text: &str, at: usize) -> Option<HeredocOpen<'_>> {
+    let b = text.as_bytes();
+    let byte = |k: usize| b.get(k).copied();
+    if byte(at) != Some(b'<') || byte(at + 1) != Some(b'<') || byte(at + 2) == Some(b'<') {
+        return None;
     }
-    let Some(r) = re(&HEREDOC_OPEN) else {
-        return Vec::new();
+    if at > 0 && byte(at - 1) == Some(b'<') {
+        return None;
+    }
+    let mut j = at + 2;
+    if byte(j) == Some(b'-') {
+        j += 1;
+    }
+    while matches!(byte(j), Some(b' ' | b'\t')) {
+        j += 1;
+    }
+    let quote = match byte(j) {
+        Some(q @ (b'\'' | b'"')) => {
+            j += 1;
+            Some(char::from(q))
+        }
+        _ => None,
     };
+    if !byte(j).is_some_and(|c| c.is_ascii_alphabetic() || c == b'_') {
+        return None;
+    }
+    let tag_start = j;
+    while byte(j).is_some_and(|c| c.is_ascii_alphanumeric() || c == b'_') {
+        j += 1;
+    }
+    let tag = text.get(tag_start..j)?;
+    if let Some(q) = quote {
+        if byte(j) != Some(q as u8) {
+            return None;
+        }
+        j += 1;
+    }
+    Some(HeredocOpen {
+        start: at,
+        end: j,
+        quote,
+        tag,
+    })
+}
+
+/// Python's `HEREDOC_OPEN.finditer(text)`: every opener, left to right, each
+/// search resuming where the last match ended. A match starts at `<<`, so only
+/// those starts are tried.
+pub fn heredoc_opens(text: &str) -> Vec<HeredocOpen<'_>> {
     let mut out = Vec::new();
-    let mut pos = 0;
-    while let Some(c) = r.captures_at(line, pos) {
-        let (Some(all), Some(quote), Some(tag)) = (c.get(0), c.get(1), c.get(2)) else {
-            break;
-        };
-        let q = quote.as_str();
-        if q.is_empty() {
-            out.push((tag.as_str().to_owned(), false));
-            pos = all.end();
-        } else if line
-            .get(tag.end()..)
-            .is_some_and(|rest| rest.starts_with(q))
-        {
-            out.push((tag.as_str().to_owned(), true));
-            pos = tag.end() + q.len();
-        } else {
-            pos = all.start() + char_len_at(line, all.start());
+    let mut from = 0;
+    while let Some(found) = text.get(from..).and_then(|rest| rest.find("<<")) {
+        let at = from + found;
+        match heredoc_open_at(text, at) {
+            Some(m) => {
+                from = m.end;
+                out.push(m);
+            }
+            None => from = at + 1,
         }
     }
     out

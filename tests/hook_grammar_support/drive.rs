@@ -72,7 +72,26 @@ pub fn everything(s: &str) {
     let _ = shell::head_or_wrapper(s);
     let _ = shell::rest_after_head(s);
     let _ = shell::delegated_head(s);
-    let _ = shell::script_command(s);
+    let _ = shell::delegated_heads(s);
+    for r in shell::head_readings(s) {
+        if let Some(w) = &r.head {
+            spans(s, &[(w.start, w.end)], "head_readings");
+        }
+        for b in r
+            .wrapped_at
+            .iter()
+            .chain(r.last_wrapper.iter().map(|h| &h.end))
+        {
+            boundary(s, *b, "head_readings");
+        }
+    }
+    for b in shell::option_values(s) {
+        boundary(s, b, "option_values");
+    }
+    for c in shell::head_walk(s).strings {
+        spans(s, &[(c.start, c.end)], "head_walk strings");
+    }
+    let _ = shell::wrapper_command_strings(s);
     let _ = shell::assignment_split(s, false);
     let _ = shell::assignment_split(s, true);
     let _ = shell::tokens(s);

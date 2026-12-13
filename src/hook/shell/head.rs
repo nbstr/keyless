@@ -1,177 +1,101 @@
 //! Heads: the command a statement actually invokes, past every word that only
 //! wraps it.
+//!
+//! The walk is the Python pack's `_head_walk`: each wrapper's options are read
+//! by its grammar ([`super::wrappers`]), and wherever the grammar cannot decide
+//! (an option it does not know, one that takes a value in one variant and none
+//! in another, a positional that is not shaped like one) the OTHER reading is
+//! walked too. `sudo --frobnicate x <verb>` yields both `x` and `<verb>` as
+//! candidate heads, and every check judges both. That is the fail-closed
+//! direction: a wrong extra candidate costs a refusal on a spelling nobody
+//! types, a missing one is a bypass.
 
-use super::patterns::{is_assignment, is_redirect, is_script_command_flag, is_wrapper_arg};
-use super::quoting::{unquote, words};
+use std::collections::BTreeSet;
+
+pub use super::head_walk::{CommandString, HeadWalk, Reading, Word, head_walk};
+use super::quoting::{tokens, unquote};
 use super::text::{from, py_strip, sub};
 
-/// Wrapper words that TAKE a command as their argument. The head of
-/// `sudo -u x env FOO=1 timeout 5 cat f` is `cat`, not `sudo`; absorbing these
-/// is what stops every gate being walked past by one prefix word.
-pub const WRAPPERS: &[&str] = &[
-    "sudo",
-    "doas",
-    "env",
-    "nohup",
-    "time",
-    "timeout",
-    "nice",
-    "ionice",
-    "stdbuf",
-    "command",
-    "builtin",
-    "exec",
-    "xargs",
-    "setsid",
-    "caffeinate",
-    "script",
-    "watch",
-    "unbuffer",
-];
-
-/// Programs that run a child command given after a subcommand and a `--`:
-/// `cq run [--kind k] -- <cmd>`. Unlike `env`, the bare program is a command of
-/// its own (`cq status`), so it wraps only with its subcommand AND the
-/// separator.
-const SUBCOMMAND_RUNNERS: &[(&str, &str)] = &[("cq", "run")];
-
-/// True when `name` TAKES a command as its argument: `env`, `sudo`, `timeout`.
-pub fn is_wrapper(name: &str) -> bool {
-    WRAPPERS.contains(&name)
-}
+pub use super::wrappers::is_wrapper;
 
 /// A name and the byte offset just past the word it came from.
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq, Eq, Hash)]
 pub struct Head {
     pub name: String,
     pub end: usize,
 }
 
-/// What the head walk found: the head, if any, and the last wrapper absorbed
-/// on the way to it. A wrapper standing alone IS a command (`env` dumps the
-/// environment, while `env FOO=1 cmd` runs `cmd`), and a caller that needs to
-/// tell those apart cannot use the absorbed answer alone.
+/// What the primary reading found: the head, if any, and the last wrapper
+/// absorbed on the way to it. A wrapper standing alone IS a command (`env`
+/// dumps the environment, while `env FOO=1 cmd` runs `cmd`), and a caller that
+/// needs to tell those apart cannot use the absorbed answer alone.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Walk {
     pub head: Option<Head>,
     pub last_wrapper: Option<Head>,
 }
 
-/// Index of the `--` ending `<runner> <subcommand> [flags] --`.
-fn runner_separator(
-    stmt: &str,
-    spans: &[(usize, usize)],
-    index: usize,
-    name: &str,
-) -> Option<usize> {
-    let sub_word = SUBCOMMAND_RUNNERS
-        .iter()
-        .find(|(runner, _)| *runner == name)
-        .map(|(_, s)| *s)?;
-    let &(a, b) = spans.get(index + 1)?;
-    if unquote(sub(stmt, a, b)) != sub_word {
-        return None;
-    }
-    (index + 2..spans.len()).find(|&k| spans.get(k).is_some_and(|&(a, b)| sub(stmt, a, b) == "--"))
-}
-
-/// The shared head walk. Assignment prefixes, wrapper words, wrapper flags,
-/// wrapper positional arguments and redirections are absorbed; a leading path
-/// and a leading backslash are stripped, so `/usr/bin/cat`, `\cat` and `cat`
-/// are one name.
+/// The primary reading: assignment prefixes, wrapper words, wrapper options
+/// and their values, wrapper positional arguments and redirections absorbed.
 pub fn walk_head(stmt: &str) -> Walk {
-    let mut last_wrapper: Option<Head> = None;
-    let mut skip_next = false;
-    let mut script_file = false;
-    let mut runner_until: Option<usize> = None;
-    let spans = words(stmt);
-    for (index, &(start, end)) in spans.iter().enumerate() {
-        let tok = sub(stmt, start, end);
-        if tok.is_empty() {
-            continue;
-        }
-        if runner_until.is_some_and(|until| index <= until) {
-            // Inside `cq run … --`: its own flags and the separator.
-            continue;
-        }
-        if skip_next {
-            // The operand of a bare redirect operator: without this the head of
-            // `env > /tmp/e` is `e`, the redirect's target.
-            skip_next = false;
-            continue;
-        }
-        if is_redirect(tok) {
-            if tok
-                .trim_matches(|c: char| "<>&|0123456789".contains(c))
-                .is_empty()
-            {
-                skip_next = true;
-            }
-            continue;
-        }
-        if is_assignment(tok) {
-            continue;
-        }
-        if tok.starts_with('-') {
-            // A flag belonging to a wrapper already absorbed. util-linux
-            // `script -c "cmd" file` hands the command over as a string, which
-            // `interpreter_payloads` scans whole.
-            if last_wrapper.as_ref().is_some_and(|w| w.name == "script")
-                && is_script_command_flag(tok)
-            {
-                skip_next = true;
-            }
-            continue;
-        }
-        if script_file {
-            // `script [-q] FILE [command …]`: the first positional is the log.
-            script_file = false;
-            continue;
-        }
-        let mut name = unquote(tok).to_owned();
-        // A line continuation is deleted before the shell tokenizes, so it
-        // joins rather than separates: `ca\<newline>t` invokes `cat`.
-        if name.contains("\\\n") {
-            name = name.replace("\\\n", "");
-        }
-        if let Some(rest) = name.strip_prefix('\\') {
-            name = rest.to_owned();
-        }
-        if let Some(slash) = name.rfind('/') {
-            name = from(&name, slash + 1).to_owned();
-        }
-        if name.is_empty() {
-            continue;
-        }
-        if last_wrapper.is_some() && is_wrapper_arg(&name) {
-            continue;
-        }
-        if is_wrapper(&name) {
-            script_file = name == "script";
-            last_wrapper = Some(Head { name, end });
-            continue;
-        }
-        if let Some(separator) = runner_separator(stmt, &spans, index, &name) {
-            runner_until = Some(separator);
-            let end = spans.get(separator).map_or(end, |&(_, b)| b);
-            last_wrapper = Some(Head { name, end });
-            continue;
-        }
-        return Walk {
-            head: Some(Head { name, end }),
-            last_wrapper,
-        };
-    }
+    let reading = head_walk(stmt).readings.into_iter().next();
+    let (head, last_wrapper) = match reading {
+        Some(r) => (r.head, r.last_wrapper),
+        None => (None, None),
+    };
     Walk {
-        head: None,
+        head: head.map(|w| Head {
+            name: w.name,
+            end: w.end,
+        }),
         last_wrapper,
     }
 }
 
+/// Every [`Reading`] of the statement's head, the primary one first; none for
+/// a blank statement.
+pub fn head_readings(stmt: &str) -> Vec<Reading> {
+    if py_strip(stmt).is_empty() {
+        return Vec::new();
+    }
+    head_walk(stmt).readings
+}
+
+/// Byte offsets of the words a wrapper consumes as an option's VALUE or as its
+/// own positional, in any reading. `env -u NAME` prints the environment:
+/// `NAME` is `-u`'s value, not an argument that makes the dump something else.
+pub fn option_values(stmt: &str) -> BTreeSet<usize> {
+    if py_strip(stmt).is_empty() {
+        return BTreeSet::new();
+    }
+    head_walk(stmt).values
+}
+
+/// The command lines a statement hands a wrapper as a STRING: `script -c`,
+/// `su -c`, `runuser -c`, `flock -c`, `env -S`, and `watch`'s joined words.
+pub fn wrapper_command_strings(stmt: &str) -> Vec<String> {
+    if py_strip(stmt).is_empty() {
+        return Vec::new();
+    }
+    head_walk(stmt)
+        .strings
+        .into_iter()
+        .map(|s| {
+            let text = sub(stmt, s.start, s.end);
+            if s.joined {
+                tokens(text).join(" ")
+            } else {
+                unquote(text).to_owned()
+            }
+        })
+        .collect()
+}
+
 /// The command name a statement actually invokes, or "" when undecidable.
 ///
-/// "" means "I could not tell", never "it is safe": every caller treats it as
-/// no opinion about the head and falls back to the operand evidence.
+/// This is the PRIMARY reading; the others reach every check as statements of
+/// their own (see [`super::statement::statement_spans`]). "" means "I could not
+/// tell", never "it is safe".
 pub fn head_of(stmt: &str) -> String {
     if py_strip(stmt).is_empty() {
         return String::new();
@@ -183,14 +107,30 @@ pub fn head_of(stmt: &str) -> String {
 ///
 /// For a check whose subject IS a wrapper word (`env` printing the
 /// environment) the absorbed head is the wrong answer, and so is the raw first
-/// token, because `sudo env printenv` runs `printenv`. This absorbs everything
-/// and falls back to the last wrapper only when nothing followed it.
+/// token, because `sudo env printenv` runs `printenv`. When ANY reading leaves
+/// the wrapper standing alone, that is the answer: `env --frobnicate NAME`
+/// either runs `NAME` or dumps the environment, and the check asking this is
+/// the one that has to see the dump.
 pub fn head_or_wrapper(stmt: &str) -> Option<Head> {
     if py_strip(stmt).is_empty() {
         return None;
     }
-    let walk = walk_head(stmt);
-    walk.head.or(walk.last_wrapper)
+    let readings = head_walk(stmt).readings;
+    if let Some(alone) = readings
+        .iter()
+        .filter(|r| r.head.is_none())
+        .find_map(|r| r.last_wrapper.clone())
+    {
+        return Some(alone);
+    }
+    let primary = readings.into_iter().next()?;
+    match primary.head {
+        Some(w) => Some(Head {
+            name: w.name,
+            end: w.end,
+        }),
+        None => primary.last_wrapper,
+    }
 }
 
 /// The statement text following its head word, wrappers and assignments gone,

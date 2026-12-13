@@ -71,3 +71,13 @@ fn a_text_already_seen_is_not_returned_again() {
         vec!["echo $(a) $(a)", "a"]
     );
 }
+
+#[test]
+fn an_ansi_c_string_is_prose_up_to_its_first_unescaped_quote() {
+    assert_eq!(executed_view("echo $'\\'' $(id)"), "echo       $(id)");
+    assert_eq!(
+        executed_view("echo \"$'\" $(id)"),
+        "echo \"$'\" $(id)",
+        "inside double quotes `$'` is two characters"
+    );
+}

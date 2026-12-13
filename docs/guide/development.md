@@ -139,8 +139,9 @@ The calls and answers are exported, not written: `python3
 hooks/tests/export_grammar.py` runs the battery with the grammar traced and
 rewrites `tests/hook_grammar/`, and `--check` regenerates it and fails on drift.
 Re-export after a change to the grammar, the battery or `grammar_generated.py`.
-The same files hold Python's `re` answers for the five lookarounds the port
-rewrote, and the code points Python counts as whitespace and digits.
+The same files hold Python's `re` answers for the lookarounds the port
+rewrote, the code points Python counts as whitespace and digits, and the
+wrapper option table (`wrappers.json`) the Rust table is held to row for row.
 A call on which the port may differ from Python while a change is ported is
 listed in `tests/hook_grammar/differences.json` against its issue. The list is
 enforced both ways: an unlisted disagreement fails the harness, and so does a

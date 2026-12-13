@@ -9,7 +9,7 @@
 
 use std::collections::{BTreeMap, HashSet};
 
-use keyless::hook::shell::{self, Binding, Heredoc, Lists, Names};
+use keyless::hook::shell::{self, Binding, Heredoc, Lists, Names, Reading};
 use serde_json::{Value, json};
 
 use super::units::{byte_of, char_of, py_view};
@@ -156,6 +156,23 @@ fn head_out(of: &str, head: Option<&shell::Head>) -> Answer {
     }
 }
 
+/// A head walk's reading, in `grammar_trace.encode`'s shape.
+fn reading_out(of: &str, r: &Reading) -> Answer {
+    let (name, start, end) = match &r.head {
+        None => (String::new(), json!(-1), json!(-1)),
+        Some(w) => (
+            w.name.clone(),
+            offset_out(of, Some(w.start))?,
+            offset_out(of, Some(w.end))?,
+        ),
+    };
+    Ok(json!({"reading": {
+        "name": name, "start": start, "end": end,
+        "last_wrapper": head_out(of, r.last_wrapper.as_ref())?,
+        "wrapped_at": offset_out(of, r.wrapped_at)?,
+    }}))
+}
+
 fn heredocs_out(cmd: &str, docs: &[Heredoc]) -> Answer {
     docs.iter()
         .map(|d| {
@@ -295,6 +312,21 @@ pub fn call(fn_name: &str, text: Option<&str>, rest: &[Value], defaults: &Defaul
             Some((word, b)) => json!([word, offset_out(t, Some(b))?]),
         },
         "delegated_head" => json!(shell::delegated_head(t)),
+        "delegated_heads" => json!(shell::delegated_heads(t)),
+        "head_readings" => Value::from(
+            shell::head_readings(t)
+                .iter()
+                .map(|r| reading_out(t, r))
+                .collect::<Result<Vec<_>, String>>()?,
+        ),
+        "option_values" => {
+            let offsets = shell::option_values(t)
+                .into_iter()
+                .map(|b| offset_out(t, Some(b)))
+                .collect::<Result<Vec<_>, String>>()?;
+            json!({ "set": offsets })
+        }
+        "wrapper_command_strings" => json!(shell::wrapper_command_strings(t)),
         "rest_after_head" => json!(shell::rest_after_head(t)),
         "expand_local_assignments" => json!(shell::expand_local_assignments(
             t,

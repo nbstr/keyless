@@ -50,13 +50,19 @@
 //! reasoning that makes the rewrite exact. `tests/hook_grammar.rs` runs each
 //! rewrite against Python's own `re` on every input the corpora give it.
 
+pub mod arithmetic;
 pub mod assignment;
 pub mod bindings;
 pub mod delegation;
 pub mod executed;
 pub mod glob;
 pub mod head;
+mod head_options;
+pub mod head_walk;
 pub mod heredoc;
+mod heredoc_context;
+pub mod heredoc_lex;
+mod heredoc_word;
 pub mod languages;
 pub mod lookarounds;
 pub mod operands;
@@ -67,16 +73,22 @@ pub mod quoting;
 pub mod statement;
 pub mod substitution;
 pub mod text;
+mod wrapper_table;
+pub mod wrappers;
 
+pub use arithmetic::arithmetic_end;
 pub use assignment::assignment_split;
 pub use bindings::{Binding, literal_bindings, only_reads_elsewhere, resolve};
-pub use delegation::{delegated_head, script_command};
+pub use delegation::{delegated_head, delegated_heads};
 pub use executed::{command_texts, executed_view, executed_view_with, fed_bodies};
 pub use glob::{
     LOCAL_SHELLS, REMOTE_FS, SELF_GLOBBING, keeps_glob, local_shell_payloads,
     runs_local_shell_code, shell_globs,
 };
-pub use head::{Head, Walk, head_of, head_or_wrapper, is_wrapper, rest_after_head, walk_head};
+pub use head::{
+    CommandString, Head, HeadWalk, Reading, Walk, Word, head_of, head_or_wrapper, head_readings,
+    head_walk, is_wrapper, option_values, rest_after_head, walk_head, wrapper_command_strings,
+};
 pub use heredoc::{Heredoc, heredocs, strip_heredocs, stripped};
 pub use languages::{BACKTICK_RUNS_SHELL, FOREIGN, is_foreign, runs_inline_code};
 pub use operands::{
@@ -85,7 +97,7 @@ pub use operands::{
 pub use pattern_token::{Lists, is_unmistakable_regex, pattern_token_start, received};
 pub use payloads::{EXPAND_LIMIT, expand_local_assignments, interpreter_payloads};
 pub use quoting::{is_wholly_quoted, raw_words, strip_quoted, tokens, unquote, words};
-pub use statement::{arithmetic_end, separator_positions, statement_spans, statements};
+pub use statement::{separator_positions, statement_spans, statements};
 pub use substitution::{flatten_substitutions, substitution_payloads, substitution_spans};
 
 use std::collections::{BTreeSet, HashSet};

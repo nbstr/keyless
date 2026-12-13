@@ -35,15 +35,11 @@ pattern!(ASSIGN_PREFIX, r"^[A-Za-z_][A-Za-z0-9_]*=");
 pattern!(REDIRECT_TOKEN, r"^\d*(?:>>|>&|>\||&>>|&>|>|<<<|<<|<&|<)");
 pattern!(OPERAND, r"[A-Za-z0-9_.~$@{}\[\]*?/+:=-]+");
 pattern!(
-    HEREDOC_OPEN,
-    format!(r#"<<-?[{SPACE}]*(['"]?)([A-Za-z_][A-Za-z0-9_]*)"#)
-);
-pattern!(
     KEYWORD_CUT,
     format!(r"(?:^|[{SPACE};&|(){{}}\n])(do|then|else|elif|while|until|if)")
 );
 pattern!(WRAPPER_ARG, r"^\d+(?:\.\d+)?[smhd]?\n?$");
-pattern!(SCRIPT_COMMAND_FLAG, r"^(?:--command|-[A-Za-z]*c)\n?$");
+pattern!(DIGIT, r"^\d$");
 pattern!(
     PATTERN_FROM_FLAG,
     format!(r"(?:^|[{SPACE}])(?:-[A-Za-z]*[ef]|--regexp|--file|--from-file)(?:[= ]|\n?$)")
@@ -69,15 +65,14 @@ pattern!(UNESCAPED_DQUOTE, r#"(?:^|[^\\])""#);
 pattern!(DQ_ESCAPED, r#"\\([$`"\\\n])"#);
 
 /// Every pattern, for the test that holds them all compilable.
-pub fn all() -> [(&'static str, &'static Pattern); 16] {
+pub fn all() -> [(&'static str, &'static Pattern); 15] {
     [
         ("ASSIGN_PREFIX", &ASSIGN_PREFIX),
         ("REDIRECT_TOKEN", &REDIRECT_TOKEN),
         ("OPERAND", &OPERAND),
-        ("HEREDOC_OPEN", &HEREDOC_OPEN),
         ("KEYWORD_CUT", &KEYWORD_CUT),
         ("WRAPPER_ARG", &WRAPPER_ARG),
-        ("SCRIPT_COMMAND_FLAG", &SCRIPT_COMMAND_FLAG),
+        ("DIGIT", &DIGIT),
         ("PATTERN_FROM_FLAG", &PATTERN_FROM_FLAG),
         ("SIMPLE_ASSIGN", &SIMPLE_ASSIGN),
         ("VAR_REF", &VAR_REF),
@@ -148,12 +143,43 @@ pub fn is_wrapper_arg(name: &str) -> bool {
     re(&WRAPPER_ARG).is_some_and(|r| r.is_match(name))
 }
 
-/// `script`'s flag naming the command to run.
-pub fn is_script_command_flag(tok: &str) -> bool {
-    if !tok.starts_with('-') {
-        return false;
+/// The characters Python's `str.isdigit()` accepts beyond `re`'s `\d` (the
+/// decimal digits, Unicode `Nd`): superscripts, subscripts, circled and
+/// parenthesised digits, and their kin, as inclusive code-point ranges.
+/// `tests/hook_grammar.rs` holds the union to Python's set over every code
+/// point.
+const DIGITS_BEYOND_ND: &[(u32, u32)] = &[
+    (0xB2, 0xB3),
+    (0xB9, 0xB9),
+    (0x1369, 0x1371),
+    (0x19DA, 0x19DA),
+    (0x2070, 0x2070),
+    (0x2074, 0x2079),
+    (0x2080, 0x2089),
+    (0x2460, 0x2468),
+    (0x2474, 0x247C),
+    (0x2488, 0x2490),
+    (0x24EA, 0x24EA),
+    (0x24F5, 0x24FD),
+    (0x24FF, 0x24FF),
+    (0x2776, 0x277E),
+    (0x2780, 0x2788),
+    (0x278A, 0x2792),
+    (0x10A40, 0x10A43),
+    (0x10E60, 0x10E68),
+    (0x11052, 0x1105A),
+    (0x1F100, 0x1F10A),
+];
+
+/// Python's `str.isdigit()` for one character. An ASCII character answers
+/// without the pattern, so the `\d` class is built only for a non-ASCII one.
+pub fn py_isdigit(c: char) -> bool {
+    if c.is_ascii() {
+        return c.is_ascii_digit();
     }
-    re(&SCRIPT_COMMAND_FLAG).is_some_and(|r| r.is_match(tok))
+    let cp = u32::from(c);
+    DIGITS_BEYOND_ND.iter().any(|&(a, b)| (a..=b).contains(&cp))
+        || re(&DIGIT).is_some_and(|r| r.is_match(c.encode_utf8(&mut [0u8; 4])))
 }
 
 /// A flag that supplies a pattern from somewhere else (`-e`, `-f`, `--file`).

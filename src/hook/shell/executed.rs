@@ -69,6 +69,21 @@ pub fn executed_view_with(cmd: &str, docs: &[Heredoc]) -> String {
             i += 2;
             continue;
         }
+        if t.is(i, '$') && !in_double && t.is(i + 1, '\'') {
+            // ANSI-C quoting, where a backslash escapes: `$'\''` is one quote
+            // character, so the string closes at the NEXT unescaped `'`.
+            let mut close = i + 2;
+            while close < n && !t.is(close, '\'') {
+                close += if t.is(close, '\\') { 2 } else { 1 };
+            }
+            for k in i..(close + 1).min(n) {
+                if let Some(b) = blank.get_mut(k) {
+                    *b = true;
+                }
+            }
+            i = close + 1;
+            continue;
+        }
         if t.is(i, '"') {
             in_double = !in_double;
         } else if t.is(i, '\'') && !in_double {
@@ -169,11 +184,7 @@ pub fn command_texts(cmd: &str, interpreters: &dyn Names) -> Vec<String> {
                     .into_iter()
                     .map(|(a, b, _)| sub(&text, a, b).to_owned()),
             );
-            next.extend(
-                interpreter_payloads(&text, interpreters, 1)
-                    .into_iter()
-                    .map(str::to_owned),
-            );
+            next.extend(interpreter_payloads(&text, interpreters, 1));
             next.extend(fed_bodies(&docs, interpreters));
         }
         frontier = next;

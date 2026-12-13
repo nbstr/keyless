@@ -1,51 +1,10 @@
 //! Statements: where a shell begins reading a new command.
 
-use super::heredoc::stripped;
+use super::arithmetic::arithmetic_end;
+use super::head_walk::head_walk;
+use super::heredoc::{strip_heredocs, stripped};
 use super::lookarounds::keyword_cuts;
 use super::text::{Chars, py_strip, sub};
-
-/// The byte offset just past a `$(( … ))` expansion or a `(( … ))` arithmetic
-/// command starting at byte `i`, or 0. Neither contains a command.
-///
-/// Bash reads `$((` as arithmetic when the parenthesis it opens at `((` closes
-/// as a `))` pair. When it does not (`$((cmd) arg)`, a subshell inside a
-/// command substitution) bash falls back to a command substitution, and so does
-/// this: only a genuine `))` close is skipped, so `$((op read x) )` stays a
-/// command. An unterminated `$((` is left to the substitution scan too, the
-/// direction that reads MORE as a command, never less.
-///
-/// Every character it tests is ASCII, so it walks bytes: a byte inside a
-/// multi-byte character is never `$`, `(` or `)`.
-pub fn arithmetic_end(text: &str, i: usize) -> usize {
-    let bytes = text.as_bytes();
-    let rest = bytes.get(i..).unwrap_or(&[]);
-    let mut j = if rest.starts_with(b"$((") {
-        i + 3
-    } else if rest.starts_with(b"((") {
-        i + 2
-    } else {
-        return 0;
-    };
-    let mut depth = 2usize;
-    while let Some(&c) = bytes.get(j) {
-        if c == b'(' {
-            depth += 1;
-        } else if c == b')' {
-            depth -= 1;
-            if depth == 1 {
-                // The inner `(` of `$((` just closed. Arithmetic only if the
-                // outer one closes immediately after it.
-                return if bytes.get(j + 1) == Some(&b')') {
-                    j + 2
-                } else {
-                    0
-                };
-            }
-        }
-        j += 1;
-    }
-    0
-}
 
 /// One flag per byte of `text`: inside arithmetic, delimiters included. None of
 /// those bytes can begin a command.
@@ -168,10 +127,36 @@ pub fn statement_spans(cmd: &str) -> Vec<(usize, usize)> {
             break;
         }
         if start < end && !py_strip(sub(cmd, t.byte(start), t.byte(end))).is_empty() {
-            spans.push((t.byte(start), t.byte(end)));
+            let (a, b) = (t.byte(start), t.byte(end));
+            spans.push((a, b));
+            spans.extend(alternate_spans(cmd, a, b));
         }
     }
     spans
+}
+
+/// The other readings of one statement's head, as statements of their own.
+///
+/// `sudo --frobnicate x op read …` is headed `x` on its primary reading and
+/// `op` on the reading where the unknown option took `x` as its value. The
+/// second becomes the statement `op read …`, a suffix of the first, so every
+/// check that walks statements judges it with no check having to know
+/// readings exist.
+fn alternate_spans(cmd: &str, start: usize, end: usize) -> Vec<(usize, usize)> {
+    let text = strip_heredocs(sub(cmd, start, end));
+    let readings = head_walk(&text).readings;
+    let primary = readings
+        .first()
+        .and_then(|r| r.head.as_ref())
+        .map(|h| h.start);
+    let mut out = Vec::new();
+    for head in readings.iter().skip(1).filter_map(|r| r.head.as_ref()) {
+        let span = (start + head.start, end);
+        if Some(head.start) != primary && !out.contains(&span) {
+            out.push(span);
+        }
+    }
+    out
 }
 
 /// The raw text of each statement.

@@ -37,6 +37,24 @@ pub fn strip_quoted(cmd: &str) -> String {
             i += 2;
             continue;
         }
+        if t.is(i, '$') && t.is(i + 1, '\'') {
+            // ANSI-C quoting, where a backslash DOES escape: `$'\''` is one
+            // quote character and the string is closed. Read as '…', the `'`
+            // after the backslash closed it early, the next `'` opened a string
+            // the shell never sees, and `echo $'\''; <verb>; echo ''` hid its
+            // verb from every act-detecting view.
+            let mut j = i + 2;
+            while j < n && !t.is(j, '\'') {
+                mark(j);
+                if t.is(j, '\\') && j + 1 < n {
+                    mark(j + 1);
+                    j += 1;
+                }
+                j += 1;
+            }
+            i = j + 1;
+            continue;
+        }
         if t.is(i, '\'') || t.is(i, '"') {
             let double = t.is(i, '"');
             let mut j = i + 1;
@@ -84,6 +102,15 @@ pub fn words(text: &str) -> Vec<(usize, usize)> {
         while i < n && !t.is_space(i) {
             if t.is(i, '\\') {
                 i += 2;
+                continue;
+            }
+            if t.is(i, '$') && t.is(i + 1, '\'') {
+                // ANSI-C quoting: a backslash escapes, see `strip_quoted`.
+                i += 2;
+                while i < n && !t.is(i, '\'') {
+                    i += if t.is(i, '\\') { 2 } else { 1 };
+                }
+                i += 1;
                 continue;
             }
             if t.is(i, '\'') || t.is(i, '"') {

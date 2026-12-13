@@ -16,8 +16,8 @@ module is the two halves of that on the Python side:
 
 The JSON shape of an argument or a result is the Python value with a few tags:
 a set is `{"set": [...]}` sorted, a `Config` is `{"cfg": {...}}` holding only
-the lists the grammar reads, a `Heredoc` is `{"heredoc": {...}}`, a tuple is a
-list. Offsets are Python's, counted in code points; the Rust side converts.
+the lists the grammar reads, a `Heredoc` is `{"heredoc": {...}}`, a head walk's
+`Reading` is `{"reading": {...}}`, a tuple is a list. Offsets are Python's, counted in code points; the Rust side converts.
 """
 
 import json
@@ -52,12 +52,16 @@ TABLE = (
     ("shellview", "file_operands_spanned", "file_operands_spanned"),
     ("shellview", "flatten_substitutions", "flatten_substitutions"),
     ("shellview", "substitution_payloads", "substitution_payloads"),
-    ("shellview", "_arithmetic_end", "arithmetic_end"),
+    ("arithmetic", "arithmetic_end", "arithmetic_end"),
     ("shellview", "substitution_spans", "substitution_spans"),
     ("shellview", "interpreter_payloads", "interpreter_payloads"),
     ("shellview", "first_positional", "first_positional"),
     ("shellview", "positional_span", "positional_span"),
     ("shellview", "delegated_head", "delegated_head"),
+    ("shellview", "delegated_heads", "delegated_heads"),
+    ("shellview", "head_readings", "head_readings"),
+    ("shellview", "option_values", "option_values"),
+    ("shellview", "wrapper_command_strings", "wrapper_command_strings"),
     ("shellview", "rest_after_head", "rest_after_head"),
     ("shellview", "expand_local_assignments", "expand_local_assignments"),
     ("shellglob", "runs_local_shell_code", "runs_local_shell_code"),
@@ -129,6 +133,10 @@ def encode(v):
         body = v.body if isinstance(v.body, str) else "\n".join(v.body)
         return {"heredoc": {"tag": v.tag, "quoted": v.quoted, "opener": v.opener,
                             "body": body, "spans": [list(s) for s in v.spans]}}
+    if type(v).__name__ == "Reading":
+        return {"reading": {"name": v.name, "start": v.start, "end": v.end,
+                            "last_wrapper": list(v.last_wrapper),
+                            "wrapped_at": v.wrapped_at}}
     if all(hasattr(v, k) for k in _CFG_LISTS):
         return {"cfg": {k: sorted(getattr(v, k)) for k in _CFG_LISTS}}
     raise TypeError("no corpus shape for %r" % type(v).__name__)

@@ -1,7 +1,7 @@
 //! Command substitutions: `$( … )` and back-quoted spans, which are commands
 //! wherever they stand, inside double quotes included.
 
-use super::statement::arithmetic_end;
+use super::arithmetic::arithmetic_end;
 use super::text::{py_strip, sub};
 
 /// The command with substitution delimiters blanked, byte length preserved.

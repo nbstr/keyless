@@ -65,3 +65,16 @@ fn the_name_limit_also_stops_a_reassignment() {
         "A=1\nA=2\necho 1"
     );
 }
+
+#[test]
+fn a_wrappers_command_string_is_a_payload_whatever_the_head() {
+    assert_eq!(
+        interpreter_payloads("su -c 'bash -c \"zz rd\"' root", &interps(), 2),
+        vec!["bash -c \"zz rd\"", "zz rd"]
+    );
+    assert_eq!(
+        interpreter_payloads("watch 'zz rd'", &interps(), 2),
+        vec!["zz rd"]
+    );
+    assert!(interpreter_payloads("su -c 'zz' root", &interps(), 0).is_empty());
+}

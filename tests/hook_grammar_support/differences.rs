@@ -20,7 +20,8 @@ use serde_json::{Value, json};
 
 use super::{Disagreement, read};
 
-/// The issue every entry must cite, while the #145 port is pending.
+/// The issue a dumped entry cites. It names the last change carried here;
+/// point it at the issue of the change being ported before dumping a new list.
 pub const ISSUE: &str = "nbstr/keyless#145";
 
 /// A call's identity: what it was called with, not what it answered.
