@@ -62,7 +62,7 @@ MIN_CHECKS = {
     "test_contract_env": 27,
     "test_contract_file_read": 65,
     "test_contract_heredoc": 32,
-    "test_contract_vault": 102,
+    "test_contract_vault": 114,
     "test_contract_write": 76,
     "test_fingerprint": 55,
     # The false-positive layer is five modules now, and each floor below is

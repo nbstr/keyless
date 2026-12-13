@@ -17,6 +17,7 @@ def run():
     _look_alikes(s)
     _arithmetic_is_not_a_command(s)
     _through_the_job_queue(s)
+    _the_message_is_a_prompt_not_an_error_code(s)
     return s
 
 
@@ -241,6 +242,84 @@ def _through_the_job_queue(s):
         s.check("KL-VAULT through cq run fires: %s" % cmd[:30], drive(bash(cmd)).kind, "deny")
     for cmd in ("cq status", "cq run -- pass ls", "cq run -- pnpm test"):
         s.check("KL-VAULT through cq run silent: %s" % cmd[:30], drive(bash(cmd)).kind, "silent")
+
+
+def _the_message_is_a_prompt_not_an_error_code(s):
+    # ── KL-VAULT: the message is a prompt, not an error code ────────────────
+    #
+    # The fourth case class. The three above read `.kind` only, so until these
+    # arms the whole refusal TEXT was asserted by nothing — an operator handed
+    # it has to be able to finish the job the gate just stopped, and a check
+    # that only proves a deny happened cannot see a message that says so and
+    # nothing else.
+    #
+    # Each arm names a property, never the sentence that carries it, so a
+    # reworded refusal that still answers the same question stays green and only
+    # a refusal that stops answering it reds. Two shapes are read, because the
+    # table has two: a row whose third element is empty, where the whole remedy
+    # is the shared recipes, and a row that carries an adjacent verb.
+
+    # ── a row with no adjacent verb: the recipes are the whole remedy ───────
+    v = drive(bash("infisical secrets get DATABASE_URL"))
+    s.check("KL-VAULT message fires as a deny", v.kind, "deny")
+    s.check_in("KL-VAULT names itself", "[KL-VAULT]", v.message)
+    # The verb path, truncated to two words. The operator has to know WHICH of
+    # a store's verbs was refused to pick another one.
+    s.check_in("KL-VAULT names the verb it refused",
+               "`infisical secrets get` prints a plaintext credential", v.message)
+    s.check_in("KL-VAULT names where the value would have landed",
+               "in this transcript, in the scrollback, and in any log that "
+               "captures tool output", v.message)
+    # The working path. Without this the refusal is a wall: the agent either
+    # stops, or starts hunting for the spelling that gets through.
+    s.check_in("KL-VAULT names the runnable route",
+               "keyless run -s <NAME> -- <the command you were going to run>",
+               v.message)
+    s.check_in("KL-VAULT names the presence check that prints no value",
+               'echo "set, ${#A} chars"', v.message)
+    s.check_in("KL-VAULT names how to find a servable name",
+               "`keyless items` lists the names keyless can resolve", v.message)
+    # The dead end, stated. An agent that is not told the gate has no bypass
+    # spends its next turns looking for one.
+    s.check_in("KL-VAULT closes off the search for a spelling that passes",
+               "There is no flag on this gate and no spelling of the print verb "
+               "that passes", v.message)
+    # The exemption route, and who owns it.
+    s.check_in("KL-VAULT names where the rule can be changed",
+               "~/.config/keyless/hooks.json", v.message)
+    s.check_in("KL-VAULT says the session cannot change it itself",
+               "not writable from inside a session", v.message)
+    # A row whose alternative is empty must not leave the sentence that
+    # introduces one standing over nothing.
+    s.check("KL-VAULT offers no adjacent verb when the row carries none",
+            "The verb beside this one" in v.message, False)
+
+    # ── a row that carries an adjacent verb ────────────────────────────────
+    v = drive(bash("claude mcp get 1up"))
+    s.check("KL-VAULT alternative message fires as a deny", v.kind, "deny")
+    s.check_in("KL-VAULT introduces the adjacent verb",
+               "The verb beside this one that answers the adjacent question and "
+               "prints no value:", v.message)
+    # On its own indented line, so it can be copied and run as it stands.
+    s.check_in("KL-VAULT names the adjacent verb as a runnable line",
+               "\n    claude mcp list\n", v.message)
+    s.check_in("KL-VAULT still names the keyless route beside the adjacent verb",
+               "keyless run -s <NAME> -- <the command you were going to run>",
+               v.message)
+
+    # ── the verb is named, and the operand is not ──────────────────────────
+    #
+    # `pass-cli totp generate <base32-seed>` takes the credential as a
+    # POSITIONAL argument, which is why the message shows two words of the verb
+    # path and never the raw arguments. The pair is one property: the operator
+    # learns which verb was refused WITHOUT the refusal printing what was typed.
+    # Either arm alone is satisfied by a message that is wrong in the other
+    # direction — a bare tag, or the whole command line echoed back.
+    v = drive(bash("pass-cli totp generate JBSWY3DPEHPK3PXP"))
+    s.check_in("KL-VAULT names a verb whose operand is a credential",
+               "`pass-cli totp generate` prints", v.message)
+    s.check("KL-VAULT stops short of that verb's positional operand",
+            "JBSWY3DPEHPK3PXP" in v.message, False)
 
 
 if __name__ == "__main__":
