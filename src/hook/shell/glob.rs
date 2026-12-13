@@ -67,9 +67,11 @@ pub fn runs_local_shell_code(head: &str, toks: &[&str]) -> bool {
 
 /// True when the shell would pathname-expand this word.
 ///
-/// `$'…'` is ANSI-C quoting and expands nothing. Inside double quotes a
-/// backslash escapes; inside single quotes nothing does. Unterminated quoting
-/// is read as quoted to the end, which is what the shell would wait for.
+/// `$'…'` is ANSI-C quoting and expands nothing; it needs no case of its own,
+/// because `$` globs nothing and the `'` after it opens the same quoted span.
+/// Inside double quotes a backslash escapes; inside single quotes nothing does.
+/// Unterminated quoting is read as quoted to the end, which is what the shell
+/// would wait for.
 pub fn shell_globs(tok: &str) -> bool {
     let t = Chars::new(tok);
     let n = t.len();
@@ -96,9 +98,6 @@ pub fn shell_globs(tok: &str) -> bool {
             }
             None => {
                 if c == '\\' {
-                    i += 2;
-                } else if c == '$' && t.is(i + 1, '\'') {
-                    quote = Some('\'');
                     i += 2;
                 } else if c == '\'' || c == '"' {
                     quote = Some(c);
