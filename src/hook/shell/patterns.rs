@@ -92,8 +92,22 @@ pub(super) fn re(p: &'static Pattern) -> Option<&'static Regex> {
     p.as_ref()
 }
 
+/// Every hook call is a fresh process, so a pattern is compiled on every call
+/// that reaches it, and the Unicode classes (`\d`, `\s`, a negated class) cost
+/// hundreds of microseconds each to build. Each accessor below that guards a
+/// costly pattern first asks a byte question that every match needs: a text
+/// that fails it cannot match, so the pattern is never built for it and the
+/// answer is the one the pattern would give. The guard is a necessary
+/// condition, never a sufficient one, which is what keeps it exact.
+pub(super) fn holds_any(text: &str, needles: &[&str]) -> bool {
+    needles.iter().any(|needle| text.contains(needle))
+}
+
 /// The end of a leading `NAME=`, Python's `_ASSIGN_PREFIX.match(tok).end()`.
 pub fn assign_prefix_end(tok: &str) -> Option<usize> {
+    if !tok.contains('=') {
+        return None;
+    }
     re(&ASSIGN_PREFIX)?.find(tok).map(|m| m.end())
 }
 
@@ -104,6 +118,9 @@ pub fn is_assignment(tok: &str) -> bool {
 
 /// The end of a leading redirect operator (`2>`, `>>`, `<<<`, `&>`, ...).
 pub fn redirect_token_end(tok: &str) -> Option<usize> {
+    if !tok.contains(['<', '>']) {
+        return None;
+    }
     re(&REDIRECT_TOKEN)?.find(tok).map(|m| m.end())
 }
 
@@ -122,27 +139,43 @@ pub fn operands(text: &str) -> Vec<&str> {
 
 /// A wrapper's own positional argument: `5`, `1.5`, `1m`.
 pub fn is_wrapper_arg(name: &str) -> bool {
+    // `\d` is Unicode `Nd`, every one of which `char::is_numeric` holds.
+    if !name.chars().next().is_some_and(char::is_numeric) {
+        return false;
+    }
     re(&WRAPPER_ARG).is_some_and(|r| r.is_match(name))
 }
 
 /// `script`'s flag naming the command to run.
 pub fn is_script_command_flag(tok: &str) -> bool {
+    if !tok.starts_with('-') {
+        return false;
+    }
     re(&SCRIPT_COMMAND_FLAG).is_some_and(|r| r.is_match(tok))
 }
 
 /// A flag that supplies a pattern from somewhere else (`-e`, `-f`, `--file`).
 pub fn has_pattern_flag(rest: &str) -> bool {
+    if !rest.contains('-') {
+        return false;
+    }
     re(&PATTERN_FROM_FLAG).is_some_and(|r| r.is_match(rest))
 }
 
 /// `(name, value)` of a word that assigns a plain literal.
 pub fn simple_assign(word: &str) -> Option<(&str, &str)> {
+    if !word.contains('=') {
+        return None;
+    }
     let c = re(&SIMPLE_ASSIGN)?.captures(word)?;
     Some((c.get(1)?.as_str(), c.get(2)?.as_str()))
 }
 
 /// Every `$NAME` and `${NAME}`: the whole reference and the name.
 pub fn var_refs(text: &str) -> Vec<(&str, &str)> {
+    if !text.contains('$') {
+        return Vec::new();
+    }
     match re(&VAR_REF) {
         Some(r) => r
             .captures_iter(text)
@@ -169,6 +202,9 @@ pub fn is_name(raw: &str) -> bool {
 /// True when `view` holds a `(`, `)`, `{` or `}` that is not part of a
 /// `${…}` parameter expansion.
 pub fn has_group(view: &str) -> bool {
+    if !view.contains("${") {
+        return view.contains(['(', ')', '{', '}']);
+    }
     let blanked = match re(&PARAM) {
         Some(r) => r
             .replace_all(view, |c: &Captures<'_>| {
@@ -183,6 +219,9 @@ pub fn has_group(view: &str) -> bool {
 /// What a double-quoted span delivers: a backslash removed before `$`, `` ` ``,
 /// `"`, `\` or a newline, and kept before anything else.
 pub fn dq_unescape(inner: &str) -> String {
+    if !inner.contains('\\') {
+        return inner.to_owned();
+    }
     match re(&DQ_ESCAPED) {
         Some(r) => r
             .replace_all(inner, |c: &Captures<'_>| {
