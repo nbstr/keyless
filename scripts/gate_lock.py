@@ -1,12 +1,15 @@
-"""Take the staged gate's lock on file descriptor 9. Run by scripts/staged-tree.sh.
+"""Take one of the staged gate's locks on an inherited file descriptor. Run by
+scripts/staged-tree.sh.
 
-    python3 -I scripts/gate_lock.py try           exit 0 taken, 1 held elsewhere
-    python3 -I scripts/gate_lock.py wait <secs>   exit 0 taken, 2 still held at <secs>
+    python3 -I scripts/gate_lock.py [--fd N] try          exit 0 taken, 1 held elsewhere
+    python3 -I scripts/gate_lock.py [--fd N] wait <secs>  exit 0 taken, 2 still held at <secs>
 
-The caller opens the lock file as fd 9 and this process inherits it. The lock is
+The caller opens the lock file as fd N -- 9 when `--fd` is not given, the
+worktree's own gate lock; 8 is the clone's worktree-registry lock -- and this
+process inherits it. The lock is
 `flock(2)`, which belongs to the open file DESCRIPTION rather than to this
 process, so it outlives this process exiting and is held for exactly as long as
-the caller keeps fd 9 open. When the caller dies, however it dies, the kernel
+the caller keeps fd N open. When the caller dies, however it dies, the kernel
 closes the descriptor and the lock is free. There is no pid to go stale and no
 stale-lock removal to race: the shape this replaced, a `mkdir` lock carrying a
 pid, needed both, and two waiters reclaiming one dead lock could each remove the
@@ -23,18 +26,22 @@ import fcntl
 import signal
 import sys
 
-FD = 9
+DEFAULT_FD = 9
 
 
-def take(block: bool) -> None:
+def take(fd: int, block: bool) -> None:
     flags = fcntl.LOCK_EX if block else fcntl.LOCK_EX | fcntl.LOCK_NB
-    fcntl.flock(FD, flags)
+    fcntl.flock(fd, flags)
 
 
 def main(argv: list[str]) -> int:
+    fd = DEFAULT_FD
+    if len(argv) >= 3 and argv[1] == "--fd" and argv[2].isdigit():
+        fd = int(argv[2])
+        argv = argv[:1] + argv[3:]
     if len(argv) == 2 and argv[1] == "try":
         try:
-            take(block=False)
+            take(fd, block=False)
         except BlockingIOError:
             return 1
         return 0
@@ -47,13 +54,13 @@ def main(argv: list[str]) -> int:
         signal.signal(signal.SIGALRM, give_up)
         signal.alarm(max(limit, 1))
         try:
-            take(block=True)
+            take(fd, block=True)
         except TimeoutError:
             return 2
         finally:
             signal.alarm(0)
         return 0
-    print("usage: gate_lock.py try | wait <seconds>", file=sys.stderr)
+    print("usage: gate_lock.py [--fd N] try | wait <seconds>", file=sys.stderr)
     return 64
 
 
