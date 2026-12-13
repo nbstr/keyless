@@ -88,7 +88,7 @@
 //! * **It cannot tell a ceiling from a measurement.** That is why the table
 //!   below is a table and not a threshold: only a human knows whether a number
 //!   is the subject of a test or merely a bound on it. A threshold would have
-//!   had to call `750` (a value under test in `tests/hostile.rs`) and `5000` (a
+//!   had to call `750` (a value under test in `tests/hostile_input.rs`) and `5000` (a
 //!   ceiling that broke) the same thing.
 //! * It scans SOURCE. A fixture that computes a timeout at runtime is not seen.
 //!
@@ -181,7 +181,7 @@ const CLASSIFIED: &[(u64, &str)] = &[
     ),
     (
         750,
-        "tests/hostile.rs — not a deadline at all. It is the negative control for \
+        "tests/hostile_input.rs — not a deadline at all. It is the negative control for \
          timeout clamping, and the test asserts the parsed value comes back \
          unchanged. Nothing is spawned.",
     ),
@@ -208,7 +208,7 @@ const CLASSIFIED: &[(u64, &str)] = &[
     ),
     (
         86_400_000,
-        "tests/hostile.rs — a day, named deliberately by a hostile config to prove \
+        "tests/hostile_input.rs — a day, named deliberately by a hostile config to prove \
          `stores.daemon.timeout_ms` is clamped. The number is the attack.",
     ),
 ];

@@ -76,7 +76,7 @@ Nothing is read from a checkout.
 | Default lists: protected files, allowed files, non-readers, interpreters, pattern tools and subcommands, vault verbs, vendor runners, secret segments and pairs | `config.py` | Compiled in |
 | Classifier tables and patterns: credential fingerprints, secret paths, interpreter languages, `kubectl` resources, vendor recipes | The `keyless_hooks` modules | Compiled in |
 | Every refusal, rewrite and advisory message | The check modules | Compiled in, byte for byte |
-| The person's overrides | `~/.config/keyless/hooks.json`, or `$KEYLESS_HOOKS_CONFIG` | The same file, schema and merge rules: a key replaces a list, `<key>_add` extends it |
+| The person's overrides | `$KEYLESS_HOOKS_CONFIG`, else `hooks.json` under `$XDG_CONFIG_HOME/keyless` or `~/.config/keyless`, by the one rule in `src/paths/resolve.rs` | The same file, schema and merge rules: a key replaces a list, `<key>_add` extends it |
 | A project's overrides | `<cwd>/.keyless-hooks.json` | The same |
 | What `keyless` serves, for a refusal's remedy | `served.py` re-reads `config.json` and speaks the socket protocol itself | The crate's own config types and IPC client |
 | The permission rules setup adds | `hooks/settings-fragment.json` | Compiled into setup |

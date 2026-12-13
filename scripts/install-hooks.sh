@@ -56,8 +56,9 @@ chmod +x "$hook"
 echo "installed $hook"
 echo "it runs scripts/verify.sh --staged: the gate, over the tree the commit"
 echo "would create rather than over the checkout. About 90 seconds on a warm"
-echo "tree, and the copy it gates keeps its own build cache under"
-echo "$(git rev-parse --git-common-dir)/keyless-gate -- disposable, at the cost of one slower run."
+echo "tree. Each worktree gates in its own copy, with its own build cache, under"
+echo "its own git directory: $(git rev-parse --absolute-git-dir)/keyless-staged-gate here."
+echo "Disposable, at the cost of one slower run, and removed with the worktree."
 
 # The second hook, and the reason it is a symlink rather than a copy: it is
 # TRACKED, at install/commit-msg.sh, so a copy would be a second version to

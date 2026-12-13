@@ -393,7 +393,8 @@ pub(crate) struct InitArgs {
 pub(crate) struct ScopeArgs {
     /// The agent's configuration directory, holding `settings.json`.
     ///
-    /// Defaults to `~/.claude`, or `$KEYLESS_CLAUDE_DIR`. Every report prints
+    /// Defaults to `$KEYLESS_CLAUDE_DIR`, then Claude Code's own
+    /// `$CLAUDE_CONFIG_DIR`, then `~/.claude`. Every report prints
     /// the file it resolved: an install into a settings file the harness never
     /// opens would report success and guard nothing.
     #[arg(long, value_name = "DIR")]

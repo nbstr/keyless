@@ -300,10 +300,11 @@ where
 // leave `/ debt:` and match nothing.
 //
 // debt: a body whose runaway is MEMORY rather than time is bounded here only
-//       while the machine is not oversubscribed. Two cases in
-//       `tests/hostile.rs` regress by allocating without end rather than by
-//       blocking — a config that is a character device, a backend that streams
-//       forever — and each one used to be caught by a wall clock set below the
+//       while the machine is not oversubscribed. Two cases regress by
+//       allocating without end rather than by blocking — a config that is a
+//       character device, in `tests/hostile_input.rs`, and a backend that
+//       streams forever, in `tests/hostile.rs` — and each one used to be
+//       caught by a wall clock set below the
 //       point at which the kernel would step in. A served-time budget can be
 //       slower than the kernel on a loaded machine, and then the report is an
 //       out-of-memory kill rather than a bound naming the case. Still red,

@@ -21,6 +21,10 @@
 //! - [`engine`]: the pipeline, with each check isolated;
 //! - [`verdict`]: what a check says and what the engine says;
 //! - [`decisions`]: the decision log;
+//! - [`secretpaths`], [`targets`], [`scriptpaths`] and [`served`]: what a path
+//!   names, what its reader expands, which script a command runs and what
+//!   keyless serves, ported from the Python modules of the same names on
+//!   [`pyos`], Python's own path and glob semantics;
 //! - [`shell`]: the shell grammar every command-shaped check reads through.
 //!
 //! [`respond`] is the whole decision as a function from the payload to the
@@ -52,8 +56,13 @@ pub mod defaults;
 pub mod engine;
 pub mod env;
 pub mod event;
+pub mod pyos;
 pub mod registry;
+pub mod scriptpaths;
+pub mod secretpaths;
+pub mod served;
 pub mod shell;
+pub mod targets;
 pub mod verdict;
 
 use std::ffi::OsString;

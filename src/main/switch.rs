@@ -98,12 +98,18 @@ pub(crate) fn record_switch(paths: &Paths, verb: &str, decision: &str, code: i32
 
 /// Resolve the setup paths from the environment and the flags on top of it.
 pub(crate) fn setup_paths(scope: &ScopeArgs) -> keyless::paths::SetupPaths {
-    let mut resolved = keyless::paths::SetupPaths::discover();
-    if let Some(dir) = &scope.claude_dir {
-        resolved.claude_dir = dir.clone();
-    }
+    keyless::paths::SetupPaths::from(&resolution(scope))
+}
+
+/// Every path by the one rule, with the setup flags on top: `--claude-dir`
+/// ranks inside the rule, and `--receipt` replaces the receipt outright.
+pub(crate) fn resolution(scope: &ScopeArgs) -> keyless::paths::Resolution {
+    let mut resolved = keyless::paths::Resolution::discover(scope.claude_dir.as_deref());
     if let Some(path) = &scope.receipt {
-        resolved.receipt = path.clone();
+        resolved.receipt = keyless::paths::Located {
+            path: path.clone(),
+            source: "--receipt".to_owned(),
+        };
     }
     resolved
 }

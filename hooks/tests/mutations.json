@@ -10,7 +10,7 @@
   "id": "M2-no-substitution-flattening",
   "why": "Removes the `$( ... )` views: the command with its substitutions flattened, and the bodies of the substitutions themselves. `cat $(echo .env)`, a backtick substitution and `print -r -- \"$(cat .env)\"` then reach the matcher as text naming no path, and the read is ALLOWED. The `local_shell_payloads` view is untouched, so this scores the substitution views alone and its arms are disjoint from MA3-local-shell-code-not-rescanned's.",
   "file": "keyless_hooks/checks/file_read.py",
-  "find": "        (\"the command with its `$( \u2026 )` substitutions flattened\",\n         flatten_substitutions(base)),\n    ]\n    views.extend((\"the body of a `$( \u2026 )` command substitution\", payload_text)\n                 for payload_text in substitution_payloads(base))",
+  "find": "        (\"the command with its `$( … )` substitutions flattened\",\n         flatten_substitutions(base)),\n    ]\n    views.extend((\"the body of a `$( … )` command substitution\", payload_text)\n                 for payload_text in substitution_payloads(base))",
   "replace": "    ]"
  },
  {
@@ -106,7 +106,7 @@
  },
  {
   "id": "M16-verb-path-is-the-raw-arguments",
-  "why": "The generic act yields the RAW argument string, so an end-anchored row (`^secrets$`, `^config$`, `^variables$`) stops matching the moment a flag is present and the print verb goes SILENT. The failure direction is the permissive one: the end-anchored rows fail OPEN under this mutation, so `infisical secrets --env prod get DB_URL` goes from deny to silent. `KL-VAULT fires: infisical secrets --env prod get DB_UR` must red. M17-flags-never-truncate-the-path reds that same arm from a DIFFERENT line \u2014 `verb_path`'s own body rather than this yield \u2014 so the two rows cover different trees and an identical kill set is not identical discriminating power. Anchored on the preceding `continue` rather than on `if is_help(rest):`, which is M19-help-exemption-swallows-everything's whole anchor and would kill both rows on one edit.",
+  "why": "The generic act yields the RAW argument string, so an end-anchored row (`^secrets$`, `^config$`, `^variables$`) stops matching the moment a flag is present and the print verb goes SILENT. The failure direction is the permissive one: the end-anchored rows fail OPEN under this mutation, so `infisical secrets --env prod get DB_URL` goes from deny to silent. `KL-VAULT fires: infisical secrets --env prod get DB_UR` must red. M17-flags-never-truncate-the-path reds that same arm from a DIFFERENT line — `verb_path`'s own body rather than this yield — so the two rows cover different trees and an identical kill set is not identical discriminating power. Anchored on the preceding `continue` rather than on `if is_help(rest):`, which is M19-help-exemption-swallows-everything's whole anchor and would kill both rows on one edit.",
   "file": "keyless_hooks/vaultscan.py",
   "find": "            continue\n        out.append((head, rest, verb_path(rest)))",
   "replace": "            continue\n        out.append((head, rest, rest))"
@@ -148,7 +148,7 @@
  },
  {
   "id": "M22-kubectl-name-format-backtracks",
-  "why": "An OPTIONAL `[= ]?` group lets the regex backtrack around the `name` exclusion, so `--output=name` matches by consuming nothing and the one safe, value-free format becomes a BLOCK. The lookahead is what forbids that backtrack. `allows: kubectl get secret db -o name`, `allows: kubectl get secret db --output=name`, `allows: kubectl get secret db -o=name`, `allows: kubectl get $2 db -o name`, `KL-VAULT silent kubectl: kubectl get $2 db -o name` and `names-only kubectl stays open: kubectl get secret db -o name` must red. `kubectl.py` does not duplicate this condition \u2014 its own comment says the row's output-format condition still decides \u2014 and M137-kubectl-template-not-a-format and M138-kubectl-edit-secret-open have kill sets DISJOINT from this one, so no row in the kubectl module covers it.",
+  "why": "An OPTIONAL `[= ]?` group lets the regex backtrack around the `name` exclusion, so `--output=name` matches by consuming nothing and the one safe, value-free format becomes a BLOCK. The lookahead is what forbids that backtrack. `allows: kubectl get secret db -o name`, `allows: kubectl get secret db --output=name`, `allows: kubectl get secret db -o=name`, `allows: kubectl get $2 db -o name`, `KL-VAULT silent kubectl: kubectl get $2 db -o name` and `names-only kubectl stays open: kubectl get secret db -o name` must red. `kubectl.py` does not duplicate this condition — its own comment says the row's output-format condition still decides — and M137-kubectl-template-not-a-format and M138-kubectl-edit-secret-open have kill sets DISJOINT from this one, so no row in the kubectl module covers it.",
   "file": "keyless_hooks/config.py",
   "find": "     r\"(?:^|\\s)(?:(?:--output|-o)(?:[= ]\\s*|(?=[a-z]))(?!name\\b)\"",
   "replace": "     r\"(?:^|\\s)(?:(?:--output|-o)(?:[= ]\\s*)?(?!name\\b)\""
@@ -190,7 +190,7 @@
  },
  {
   "id": "M27-trailing-slash-is-a-file",
-  "why": "`.env/` names a directory and cannot open the file `.env` \u2014 the kernel answers ENOTDIR. Treating it as that file refuses a read that never existed.",
+  "why": "`.env/` names a directory and cannot open the file `.env` — the kernel answers ENOTDIR. Treating it as that file refuses a read that never existed.",
   "file": "keyless_hooks/secretpaths.py",
   "find": "    if cand.endswith(\"/\"):",
   "replace": "    if False and cand.endswith(\"/\"):"
@@ -204,7 +204,7 @@
  },
  {
   "id": "M29-comparisons-split-like-flags",
-  "why": "The flag-attached operand split exists for `dd if=.env`. Applied to `==` it carves `staging.env` out of a jq comparison and refuses the filter as a credential file \u2014 a second route to the same false positive, reached even when the whole token is correctly rejected.",
+  "why": "The flag-attached operand split exists for `dd if=.env`. Applied to `==` it carves `staging.env` out of a jq comparison and refuses the filter as a credential file — a second route to the same false positive, reached even when the whole token is correctly rejected.",
   "file": "keyless_hooks/shellview.py",
   "find": "        if past_head and \"=\" in collapsed and \"==\" not in collapsed:",
   "replace": "        if past_head and \"=\" in collapsed:"
@@ -225,7 +225,7 @@
  },
  {
   "id": "M32-expansions-are-literals",
-  "why": "A value built at run time was never typed and cannot be in the transcript. Scanning it verbatim refuses `export AUTH_TOKEN=\"$(cat ~/.token)\"` \u2014 a command that leaks nothing and is the very shape the pack asks people to move toward.",
+  "why": "A value built at run time was never typed and cannot be in the transcript. Scanning it verbatim refuses `export AUTH_TOKEN=\"$(cat ~/.token)\"` — a command that leaks nothing and is the very shape the pack asks people to move toward.",
   "file": "keyless_hooks/checks/shell_assign.py",
   "find": "    spelled = _EXPANSION.sub(\" \", raw_value)",
   "replace": "    spelled = raw_value"
@@ -253,7 +253,7 @@
  },
  {
   "id": "M36-wrappers-end-the-assignment-prefix",
-  "why": "`env FOO=<key> cmd` puts the assignment AFTER the wrapper. Treating `env` as the head reads the assignment as its argument, and one prefix word walks past the gate \u2014 the same defect `head_of` already absorbs wrappers to prevent.",
+  "why": "`env FOO=<key> cmd` puts the assignment AFTER the wrapper. Treating `env` as the head reads the assignment as its argument, and one prefix word walks past the gate — the same defect `head_of` already absorbs wrappers to prevent.",
   "file": "keyless_hooks/checks/shell_assign.py",
   "find": "        if not past_head and is_wrapper(word):",
   "replace": "        if False and is_wrapper(word):"
@@ -267,14 +267,14 @@
  },
  {
   "id": "M38-the-refusal-echoes-the-command",
-  "why": "The command being refused CONTAINS the credential \u2014 that is the whole reason it is refused. Quoting it back puts the value in the block message, so the hook publishes the secret it exists to protect. Same shape as M20, on the check where the value is guaranteed to be present.",
+  "why": "The command being refused CONTAINS the credential — that is the whole reason it is refused. Quoting it back puts the value in the block message, so the hook publishes the secret it exists to protect. Same shape as M20, on the check where the value is guaranteed to be present.",
   "file": "keyless_hooks/checks/shell_assign.py",
   "find": "    return (\"deny\", _message(names, shapes),",
   "replace": "    return (\"deny\", cmd + \"\\n\" + _message(names, shapes),"
  },
  {
   "id": "M30-lower-case-names-are-credentials",
-  "why": "Every organic KL-ENVVAR warn before the case test fired on a lower-case `pat` in a session writing regular expressions \u2014 a PATTERN variable. Dropping the case test brings that whole class back.",
+  "why": "Every organic KL-ENVVAR warn before the case test fired on a lower-case `pat` in a session writing regular expressions — a PATTERN variable. Dropping the case test brings that whole class back.",
   "file": "keyless_hooks/checks/env_dump.py",
   "find": "    if name != name.upper():\n        return False",
   "replace": "    if False:\n        return False"
@@ -295,14 +295,14 @@
  },
  {
   "id": "M41-any-suffix-is-still-a-credential",
-  "why": "The mutation that WIDENS instead of narrowing, and it has two consequences rather than one. Letting any bounded identifier follow the keyword is the obvious way to reach `SECRET_KEY`, and over real commands it also admits `AWS_ACCESS_KEY_ID` (the PUBLIC half of the pair), `SECRET_REF`, `SECRET_ARN`, `SECRETS_MANAGER_ARN` and `TOKEN_DOCS_URL` \u2014 a large new class, almost none of it a secret, and a gate that denies those gets uninstalled. The second consequence is the one no silence assertion reaches: the widened suffix is CONSUMED by the keyword group, so `_name_left_of` returns the TRUNCATED name and `CREDENTIAL_ENCRYPTION_KEY=<literal>` is rewritten to `${CREDENTIAL}` \u2014 the `${GITHUB}` defect that function's own docstring records as having been driven live, reopened from a mutation of a different line. `name-keyed leaves SECRET_NAME alone`, `name-keyed leaves SECRET_REF alone`, `name-keyed leaves SECRET_ARN alone`, `name-keyed leaves AWS_ACCESS_KEY_ID alone`, `name-keyed leaves TOKEN_DOCS_URL alone` and `name-keyed leaves SECRETS_MANAGER_ARN alone` must red on the silences, `name-keyed names CREDENTIAL_ENCRYPTION_KEY in full` on the truncation, and the `KL-ASSIGN allows: export SECRET_NAME=`, `SECRET_ARN=` and `AWS_ACCESS_KEY_ID=` rows through the live hook. M42-key-is-a-keyword-on-its-own reds the `*_KEY` family and NONE of these \u2014 the two kill sets are DISJOINT, so neither row stands in for the other. This anchor is the one-line form deliberately: the two-line form it replaces had strictly more surface to break and is what killed it.",
+  "why": "The mutation that WIDENS instead of narrowing, and it has two consequences rather than one. Letting any bounded identifier follow the keyword is the obvious way to reach `SECRET_KEY`, and over real commands it also admits `AWS_ACCESS_KEY_ID` (the PUBLIC half of the pair), `SECRET_REF`, `SECRET_ARN`, `SECRETS_MANAGER_ARN` and `TOKEN_DOCS_URL` — a large new class, almost none of it a secret, and a gate that denies those gets uninstalled. The second consequence is the one no silence assertion reaches: the widened suffix is CONSUMED by the keyword group, so `_name_left_of` returns the TRUNCATED name and `CREDENTIAL_ENCRYPTION_KEY=<literal>` is rewritten to `${CREDENTIAL}` — the `${GITHUB}` defect that function's own docstring records as having been driven live, reopened from a mutation of a different line. `name-keyed leaves SECRET_NAME alone`, `name-keyed leaves SECRET_REF alone`, `name-keyed leaves SECRET_ARN alone`, `name-keyed leaves AWS_ACCESS_KEY_ID alone`, `name-keyed leaves TOKEN_DOCS_URL alone` and `name-keyed leaves SECRETS_MANAGER_ARN alone` must red on the silences, `name-keyed names CREDENTIAL_ENCRYPTION_KEY in full` on the truncation, and the `KL-ASSIGN allows: export SECRET_NAME=`, `SECRET_ARN=` and `AWS_ACCESS_KEY_ID=` rows through the live hook. M42-key-is-a-keyword-on-its-own reds the `*_KEY` family and NONE of these — the two kill sets are DISJOINT, so neither row stands in for the other. This anchor is the one-line form deliberately: the two-line form it replaces had strictly more surface to break and is what killed it.",
   "file": "keyless_hooks/fingerprint.py",
   "find": "    r\"[\\\"']?[^\\S\\n]*[:=][^\\S\\n]*\"",
   "replace": "    r\"[A-Za-z0-9_-]{0,32}[\\\"']?[^\\S\\n]*[:=][^\\S\\n]*\""
  },
  {
   "id": "M42-key-alone-is-a-credential-word",
-  "why": "The other way to reach SECRET_KEY without enumerating a tail, and the cheaper-looking one: make `key` a keyword on its own. Real traffic refuses it \u2014 bare `key=` carrying an opaque value is ordinary configuration, as are cacheKey, sortKey, objectKey, partitionKey and idempotency keys. This is the mutation the silence fixtures for those names exist to catch; without it they assert nothing.",
+  "why": "The other way to reach SECRET_KEY without enumerating a tail, and the cheaper-looking one: make `key` a keyword on its own. Real traffic refuses it — bare `key=` carrying an opaque value is ordinary configuration, as are cacheKey, sortKey, objectKey, partitionKey and idempotency keys. This is the mutation the silence fixtures for those names exist to catch; without it they assert nothing.",
   "file": "keyless_hooks/fingerprint.py",
   "find": "    r\"(?P<kw>token|secret_key|",
   "replace": "    r\"(?P<kw>token|key|secret_key|"
@@ -330,14 +330,14 @@
  },
  {
   "id": "M49-a-colon-is-code-punctuation",
-  "why": "The mutation that WIDENS the exemption, and the contract layer is the only thing that can catch it. `:` looks like C-family punctuation and reads as an obvious addition to the set; it sits inside composite tokens \u2014 `<token>::<scope>` in the corpus and `<digits>:<body>` in every Telegram bot token \u2014 and adding it dropped a real credential when it was tried.",
+  "why": "The mutation that WIDENS the exemption, and the contract layer is the only thing that can catch it. `:` looks like C-family punctuation and reads as an obvious addition to the set; it sits inside composite tokens — `<token>::<scope>` in the corpus and `<digits>:<body>` in every Telegram bot token — and adding it dropped a real credential when it was tried.",
   "file": "keyless_hooks/fingerprint.py",
   "find": "_CODE_END = frozenset([\"(\", \",\", \")\"])",
   "replace": "_CODE_END = frozenset([\"(\", \",\", \")\", \":\"])"
  },
  {
   "id": "M51-a-spliced-name-is-not-an-assignment",
-  "why": "The bypass this closed, and it was published as unfixed. A quote inside the NAME defeats the prefix regex, so `export SECRET''_KEY=<literal>` reached no check at all while `gh''p_<literal>` \u2014 the same three marks in the VALUE \u2014 was already caught. Reverting to the bare prefix restores the asymmetry, and four adversarial rows go red.",
+  "why": "The bypass this closed, and it was published as unfixed. A quote inside the NAME defeats the prefix regex, so `export SECRET''_KEY=<literal>` reached no check at all while `gh''p_<literal>` — the same three marks in the VALUE — was already caught. Reverting to the bare prefix restores the asymmetry, and four adversarial rows go red.",
   "file": "keyless_hooks/checks/shell_assign.py",
   "find": "        pair = assignment_split(tok, declared=decl or wrapped)",
   "replace": "        pair = assignment_split(tok)"
@@ -358,7 +358,7 @@
  },
  {
   "id": "M54-a-sink-in-front-does-not-count",
-  "why": "The sink test that runs BEFORE the assignment exemption. Without it `const s = JSON.stringify(process.env)` reads as an ordinary copy \u2014 the match really is an assignment's right-hand side \u2014 and a full serialisation of the environment walks out under the exemption. This is the mutation that proves the ORDER of the two tests is load-bearing, not just their presence.",
+  "why": "The sink test that runs BEFORE the assignment exemption. Without it `const s = JSON.stringify(process.env)` reads as an ordinary copy — the match really is an assignment's right-hand side — and a full serialisation of the environment walks out under the exemption. This is the mutation that proves the ORDER of the two tests is load-bearing, not just their presence.",
   "file": "keyless_hooks/checks/env_dump.py",
   "find": "            if _has_sink(seg[:m.start()], lang):\n                return m.group(0)",
   "replace": "            if False:\n                return m.group(0)"
@@ -372,14 +372,14 @@
  },
  {
   "id": "M56-an-option-key-is-not-a-binding",
-  "why": "Drops `:` from the copy grammar. The JavaScript idiom binds the copy to an option KEY rather than to a variable \u2014 `spawn(cmd, { env: { ...process.env } })` \u2014 so a rule that knows only `=` refuses the exact call the exemption exists to allow, in the language where the shape is most common.",
+  "why": "Drops `:` from the copy grammar. The JavaScript idiom binds the copy to an option KEY rather than to a variable — `spawn(cmd, { env: { ...process.env } })` — so a rule that knows only `=` refuses the exact call the exemption exists to allow, in the language where the shape is most common.",
   "file": "keyless_hooks/checks/env_dump.py",
   "find": "    r\"([A-Za-z_$][A-Za-z0-9_$]*)\\s*[=:]\\s*(?![=~:])[^;&\\n]*$\")",
   "replace": "    r\"([A-Za-z_$][A-Za-z0-9_$]*)\\s*[=]\\s*(?![=~:])[^;&\\n]*$\")"
  },
  {
   "id": "M57-a-tilde-is-a-directory-named-tilde",
-  "why": "Restores the literal join. `~/.cckeys.json` becomes `<cwd>/~/.cckeys.json`, which no filesystem test can ever find \u2014 so `isfile` says no and the Read rewrite and the Grep deny both read that as 'nothing to protect' and ALLOW the read. This is a lost block, not a lost courtesy, and it is the defect job 2b was filed as half of.",
+  "why": "Restores the literal join. `~/.cckeys.json` becomes `<cwd>/~/.cckeys.json`, which no filesystem test can ever find — so `isfile` says no and the Read rewrite and the Grep deny both read that as 'nothing to protect' and ALLOW the read. This is a lost block, not a lost courtesy, and it is the defect job 2b was filed as half of.",
   "file": "keyless_hooks/secretpaths.py",
   "find": "    if cand.startswith(\"~\"):\n        if not cand.startswith(\"~/\") and cand != \"~\":\n            # `~user/...`. Refused, never guessed.\n            return None\n        home = os.environ.get(\"HOME\") or \"\"\n        if not home:\n            return None\n        cand = home if cand == \"~\" else os.path.join(home, cand[2:])",
   "replace": "    if cand.startswith(\"~\"):\n        pass"
@@ -400,7 +400,7 @@
  },
  {
   "id": "M59-braces-are-content",
-  "why": "Counts a JSON document's structure lines against its key/value ratio. A nested `.json` runs about one brace line to every two key lines, which drags it under the threshold on punctuation alone \u2014 so every `.json` in the protected list reported `names: 0`, which is most of that list. The PEM property the ratio exists for is unaffected either way: a private key's body is base64, not punctuation.",
+  "why": "Counts a JSON document's structure lines against its key/value ratio. A nested `.json` runs about one brace line to every two key lines, which drags it under the threshold on punctuation alone — so every `.json` in the protected list reported `names: 0`, which is most of that list. The PEM property the ratio exists for is unaffected either way: a private key's body is base64, not punctuation.",
   "file": "keyless_hooks/secretpaths.py",
   "find": "               and not _STRUCTURE_ONLY.match(ln)]",
   "replace": "               ]"
@@ -414,14 +414,14 @@
  },
  {
   "id": "M61-a-spread-is-a-path",
-  "why": "Removes the object-spread exclusions. `{ ...process.env }` reaches the path matcher as the operand `...process.env`, which `*.env` matches and the exact `process.env` entry does not cover \u2014 so KL-FILE refused the standard Node idiom for building a child's environment while KL-ENV was being blamed for it. The spelling without spaces never matched, which is why this hid.",
+  "why": "Removes the object-spread exclusions. `{ ...process.env }` reaches the path matcher as the operand `...process.env`, which `*.env` matches and the exact `process.env` entry does not cover — so KL-FILE refused the standard Node idiom for building a child's environment while KL-ENV was being blamed for it. The spelling without spaces never matched, which is why this hid.",
   "file": "keyless_hooks/config.py",
   "find": "    \"...process.env\",\n    \"...import.meta.env\",",
   "replace": ""
  },
  {
   "id": "M62-prose-is-read-by-regex",
-  "why": "Puts back the regex prose extractor the tokenizer replaced. Folding `\\n\\s*#` into a space and keeping the lines that start with `#` drops every comment block that FOLLOWS a line of code, because the fold moves the block's first line onto the code line and the paragraph no longer starts with a `#`. It read about a fifth of this pack's prose and reported the tree clean \u2014 a scanner that under-reads and a clean tree are the same empty list. It also destroys the comment-paragraph unit, so a claim wrapped across two comment lines stops being one sentence.",
+  "why": "Puts back the regex prose extractor the tokenizer replaced. Folding `\\n\\s*#` into a space and keeping the lines that start with `#` drops every comment block that FOLLOWS a line of code, because the fold moves the block's first line onto the code line and the paragraph no longer starts with a `#`. It read about a fifth of this pack's prose and reported the tree clean — a scanner that under-reads and a clean tree are the same empty list. It also destroys the comment-paragraph unit, so a claim wrapped across two comment lines stops being one sentence.",
   "file": "tests/test_publication.py",
   "find": "    units = []\n    last_line = None\n    try:\n        for tok in tokenize.generate_tokens(io.StringIO(text).readline):\n            if tok.type == tokenize.COMMENT:\n                body = tok.string.lstrip(\"#\")\n                # Rejoin comments on CONSECUTIVE lines into one paragraph. A\n                # sentence wrapped across a comment block is one sentence, and\n                # reading it as two is how `read on this` / `# machine` survived\n                # two separate sweeps of this pack.\n                if last_line is not None and tok.start[0] == last_line + 1 and units:\n                    units[-1] += \" \" + body\n                else:\n                    units.append(body)\n                last_line = tok.start[0]\n            elif tok.type == tokenize.STRING:\n                units.append(tok.string)\n                last_line = None\n    except (tokenize.TokenError, IndentationError, SyntaxError):\n        # A file this tokenizer cannot read is not a file this guard may pass in\n        # silence. Fall back to the whole text: noisier, never blinder.\n        return [text]\n\n    return units",
   "replace": "    if True:\n        body = re.sub(r\"\\n\\s*#\\s?\", \" \", text)\n        return [ln.strip().lstrip(\"#\") for ln in body.split(\"\\n\")\n                if ln.strip().startswith(\"#\")]\n"
@@ -456,7 +456,7 @@
  },
  {
   "id": "M65-a-qualifier-does-not-save-a-corpus",
-  "why": "Removes the product-qualifier exemption. The guard then refuses `the 87 attacks in the attack corpus`, which is a true statement about this repository's own test table \u2014 and a gate that refuses correct writing gets removed, taking every other guarantee with it. The exemption is asserted in BOTH directions so it cannot quietly swallow the rule instead.",
+  "why": "Removes the product-qualifier exemption. The guard then refuses `the 87 attacks in the attack corpus`, which is a true statement about this repository's own test table — and a gate that refuses correct writing gets removed, taking every other guarantee with it. The exemption is asserted in BOTH directions so it cannot quietly swallow the rule instead.",
   "file": "tests/test_publication.py",
   "find": "            before = low[max(0, i - 14):i].strip().split()\n            if before and before[-1].rstrip(\"s\") in PRODUCT_QUALIFIERS:\n                start = i + 1\n                continue",
   "replace": "            pass"
@@ -477,28 +477,28 @@
  },
  {
   "id": "M69-a-file-type-is-silently-exempt",
-  "why": "Drops shell scripts from the scanned extensions. A guard that scans a subset reports the unscanned part clean, which is indistinguishable from having no guard for those files \u2014 and it is the failure the Rust scanner next door still has, since its walk filters on `.rs`. The extension list is asserted against what the directory actually holds so a new file type fails loudly instead of being skipped.",
+  "why": "Drops shell scripts from the scanned extensions. A guard that scans a subset reports the unscanned part clean, which is indistinguishable from having no guard for those files — and it is the failure the Rust scanner next door still has, since its walk filters on `.rs`. The extension list is asserted against what the directory actually holds so a new file type fails loudly instead of being skipped.",
   "file": "tests/test_publication.py",
   "find": "_EXTS = (\".py\", \".json\", \".md\", \".sh\")",
   "replace": "_EXTS = (\".py\", \".json\", \".md\")"
  },
  {
   "id": "M70-a-language-scoped-printer-is-not-a-sink",
-  "why": "Empties the per-language sink table. Ruby's `p` is a full dump \u2014 `p env` prints the object \u2014 and re-aiming this gate from the EXPRESSION to the ACT reopened `ruby -e \"env = ENV.to_h; p env\"`, which the old mention-based rule refused. Found by an adversarial sweep of the loosened gate rather than by review, which is the only thing that finds a hole this shape. Listing `p` globally is not the fix: it would refuse an inert Python line that happens to bind a variable called `p`, and the false-positive layer asserts exactly that.",
+  "why": "Empties the per-language sink table. Ruby's `p` is a full dump — `p env` prints the object — and re-aiming this gate from the EXPRESSION to the ACT reopened `ruby -e \"env = ENV.to_h; p env\"`, which the old mention-based rule refused. Found by an adversarial sweep of the loosened gate rather than by review, which is the only thing that finds a hole this shape. Listing `p` globally is not the fix: it would refuse an inert Python line that happens to bind a variable called `p`, and the false-positive layer asserts exactly that.",
   "file": "keyless_hooks/checks/env_dump.py",
   "find": "_SINKS_BY_LANGUAGE = {\n    \"ruby\": frozenset([\"p\"]),\n    \"irb\": frozenset([\"p\"]),\n    \"perl\": frozenset([\"say\"]),\n}",
   "replace": "_SINKS_BY_LANGUAGE = {}"
  },
  {
   "id": "M71-an-interpreter-in-a-shell-is-invisible",
-  "why": "Stops re-scanning interpreter payloads. `bash -c 'python3 -c \"print(os.environ)\"'` has an outer head of `bash`, which this gate does not read, so the whole dump sits inside one opaque word. KL-VAULT and KL-ASSIGN have re-scanned those payloads from the start and this check never did \u2014 measured silent on the pack as it stood before this branch, so it is a hole being closed rather than one introduced.",
+  "why": "Stops re-scanning interpreter payloads. `bash -c 'python3 -c \"print(os.environ)\"'` has an outer head of `bash`, which this gate does not read, so the whole dump sits inside one opaque word. KL-VAULT and KL-ASSIGN have re-scanned those payloads from the start and this check never did — measured silent on the pack as it stood before this branch, so it is a hole being closed rather than one introduced.",
   "file": "keyless_hooks/checks/env_dump.py",
   "find": "    texts = [cmd] + interpreter_payloads(cmd, cfg.interpreters)",
   "replace": "    texts = [cmd]"
  },
  {
   "id": "M72-php-is-an-interpreter-with-nothing-to-match",
-  "why": "Removes the PHP whole-environment forms. `php` sat in the interpreter head list from the start with no pattern behind it, so the head was recognised and then nothing looked for the act \u2014 every PHP environment dump passed. `getenv()` bare is the whole environment; `getenv(\"NAME\")` is the single-key read this gate ignores on purpose, and the false-positive layer holds that boundary.",
+  "why": "Removes the PHP whole-environment forms. `php` sat in the interpreter head list from the start with no pattern behind it, so the head was recognised and then nothing looked for the act — every PHP environment dump passed. `getenv()` bare is the whole environment; `getenv(\"NAME\")` is the single-key read this gate ignores on purpose, and the false-positive layer holds that boundary.",
   "file": "keyless_hooks/checks/env_dump.py",
   "find": "    r\"|\\$_ENV\\b\"\n    r\"|\\bgetenv\\(\\s*\\)\"",
   "replace": ""
@@ -526,7 +526,7 @@
  },
  {
   "id": "M76-a-rewrite-drops-untouched-entries",
-  "why": "The rewrite must return the SAME list. Dropping the entries it did not change is the corruption a rewrite into a nested structure is feared for \u2014 the edit list still parses, and half the edits are gone.",
+  "why": "The rewrite must return the SAME list. Dropping the entries it did not change is the corruption a rewrite into a nested structure is feared for — the edit list still parses, and half the edits are gone.",
   "file": "keyless_hooks/payload.py",
   "find": "                    else:\n                        rebuilt.append(entry)",
   "replace": "                    else:\n                        continue"
@@ -540,7 +540,7 @@
  },
  {
   "id": "M78-a-heredoc-body-is-empty",
-  "why": "The body is the file's content. Accumulating none leaves the blanking intact \u2014 so every other check still passes \u2014 while this one silently judges an empty string.",
+  "why": "The body is the file's content. Accumulating none leaves the blanking intact — so every other check still passes — while this one silently judges an empty string.",
   "file": "keyless_hooks/shellview.py",
   "find": "                current.body.append(line)",
   "replace": "                pass"
@@ -561,7 +561,7 @@
  },
  {
   "id": "M81-old-string-is-rewritten-too",
-  "why": "`old_string` must keep matching what is on disk. Rewriting it makes every edit that touches a credential fail to apply \u2014 a refusal wearing the face of a repair.",
+  "why": "`old_string` must keep matching what is on disk. Rewriting it makes every edit that touches a credential fail to apply — a refusal wearing the face of a repair.",
   "file": "keyless_hooks/checks/literal_write.py",
   "find": "        if _slot_key(addr) == \"old_string\":",
   "replace": "        if False:"
@@ -575,21 +575,21 @@
  },
  {
   "id": "M83-a-nested-entry-is-assumed-to-be-a-mapping",
-  "why": "The bulk-edit walk indexes into structures the SENDER controls. Dropping the entry-type guard makes it raise on a hostile list \u2014 and a check that raises is isolated by the engine, so the process still exits 0 and prints nothing. Only the decision log tells that apart from a correct silence.",
+  "why": "The bulk-edit walk indexes into structures the SENDER controls. Dropping the entry-type guard makes it raise on a hostile list — and a check that raises is isolated by the engine, so the process still exits 0 and prints nothing. Only the decision log tells that apart from a correct silence.",
   "file": "keyless_hooks/payload.py",
   "find": "            if not isinstance(entry, dict):\n                continue",
   "replace": "            if False:\n                continue"
  },
  {
   "id": "M84-dest-existence-inverted",
-  "why": "KL-DEST fires exactly where a copy is taken: the destination already exists. Inverting the test makes it silent on every real capture and noisy on the one case KL-WRITE repairs \u2014 a write CREATING the file, where the rewrite is the useful outcome and a deny above it throws that rewrite away.",
+  "why": "KL-DEST fires exactly where a copy is taken: the destination already exists. Inverting the test makes it silent on every real capture and noisy on the one case KL-WRITE repairs — a write CREATING the file, where the rewrite is the useful outcome and a deny above it throws that rewrite away.",
   "file": "keyless_hooks/checks/dest_write.py",
   "find": "    if not exists:",
   "replace": "    if exists:"
  },
  {
   "id": "M85-dest-only-two-tools",
-  "why": "The copy is taken by MultiEdit and NotebookEdit exactly as by Edit. A tool set naming two of the four is a gate with two doors open and a name that says otherwise \u2014 the shape a matcher audit catches and a unit test never does.",
+  "why": "The copy is taken by MultiEdit and NotebookEdit exactly as by Edit. A tool set naming two of the four is a gate with two doors open and a name that says otherwise — the shape a matcher audit catches and a unit test never does.",
   "file": "keyless_hooks/checks/dest_write.py",
   "find": "_TOOLS = frozenset([\"Write\", \"Edit\", \"MultiEdit\", \"NotebookEdit\"])",
   "replace": "_TOOLS = frozenset([\"Write\", \"Edit\"])"
@@ -631,7 +631,7 @@
  },
  {
   "id": "M92-quoted-head-list-opened",
-  "why": "The quoted member-path exemption is a CLOSED head list. Opening it to any head makes `TOKEN = \"abcdefgh.ijklmnop.qrstuvwx\"` \u2014 a dotted opaque literal \u2014 read as a reference. That is the adversarial row that caught this exemption the first time it was written without a list.",
+  "why": "The quoted member-path exemption is a CLOSED head list. Opening it to any head makes `TOKEN = \"abcdefgh.ijklmnop.qrstuvwx\"` — a dotted opaque literal — read as a reference. That is the adversarial row that caught this exemption the first time it was written without a list.",
   "file": "keyless_hooks/fingerprint.py",
   "find": "    return value.split(\".\", 1)[0].lower() in _QUOTED_REF_HEADS",
   "replace": "    return True  # M92: any head clears a quoted dotted value"
@@ -645,21 +645,21 @@
  },
  {
   "id": "M94-vault-blind-to-quoted-substitution",
-  "why": "Removes the substitution view from the shared `command_texts`. `echo \"$(op read \u2026)\"` then reads as one quoted word and renders no verdict \u2014 the one spelling of a vault read that reaches a print verb unrefused, while the unquoted spelling still denies.",
+  "why": "Removes the substitution view from the shared `command_texts`. `echo \"$(op read …)\"` then reads as one quoted word and renders no verdict — the one spelling of a vault read that reaches a print verb unrefused, while the unquoted spelling still denies.",
   "file": "keyless_hooks/executed.py",
   "find": "            nxt.extend(text[a:b] for a, b, _ in substitution_spans(executed_view(text, docs)))\n",
   "replace": ""
  },
  {
   "id": "M95-switch-gate-unregistered",
-  "why": "KL-SWITCH, entirely unregistered. A table with no discovery means a row removed is a gate removed, and nothing else reports it \u2014 `keyless disable` runs unrefused.",
+  "why": "KL-SWITCH, entirely unregistered. A table with no discovery means a row removed is a gate removed, and nothing else reports it — `keyless disable` runs unrefused.",
   "file": "keyless_hooks/registry.py",
   "find": "        (\"KL-SWITCH\", \"PreToolUse\", BLOCK,   switch.run),\n",
   "replace": ""
  },
  {
   "id": "M96-switch-tier-is-observe",
-  "why": "KL-SWITCH demoted to OBSERVE. The check still runs and still logs, but the engine records the verdict instead of returning it, and `keyless disable` succeeds \u2014 silencing every check that would have recorded the calls after it.",
+  "why": "KL-SWITCH demoted to OBSERVE. The check still runs and still logs, but the engine records the verdict instead of returning it, and `keyless disable` succeeds — silencing every check that would have recorded the calls after it.",
   "file": "keyless_hooks/registry.py",
   "find": "        (\"KL-SWITCH\", \"PreToolUse\", BLOCK,   switch.run),",
   "replace": "        (\"KL-SWITCH\", \"PreToolUse\", OBSERVE, switch.run),"
@@ -673,7 +673,7 @@
  },
  {
   "id": "M98-uninstall-script-suffix-widened-to-basename",
-  "why": "Matches any script named `uninstall.sh` rather than the pack's own `hooks/uninstall.sh` \u2014 the predicate this check ships with is precise, and loosening it here only proves the test suite would catch the loosening.",
+  "why": "Matches any script named `uninstall.sh` rather than the pack's own `hooks/uninstall.sh` — the predicate this check ships with is precise, and loosening it here only proves the test suite would catch the loosening.",
   "file": "keyless_hooks/checks/switch.py",
   "find": "    if target.endswith(\"hooks/uninstall.sh\"):",
   "replace": "    if target.endswith(\"uninstall.sh\"):"
@@ -688,13 +688,13 @@
  {
   "id": "M100-tee-admitted-as-a-reader",
   "why": "Admits `tee` to the closed reader set. `tee ~/.config/keyless/hooks.json <<< '{}'` then reads as a permitted read of the guard file instead of the write it is, which is exactly the KL-FILE non-reader trap this check reuses the shape of.",
-  "file": "keyless_hooks/checks/switch.py",
+  "file": "keyless_hooks/statement_writes.py",
   "find": "\"egrep\", \"fgrep\", \"rg\",",
   "replace": "\"egrep\", \"fgrep\", \"tee\","
  },
  {
   "id": "M101-project-layer-can-still-disable",
-  "why": "The project-committed `.keyless-hooks.json` keeps its `enabled`/`observe` keys instead of having them stripped before the merge \u2014 so a file that ships in the repo, read by every agent that checks it out, can turn the pack off or into record-only mode for all of them.",
+  "why": "The project-committed `.keyless-hooks.json` keeps its `enabled`/`observe` keys instead of having them stripped before the merge — so a file that ships in the repo, read by every agent that checks it out, can turn the pack off or into record-only mode for all of them.",
   "file": "keyless_hooks/config.py",
   "find": "        patch2.pop(\"enabled\", None)\n        patch2.pop(\"observe\", None)\n        for k, v in patch2.items():",
   "replace": "        for k, v in patch2.items():"
@@ -702,14 +702,14 @@
  {
   "id": "M102-cd-not-followed",
   "why": "Stops following `cd`/`pushd` through the command, so `cd ~/.config/keyless && echo '{}' > hooks.json` resolves `hooks.json` against the payload's own cwd and the write to the live guard file passes.",
-  "file": "keyless_hooks/checks/switch.py",
+  "file": "keyless_hooks/checks/switch_guardfile.py",
   "find": "        if moved is not None:\n            cwd = moved\n            continue",
   "replace": "        if moved is not None:\n            continue"
  },
  {
   "id": "M103-guard-directory-ignored",
   "why": "Drops the directory rule, so a recursive copy into `~/.config/keyless/`, a rename of it or a recursive delete of it rewrites every guard file without ever naming one.",
-  "file": "keyless_hooks/checks/switch.py",
+  "file": "keyless_hooks/checks/switch_guardfile.py",
   "find": "    dirs = {os.path.dirname(target) for target in targets}",
   "replace": "    dirs = set()"
  },
@@ -722,7 +722,7 @@
  },
  {
   "id": "M105-single-quotes-read-as-executed",
-  "why": "Leaves single-quoted text visible to the substitution scan, so markdown prose naming `keyless disable` inside single quotes is refused as if the shell ran it \u2014 the false positive that made up every verb refusal in the replay.",
+  "why": "Leaves single-quoted text visible to the substitution scan, so markdown prose naming `keyless disable` inside single quotes is refused as if the shell ran it — the false positive that made up every verb refusal in the replay.",
   "file": "keyless_hooks/executed.py",
   "find": "            for k in range(i, min(close + 1, n)):\n                out[k] = \" \"\n",
   "replace": ""
@@ -730,7 +730,7 @@
  {
   "id": "M106-find-always-a-reader",
   "why": "Treats `find` as a reader even with `-delete` or `-exec`, so a find over the guard directory deletes every guard file unrefused.",
-  "file": "keyless_hooks/checks/switch.py",
+  "file": "keyless_hooks/statement_writes.py",
   "find": "        return \"-delete\" not in tokens(stmt) and not delegated_head(stmt)",
   "replace": "        return True"
  },
@@ -813,7 +813,7 @@
  },
  {
   "id": "M112-keyless-run-child-unread",
-  "why": "Stops reading the command `keyless run \u2026 --` hands its child, so `keyless run -s X -- <runner or print verb>` walks past both gates through the spawn they recommend.",
+  "why": "Stops reading the command `keyless run … --` hands its child, so `keyless run -s X -- <runner or print verb>` walks past both gates through the spawn they recommend.",
   "file": "keyless_hooks/vaultscan.py",
   "find": "                tail = _keyless_run_tail(stmt)\n",
   "replace": "                tail = \"\"\n"
@@ -827,7 +827,7 @@
  },
  {
   "id": "M114-recipe-names-a-runner",
-  "why": "The refusal recipe recommends a vendor runner again \u2014 the sentence that caused the incident.",
+  "why": "The refusal recipe recommends a vendor runner again — the sentence that caused the incident.",
   "file": "keyless_hooks/checks/vendor_runner.py",
   "find": "    \"    keyless run -s <NAME> -- <the command you were going to run>\\n\\n\"\n",
   "replace": "    \"    infisical run -- <the command you were going to run>\\n\\n\"\n"
@@ -862,7 +862,7 @@
  },
  {
   "id": "M109-a-declared-name-may-be-removed",
-  "why": "Stops checking that every name already declared survives the write, so a write that takes names away reads as one that only adds them \u2014 and what keyless will serve, and therefore what a refusal offers as a remedy, narrows to whatever the session left behind.",
+  "why": "Stops checking that every name already declared survives the write, so a write that takes names away reads as one that only adds them — and what keyless will serve, and therefore what a refusal offers as a remedy, narrows to whatever the session left behind.",
   "file": "keyless_hooks/declarations.py",
   "find": "        if name not in gained or not _same(route, gained[name]):",
   "replace": "        if False:"
@@ -876,21 +876,21 @@
  },
  {
   "id": "M111-the-guard-config-gets-the-declarations-allowance",
-  "why": "Drops the role from the test, so the content allowance reaches hooks.json and the project-layer file as well. A write that adds a key under `secrets` then goes through on the file that configures the checks themselves \u2014 and that file's own keys are lists of what is protected, so a write judged additive under one key can rewrite every other.",
+  "why": "Drops the role from the test, so the content allowance reaches hooks.json and the project-layer file as well. A write that adds a key under `secrets` then goes through on the file that configures the checks themselves — and that file's own keys are lists of what is protected, so a write judged additive under one key can rewrite every other.",
   "file": "keyless_hooks/checks/switch.py",
   "find": "    if role == _ROLE_DECLARATIONS and _declares_a_name(payload):",
   "replace": "    if _declares_a_name(payload):"
  },
  {
   "id": "M112-a-path-named-as-both-resolves-to-declarations",
-  "why": "Flips which set keeps a path that both variables point at. The guard config is then the side that loses it, so a file serving as the guard config takes the declarations allowance \u2014 the exact ambiguity the subtraction exists to land on the refusing side.",
+  "why": "Flips which set keeps a path that both variables point at. The guard config is then the side that loses it, so a file serving as the guard config takes the declarations allowance — the exact ambiguity the subtraction exists to land on the refusing side.",
   "file": "keyless_hooks/checks/switch.py",
   "find": "    return frozenset(guard), frozenset(declared - guard)",
   "replace": "    return frozenset(guard - declared), frozenset(declared)"
  },
  {
   "id": "M113-the-hooks-config-override-is-not-a-guard-target",
-  "why": "The variable that relocates the guard config stops contributing a target, so a guard config kept anywhere but the default location is not recognised as one at all \u2014 and a write to it is judged by nothing.",
+  "why": "The variable that relocates the guard config stops contributing a target, so a guard config kept anywhere but the default location is not recognised as one at all — and a write to it is judged by nothing.",
   "file": "keyless_hooks/checks/switch.py",
   "find": "    hooks_override = os.environ.get(\"KEYLESS_HOOKS_CONFIG\")\n    if hooks_override:\n        guard.add(os.path.normpath(hooks_override))",
   "replace": "    hooks_override = \"\"\n    if hooks_override:\n        guard.add(os.path.normpath(hooks_override))"
@@ -911,7 +911,7 @@
  },
  {
   "id": "M116-one-json-type-may-stand-in-for-another",
-  "why": "Compares by whether either value is an instance of the other's type, which is the plain-equality defect with extra steps: a boolean and the integer beside it become equal, so a flag retyped outside the secrets map passes as unchanged \u2014 and the loader answers a retyped flag by reading no config.",
+  "why": "Compares by whether either value is an instance of the other's type, which is the plain-equality defect with extra steps: a boolean and the integer beside it become equal, so a flag retyped outside the secrets map passes as unchanged — and the loader answers a retyped flag by reading no config.",
   "file": "keyless_hooks/declarations.py",
   "find": "    if type(left) is not type(right):\n        return False",
   "replace": "    if not isinstance(left, type(right)) and not isinstance(right, type(left)):\n        return False"
@@ -925,28 +925,28 @@
  },
  {
   "id": "M118-a-bulk-edit-is-judged-on-its-first-edit",
-  "why": "Judges a bulk edit on its first entry and ignores the rest, so an edit that adds a name carries every later edit through unexamined \u2014 a route moved or a store rewritten in the second entry is never compared.",
+  "why": "Judges a bulk edit on its first entry and ignores the rest, so an edit that adds a name carries every later edit through unexamined — a route moved or a store rewritten in the second entry is never compared.",
   "file": "keyless_hooks/declarations.py",
   "find": "    for old, new, every in edits:",
   "replace": "    for old, new, every in edits[:1]:"
  },
  {
   "id": "M121-an-absent-file-reads-as-an-empty-document",
-  "why": "An absent declarations file is treated as an empty document rather than as nothing to compare against, so a write that CREATES it is additive against that emptiness \u2014 and a created file may declare `stores`, where a backend's binary path lives and which `keyless run` executes.",
+  "why": "An absent declarations file is treated as an empty document rather than as nothing to compare against, so a write that CREATES it is additive against that emptiness — and a created file may declare `stores`, where a backend's binary path lives and which `keyless run` executes.",
   "file": "keyless_hooks/checks/switch.py",
   "find": "    before = declarations.read_bounded(target)\n    if before is None:\n        return False",
   "replace": "    before = declarations.read_bounded(target)\n    if before is None:\n        before = \"{}\""
  },
  {
   "id": "M122-a-constant-only-one-reader-accepts-is-taken",
-  "why": "Takes the non-finite constants Python's own reader accepts and the crate's refuses, so the comparison can be between two documents the CLI cannot read \u2014 and report one of them as additive. What lands is a config keyless will not load at all, which is every declared name gone rather than one gained.",
+  "why": "Takes the non-finite constants Python's own reader accepts and the crate's refuses, so the comparison can be between two documents the CLI cannot read — and report one of them as additive. What lands is a config keyless will not load at all, which is every declared name gone rather than one gained.",
   "file": "keyless_hooks/declarations.py",
   "find": "        data = json.loads(text, object_pairs_hook=_no_duplicate_keys,\n                          parse_constant=_refuse_constant)",
   "replace": "        data = json.loads(text, object_pairs_hook=_no_duplicate_keys)"
  },
  {
   "id": "M123-a-duplicate-key-is-resolved-rather-than-refused",
-  "why": "Resolves a duplicate key the way Python does instead of refusing it. Both readers keep the last one inside the `secrets` map, so this looks harmless \u2014 and at the TOP LEVEL the crate's loader refuses the document and falls back to declaring nothing, while this side keeps the last and sees every name. A write carrying one is then judged additive here and takes every declaration away there.",
+  "why": "Resolves a duplicate key the way Python does instead of refusing it. Both readers keep the last one inside the `secrets` map, so this looks harmless — and at the TOP LEVEL the crate's loader refuses the document and falls back to declaring nothing, while this side keeps the last and sees every name. A write carrying one is then judged additive here and takes every declaration away there.",
   "file": "keyless_hooks/declarations.py",
   "find": "        data = json.loads(text, object_pairs_hook=_no_duplicate_keys,\n                          parse_constant=_refuse_constant)",
   "replace": "        data = json.loads(text, parse_constant=_refuse_constant)"
@@ -1009,7 +1009,7 @@
  },
  {
   "id": "M132-kubectl-type-reads-every-positional",
-  "why": "The over-blocking direction: reading every positional as a type turns `kubectl get pod $P -o yaml` \u2014 a pod, whatever $P holds \u2014 into a refusal, which is the false positive that gets a pack uninstalled.",
+  "why": "The over-blocking direction: reading every positional as a type turns `kubectl get pod $P -o yaml` — a pod, whatever $P holds — into a refusal, which is the false positive that gets a pack uninstalled.",
   "file": "keyless_hooks/kubectl.py",
   "find": "    return range(min(len(objects), 1))",
   "replace": "    return range(len(objects))"
@@ -1107,7 +1107,7 @@
  },
  {
   "id": "MC1-env-name-is-a-value",
-  "why": "KL-SEEN: a value spelled as a variable NAME is reported as a credential again \u2014 keyless ls output and name mappings.",
+  "why": "KL-SEEN: a value spelled as a variable NAME is reported as a credential again — keyless ls output and name mappings.",
   "file": "keyless_hooks/fingerprint.py",
   "find": "    if _ENV_NAME.match(value):\n        return True\n",
   "replace": ""
@@ -1142,7 +1142,7 @@
  },
  {
   "id": "KV-bound-conditional-assignment-trusted",
-  "why": "KL-VAULT: an assignment after `&&`, in a pipeline or backgrounded may never bind the current shell, and is trusted anyway \u2014 the inherited value reaches `--raw` unjudged.",
+  "why": "KL-VAULT: an assignment after `&&`, in a pipeline or backgrounded may never bind the current shell, and is trusted anyway — the inherited value reaches `--raw` unjudged.",
   "file": "keyless_hooks/bindings.py",
   "find": "        unconditional = (_left_separator(view, start) in (\"\", \";\", \"\\n\")\n                         and _right_separator(view, end) in (\"\", \";\", \"\\n\", \"&&\", \"||\"))\n",
   "replace": "        unconditional = True\n"
@@ -1163,7 +1163,7 @@
  },
  {
   "id": "M141-declarations-shell-write-names-no-route",
-  "why": "A shell write to `config.json` gets the generic guard-file refusal instead of its own. Still refused, so every verdict stays `deny` \u2014 but the message no longer names `keyless declare`, and a session that was refused learns nothing but to ask a person to run the edit by hand, which is the request the verb exists to end.",
+  "why": "A shell write to `config.json` gets the generic guard-file refusal instead of its own. Still refused, so every verdict stays `deny` — but the message no longer names `keyless declare`, and a session that was refused learns nothing but to ask a person to run the edit by hand, which is the request the verb exists to end.",
   "file": "keyless_hooks/checks/switch.py",
   "find": "    kind = \"declarations-shell-write\" if role == _ROLE_DECLARATIONS else \"shell-write\"\n",
   "replace": "    kind = \"shell-write\"\n"
@@ -1191,14 +1191,14 @@
  },
  {
   "id": "M145-the-re-delimited-probe-is-reverted",
-  "why": "The name-keyed rule re-derives a value's extent from its own UNQUOTED class, which cannot START outside itself \u2014 so one leading character outside it made KL-ASSIGN fail to match a live credential AT ALL. Reverting the re-delimited probe restores that silence, and the two sibling controls (an in-class first character, and the same character moved to the end) must stay green: they denied before the cure and after it, so this mutant must red exactly one of the three.",
+  "why": "The name-keyed rule re-derives a value's extent from its own UNQUOTED class, which cannot START outside itself — so one leading character outside it made KL-ASSIGN fail to match a live credential AT ALL. Reverting the re-delimited probe restores that silence, and the two sibling controls (an in-class first character, and the same character moved to the end) must stay green: they denied before the cure and after it, so this mutant must red exactly one of the three.",
   "file": "keyless_hooks/checks/shell_assign.py",
   "find": "        found = fingerprint.scan('%s=\"%s\"' % (name, literal), limit=8)",
   "replace": "        pass"
  },
  {
   "id": "M146-the-landing-proof-reverts-to-the-find-text",
-  "why": "The landing proof decides whether every other row in this file produced evidence at all. Phrased as a search for the find text it is false by construction for any mutation whose `replace` CONTAINS its `find`: a correct write leaves that text exactly where it was, so the driver reports NOT APPLIED about a mutation it had applied perfectly and discards the result \u2014 rendering identically to a DEAD ANCHOR. M111-runner-table-refuses-keyless is additive and was thrown away that way. tests/test_mutate.py holds the arms that must notice, and this mutant must red the additive ones by name.",
+  "why": "The landing proof decides whether every other row in this file produced evidence at all. Phrased as a search for the find text it is false by construction for any mutation whose `replace` CONTAINS its `find`: a correct write leaves that text exactly where it was, so the driver reports NOT APPLIED about a mutation it had applied perfectly and discards the result — rendering identically to a DEAD ANCHOR. M111-runner-table-refuses-keyless is additive and was thrown away that way. tests/test_mutate.py holds the arms that must notice, and this mutant must red the additive ones by name.",
   "file": "tests/mutate.py",
   "find": "    if digest_after == digest_before:\n        return False, \"the digest did not move (%s): nothing landed\" % digest_before[:12]\n",
   "replace": "    if find in after and find != mutation[\"replace\"]:\n        return False, \"find text survived the write\"\n"
@@ -1226,7 +1226,7 @@
  },
  {
   "id": "MR3-remote-heads-read-this-cwd",
-  "why": "Drops the withholding entirely. `ssh host deploy.sh .n*` runs the REMOTE script and opens nothing here, and refusing it on this cwd's `.npmrc` is the false positive REMOTE_FS exists to prevent. FILE_REMOTE_FS_GLOB_PASSES is what must red, while FILE_TRUE_POSITIVES_REGEX_CWD stays GREEN \u2014 the exact complement of MR2-a-local-interpreter-runs-elsewhere. It is also the direct successor of the retired M24b row, which expressed this mutation against the symbol before the REMOTE_FS rename.",
+  "why": "Drops the withholding entirely. `ssh host deploy.sh .n*` runs the REMOTE script and opens nothing here, and refusing it on this cwd's `.npmrc` is the false positive REMOTE_FS exists to prevent. FILE_REMOTE_FS_GLOB_PASSES is what must red, while FILE_TRUE_POSITIVES_REGEX_CWD stays GREEN — the exact complement of MR2-a-local-interpreter-runs-elsewhere. It is also the direct successor of the retired M24b row, which expressed this mutation against the symbol before the REMOTE_FS rename.",
   "file": "keyless_hooks/checks/file_read.py",
   "find": "        remote_fs = head in REMOTE_FS",
   "replace": "        remote_fs = False"
@@ -1240,28 +1240,28 @@
  },
  {
   "id": "MR4-an-interpreter-first-positional-is-a-pattern",
-  "why": "With the withholding narrowed to REMOTE_FS this guard is the only thing left holding `python3 .n*`: without it the first positional of a head on BOTH pattern_tools and interpreters earns the pattern exemption and its glob is never expanded. FILE_TRUE_POSITIVES_REGEX_CWD's `python3 .n*` and `node .n*` rows are what must red \u2014 the two heads that sit on pattern_tools. `make .n*` holds with this clause gone, so a kill read off that row alone proves nothing about this guard.",
+  "why": "With the withholding narrowed to REMOTE_FS this guard is the only thing left holding `python3 .n*`: without it the first positional of a head on BOTH pattern_tools and interpreters earns the pattern exemption and its glob is never expanded. FILE_TRUE_POSITIVES_REGEX_CWD's `python3 .n*` and `node .n*` rows are what must red — the two heads that sit on pattern_tools. `make .n*` holds with this clause gone, so a kill read off that row alone proves nothing about this guard.",
   "file": "keyless_hooks/pattern_token.py",
   "find": "    if not head or head in cfg.interpreters:",
   "replace": "    if not head:"
  },
  {
   "id": "M147-porter-act-is-the-raw-arguments",
-  "why": "The porter act yields the RAW argument string, so a user row for `porter` is tested against `kubectl --project 1 -- get secret db -o json` instead of `kubectl`. Two directions, and the second is the worse one: an end-anchored row stops matching and the refusal goes SILENT, and a prefix row still refuses but names a FLAG in the message, which is the operand `_message` exists to keep out of a transcript \u2014 that guarantee is there because a row on the default table takes a secret as a positional. `porter` is on no default table, so the differing path is computed and then discarded unless a user declares a row, which is why nothing scored this line until its arm existed. `porter act carries the verb path, not the arguments` and `porter refusal shows no flag` must red, and the two controls beside them \u2014 a non-kubectl porter verb and a prefix row that does refuse \u2014 must stay GREEN, or the arm is passing for the wrong reason.",
+  "why": "The porter act yields the RAW argument string, so a user row for `porter` is tested against `kubectl --project 1 -- get secret db -o json` instead of `kubectl`. Two directions, and the second is the worse one: an end-anchored row stops matching and the refusal goes SILENT, and a prefix row still refuses but names a FLAG in the message, which is the operand `_message` exists to keep out of a transcript — that guarantee is there because a row on the default table takes a secret as a positional. `porter` is on no default table, so the differing path is computed and then discarded unless a user declares a row, which is why nothing scored this line until its arm existed. `porter act carries the verb path, not the arguments` and `porter refusal shows no flag` must red, and the two controls beside them — a non-kubectl porter verb and a prefix row that does refuse — must stay GREEN, or the arm is passing for the wrong reason.",
   "file": "keyless_hooks/vaultscan.py",
   "find": "        if head != \"kubectl\":\n            # `porter` keeps its own act, for any row a user writes for it.\n            yield head, rest, verb_path(rest)",
   "replace": "        if head != \"kubectl\":\n            # `porter` keeps its own act, for any row a user writes for it.\n            yield head, rest, rest"
  },
  {
   "id": "M150-a-quoted-pattern-need-not-carry-a-backslash",
-  "why": "`is_unmistakable_regex` drops every candidate carved from the pattern token, literal match included, and the BACKSLASH test is the whole of its safety argument: a token that reaches the program carrying a backslash opens a file whose NAME holds that backslash, never the protected path the fragment spells. Without the test any wholly quoted pattern token earns the drop, and `grep EMAIL= '/tmp/e2e.env'` \u2014 where `positional_span` skips `EMAIL=` as an assignment and the FILE is then identified as the pattern \u2014 is a credential read silently allowed. The direction is a LEAK, not a false positive, which is why no existing row reaches it: `M24` forces `pattern_start` to -1 and returns False at the `start < 0` guard, switching the mechanism OFF, and the ALLOW rows already catch that direction. `unit: quoted, no backslash is not`, `unit: double-quote escape the shell removes is not` and the integration arm `still refuses: grep EMAIL= '/tmp/e2e.env'` red; those two units appear in no other row's kill set.",
+  "why": "`is_unmistakable_regex` drops every candidate carved from the pattern token, literal match included, and the BACKSLASH test is the whole of its safety argument: a token that reaches the program carrying a backslash opens a file whose NAME holds that backslash, never the protected path the fragment spells. Without the test any wholly quoted pattern token earns the drop, and `grep EMAIL= '/tmp/e2e.env'` — where `positional_span` skips `EMAIL=` as an assignment and the FILE is then identified as the pattern — is a credential read silently allowed. The direction is a LEAK, not a false positive, which is why no existing row reaches it: `M24` forces `pattern_start` to -1 and returns False at the `start < 0` guard, switching the mechanism OFF, and the ALLOW rows already catch that direction. `unit: quoted, no backslash is not`, `unit: double-quote escape the shell removes is not` and the integration arm `still refuses: grep EMAIL= '/tmp/e2e.env'` red; those two units appear in no other row's kill set.",
   "file": "keyless_hooks/pattern_token.py",
   "find": "            return received is not None and \"\\\\\" in received",
   "replace": "            return received is not None"
  },
  {
   "id": "M151-an-unparsable-mutant-is-not-a-defect",
-  "why": "The parse census is the only thing any layer of `tests/run.py` can see a row through whose `replace` has stopped composing with the text after its match. `_apply` proves landing by a moved digest and by the replacement being present, and an unparsable mutant satisfies both: it lands, reds the whole suite on import, and is scored `caught` \u2014 a kill the row never earned, reported on a gate that goes green. Measured before this census existed: a coined mutant whose only property was a dropped parenthesis scored `caught`, its one tell the detail column reading `failed with no FAIL line`. Swallowing the SyntaxError leaves that unguarded, and the arm it reds is `a row whose mutant does NOT parse is reported, by name` \u2014 a FIXTURE arm, which is why it sits above the checkout scope gate: this row's own mutant runs in a mutated copy, where the live arm does not run at all.",
+  "why": "The parse census is the only thing any layer of `tests/run.py` can see a row through whose `replace` has stopped composing with the text after its match. `_apply` proves landing by a moved digest and by the replacement being present, and an unparsable mutant satisfies both: it lands, reds the whole suite on import, and is scored `caught` — a kill the row never earned, reported on a gate that goes green. Measured before this census existed: a coined mutant whose only property was a dropped parenthesis scored `caught`, its one tell the detail column reading `failed with no FAIL line`. Swallowing the SyntaxError leaves that unguarded, and the arm it reds is `a row whose mutant does NOT parse is reported, by name` — a FIXTURE arm, which is why it sits above the checkout scope gate: this row's own mutant runs in a mutated copy, where the live arm does not run at all.",
   "file": "tests/mutate.py",
   "find": "        except SyntaxError as exc:\n            unparsable.append((mutation[\"id\"], \"%s at line %s\" % (exc.msg, exc.lineno)))",
   "replace": "        except SyntaxError:\n            pass"
@@ -1492,14 +1492,14 @@
  },
  {
   "id": "MS35-shadow-by-absorbed-head",
-  "why": "`command pass \u2026` reaches the binary past any function. Testing the absorbed head instead of the first word lets a wrapper hide the verb: `precision: `command <verb>` bypasses the function and is still refused` must red.",
+  "why": "`command pass …` reaches the binary past any function. Testing the absorbed head instead of the first word lets a wrapper hide the verb: `precision: `command <verb>` bypasses the function and is still refused` must red.",
   "file": "keyless_hooks/vaultscan.py",
   "find": "    return bool(toks) and toks[0] in functions",
   "replace": "    return head_of(stmt) in functions"
  },
  {
   "id": "MS36-script-variables-substituted",
-  "why": "Substituting a script's own variables into its text unbalances quotes wherever a value carries one, and prose in a later string reads as a command \u2014 measured as the `pass` vault verb on two real scripts. `precision: a script's own variables are not substituted into its text` must red.",
+  "why": "Substituting a script's own variables into its text unbalances quotes wherever a value carries one, and prose in a later string reads as a command — measured as the `pass` vault verb on two real scripts. `precision: a script's own variables are not substituted into its text` must red.",
   "file": "keyless_hooks/vaultscan.py",
   "find": "            expanded = expand_local_assignments(text) if origin is None else text",
   "replace": "            expanded = expand_local_assignments(text) if True else text"
@@ -1681,9 +1681,9 @@
  },
  {
   "id": "M177-settings-executed-texts-unread",
-  "why": "Drops the texts the shell will run from a heredoc fed to a shell. A write to the user settings file inside `bash <<EOF` is then never seen, and that row goes silent.",
-  "file": "keyless_hooks/checks/switch_settings.py",
-  "find": "    texts.extend((text, text) for text in command_texts(cmd, shells))\n",
+  "why": "Drops the texts the shell will run from a heredoc fed to a shell, for both KL-SWITCH arms. A write to the user settings file, or to `hooks.json`, inside `bash <<EOF` is then never seen, and those rows go silent.",
+  "file": "keyless_hooks/statement_writes.py",
+  "find": "    out.extend((text, text) for text in command_texts(cmd, shells))\n",
   "replace": ""
  },
  {
@@ -1702,17 +1702,17 @@
  },
  {
   "id": "M180-settings-interpreter-naming-is-a-write",
-  "why": "Judges every interpreter statement naming a settings file as a write again, which is the live false positive: `python3 -I -c 'json.load(open(...))'` and every other read form red.",
+  "why": "Judges every interpreter statement naming a protected file as a write again, which is the live false positive in both arms: `python3 -I -c 'json.load(open(...))'` on a settings file or on `hooks.json`, and every other interpreter read form, red.",
   "file": "keyless_hooks/statement_writes.py",
-  "find": "            return self.program.writes(_namer(cand, path, cwd, explicit))\n",
+  "find": "            return self.program.writes(_namer(cand, path, cwd, protected))\n",
   "replace": "            return True\n"
  },
  {
   "id": "M181-settings-foreign-payload-read-as-shell",
   "why": "Re-reads a Python, Perl or Node payload as shell command lines. Words of the program become statement heads that are not readers, and read programs red as writes.",
-  "file": "keyless_hooks/checks/switch_settings.py",
-  "find": "    shells = frozenset(h for h in cfg.interpreters if not is_foreign(h))\n",
-  "replace": "    shells = cfg.interpreters\n"
+  "file": "keyless_hooks/statement_writes.py",
+  "find": "    shells = frozenset(h for h in interpreters if not is_foreign(h))\n",
+  "replace": "    shells = interpreters\n"
  },
  {
   "id": "M182-settings-fallback-unwired",
@@ -2105,5 +2105,180 @@
   "file": "keyless_hooks/statement_writes.py",
   "find": "        if verdict is not None:\n            return verdict\n",
   "replace": "        if verdict is not None and self.program is None:\n            return verdict\n"
+ },
+ {
+  "id": "M240-guardfile-naming-is-a-write",
+  "why": "Judges every statement naming a guard file as a write, whatever its operator, which is the false positive this arm shipped with. `python3 -c 'json.load(open(...hooks.json))'`, `sed -n`, `dd if=`, `cp` from the file and every other read form red.",
+  "file": "keyless_hooks/checks/switch_guardfile.py",
+  "find": "                if stmt.writes(cand, start, path or None, cwd, protected):\n",
+  "replace": "                if True:\n"
+ },
+ {
+  "id": "M241-guardfile-directory-naming-is-a-write",
+  "why": "Judges every statement naming the guard directory as a write: `cp -r ~/.config/keyless /tmp/x`, `rsync` from it and a Python `os.listdir` of it red.",
+  "file": "keyless_hooks/checks/switch_guardfile.py",
+  "find": "                if stmt.writes(cand, start, directory, cwd, protected):\n",
+  "replace": "                if True:\n"
+ },
+ {
+  "id": "M242-guardfile-pieces-fallback-unwired",
+  "why": "Drops the judgment of a program that spells a guard file only in pieces. `(Path.home() / '.config' / 'keyless' / 'hooks.json').write_text(...)`, `os.path.join(...)` and a `homedir() + '/.config/keyless/hooks.json'` write go silent.",
+  "file": "keyless_hooks/checks/switch_guardfile.py",
+  "find": "        if stmt.program is not None and not judged and \\\n",
+  "replace": "        if False and \\\n"
+ },
+ {
+  "id": "M243-guardfile-fallback-ignores-a-judged-operand",
+  "why": "Runs the pieces fallback even when an operand already named the guard file whole and was judged a read. `python3 -m json.tool <hooks.json>` is an unknown module to the fallback and reds as a write.",
+  "file": "keyless_hooks/checks/switch_guardfile.py",
+  "find": "        if stmt.program is not None and not judged and \\\n",
+  "replace": "        if stmt.program is not None and \\\n"
+ },
+ {
+  "id": "M244-guardfile-override-variable-not-a-needle",
+  "why": "Drops `KEYLESS_HOOKS_CONFIG` and `KEYLESS_CONFIG` from the needles. A program writing `os.environ['KEYLESS_HOOKS_CONFIG']` never spells lowercase `keyless`, so the scan never starts and the write goes silent.",
+  "file": "keyless_hooks/checks/switch_guardfile.py",
+  "find": "    needles.update(_GUARD_ENV)\n",
+  "replace": ""
+ },
+ {
+  "id": "M245-guardfile-override-variable-not-spelled",
+  "why": "Stops counting an override variable as a guard file spelled. The scan starts, but the program writing `os.environ['KEYLESS_HOOKS_CONFIG']` is never judged and goes silent.",
+  "file": "keyless_hooks/checks/switch_guardfile.py",
+  "find": "    if any(name in flat for name in _GUARD_ENV):\n        return True\n",
+  "replace": "    if False:\n        return True\n"
+ },
+ {
+  "id": "M246-guardfile-directory-pieces-not-spelled",
+  "why": "Stops counting `.config` + `keyless` as the guard directory spelled. `shutil.rmtree(Path.home() / '.config' / 'keyless')` goes silent.",
+  "file": "keyless_hooks/checks/switch_guardfile.py",
+  "find": "                or os.path.basename(os.path.dirname(parent)) in flat):\n",
+  "replace": "                or False):\n"
+ },
+ {
+  "id": "M247-guardfile-directory-not-protected",
+  "why": "Drops the guard directory from what a program's string may name. A program deleting the directory through a constant it builds in pieces is no longer a write of a guard file.",
+  "file": "keyless_hooks/checks/switch_guardfile.py",
+  "find": "        return (path in targets or path in dirs\n",
+  "replace": "        return (path in targets\n"
+ },
+ {
+  "id": "M248-guardfile-views-unshared",
+  "why": "Reads the guard arm through the command as written only: an assignment resolved (`F=...hooks.json; echo x > $F`), a substitution, and a here-document fed to a shell (`bash <<EOF ... > hooks.json`) go silent.",
+  "file": "keyless_hooks/checks/switch_guardfile.py",
+  "find": "    for text, raw in views(cmd, base, cfg.interpreters):\n",
+  "replace": "    for text, raw in [(base, cmd)]:\n"
+ },
+ {
+  "id": "M249-guardfile-arm-unwired",
+  "why": "Unwires the guard-file shell scan from KL-SWITCH. Every shell write to `hooks.json`, `config.json` and `.keyless-hooks.json` goes silent.",
+  "file": "keyless_hooks/checks/switch.py",
+  "find": "    hit = switch_guardfile.shell_write_hit(cmd, flat, base, payload, cfg)\n",
+  "replace": "    hit = None\n"
+ },
+ {
+  "id": "M250-guardfile-shell-reads-advice-dropped",
+  "why": "Drops the shell read forms from the guard-file shell refusal. A session refused a write is no longer told which interpreter read passes.",
+  "file": "keyless_hooks/checks/switch.py",
+  "find": "        + (_SHELL_READS if kind == \"shell-write\" else \"\"))\n",
+  "replace": "        )\n"
+ },
+ {
+  "id": "M251-declarations-shell-reads-advice-dropped",
+  "why": "Drops the shell read forms from the `config.json` shell refusal.",
+  "file": "keyless_hooks/checks/switch.py",
+  "find": "    % CHECK) + _DECLARE_ROUTE + _SHELL_READS\n",
+  "replace": "    % CHECK) + _DECLARE_ROUTE\n"
+ },
+ {
+  "id": "M252-redirect-onto-a-protected-file-ignored",
+  "why": "Ignores a redirect onto the operand. `echo '{}' > <hooks.json>` is then judged by `echo`, a reader, and goes silent; the settings arm's redirect rows go with it.",
+  "file": "keyless_hooks/statement_writes.py",
+  "find": "        if cand in self.redirected or self.computed:\n            return True\n",
+  "replace": "        if False:\n            return True\n"
+ },
+ {
+  "id": "M253-redirect-onto-a-substitution-not-a-write",
+  "why": "Drops the rule that a redirect onto a command substitution writes every protected file the statement names. `echo x > $(echo <hooks.json>)` and its backtick and double-quoted spellings go silent.",
+  "file": "keyless_hooks/statement_writes.py",
+  "find": "        if cand in self.redirected or self.computed:\n",
+  "replace": "        if cand in self.redirected:\n"
+ },
+ {
+  "id": "M254-substitution-body-not-the-redirect-target",
+  "why": "Stops carrying a computed redirect into the substitution body the statement scan cuts off. `echo x > $(echo <hooks.json>)` names the file only in that body, and goes silent.",
+  "file": "keyless_hooks/statement_writes.py",
+  "find": "            out[index].computed = True\n",
+  "replace": "            pass\n"
+ },
+ {
+  "id": "M255-quoted-substitution-target-unread",
+  "why": "Stops reading the words of a quoted substitution a redirect writes onto. `echo x > \"$(echo <hooks.json>)\"` is one quoted word with spaces, which the operand walk reads as prose, and goes silent.",
+  "file": "keyless_hooks/statement_writes.py",
+  "find": "        if self.computed:\n            # A quoted",
+  "replace": "        if False:\n            # A quoted"
+ },
+ {
+  "id": "M257-refusal-names-a-retired-verb",
+  "why": "Points the guard-file refusal back at `keyless ls`, a verb the CLI answers with a pointer elsewhere and a non-zero exit.",
+  "file": "keyless_hooks/checks/switch.py",
+  "find": "configured, and `keyless items` and `keyless doctor` report it.",
+  "replace": "configured, and `keyless ls` and `keyless doctor` report it."
+ },
+ {
+  "id": "M256-substitution-bodies-read-unquoted",
+  "why": "Reads every back-quoted span as a command again, including those inside single quotes. Prose naming a guard file as markdown code, `printf '%s\\n' 'it reads `~/.config/keyless/hooks.json` first' > /tmp/x`, reds as a write in both KL-SWITCH arms.",
+  "file": "keyless_hooks/statement_writes.py",
+  "find": "    out.extend((text, text) for text in command_texts(cmd, shells))\n",
+  "replace": "    out.extend((text, text) for text in command_texts(cmd, shells))\n    out.extend((text, cmd) for text in __import__('keyless_hooks.shellview', fromlist=['x']).substitution_payloads(base))\n"
+ },
+ {
+  "id": "M258-paths-xdg-config-ignored",
+  "why": "Resolves the config home from HOME alone, the defect `keyless disable` hit: it writes the switch under XDG_CONFIG_HOME and the engine reads ~/.config.",
+  "file": "keyless_hooks/paths.py",
+  "find": "    config_home = base(\"XDG_CONFIG_HOME\", \".config\")\n",
+  "replace": "    config_home = (os.path.join(home[0], \".config\"), home[1])\n"
+ },
+ {
+  "id": "M259-paths-relative-xdg-accepted",
+  "why": "Takes a relative XDG base, which resolves against whatever directory the reader stands in, so setup and a hook read two files.",
+  "file": "keyless_hooks/paths.py",
+  "find": "        if value is not None and value.startswith(\"/\"):\n",
+  "replace": "        if value is not None:\n"
+ },
+ {
+  "id": "M260-paths-claude-config-dir-ignored",
+  "why": "Drops CLAUDE_CONFIG_DIR, so the installer writes into ~/.claude while Claude Code reads the directory that variable names.",
+  "file": "keyless_hooks/paths.py",
+  "find": "    elif var(\"CLAUDE_CONFIG_DIR\") is not None:\n",
+  "replace": "    elif False:\n"
+ },
+ {
+  "id": "M261-paths-claude-config-dir-outranks-keyless",
+  "why": "Ranks Claude Code's variable above KEYLESS_CLAUDE_DIR, so a deliberate install location is overridden by the harness default.",
+  "file": "keyless_hooks/paths.py",
+  "find": "    elif var(\"KEYLESS_CLAUDE_DIR\") is not None:\n        claude_dir = (var(\"KEYLESS_CLAUDE_DIR\"), \"KEYLESS_CLAUDE_DIR\")\n    elif var(\"CLAUDE_CONFIG_DIR\") is not None:\n        claude_dir = (var(\"CLAUDE_CONFIG_DIR\"), \"CLAUDE_CONFIG_DIR\")\n",
+  "replace": "    elif var(\"CLAUDE_CONFIG_DIR\") is not None:\n        claude_dir = (var(\"CLAUDE_CONFIG_DIR\"), \"CLAUDE_CONFIG_DIR\")\n    elif var(\"KEYLESS_CLAUDE_DIR\") is not None:\n        claude_dir = (var(\"KEYLESS_CLAUDE_DIR\"), \"KEYLESS_CLAUDE_DIR\")\n"
+ },
+ {
+  "id": "M262-paths-empty-is-set",
+  "why": "Counts an empty variable as set, so `KEYLESS_HOOKS_CONFIG=` names a file called nothing and the rule disagrees with its Rust copy.",
+  "file": "keyless_hooks/paths.py",
+  "find": "        return value if value else None\n",
+  "replace": "        return value\n"
+ },
+ {
+  "id": "M263-config-reads-home-config-only",
+  "why": "Puts back the engine's own resolution of hooks.json, which read only ~/.config: the switch `keyless disable` writes under XDG_CONFIG_HOME is ignored.",
+  "file": "keyless_hooks/config.py",
+  "find": "    patch = _read(paths.path(\"hooks_config\"), errors)\n",
+  "replace": "    patch = _read(os.environ.get(\"KEYLESS_HOOKS_CONFIG\") or os.path.join(\n        os.path.expanduser(\"~\"), \".config\", \"keyless\", \"hooks.json\"), errors)\n"
+ },
+ {
+  "id": "M264-served-absent-names-is-failure",
+  "why": "Reads a daemon answer with no `names` field as a failure. keylessd writes none when it serves no name, so every name would be reported as unknown rather than not servable.",
+  "file": "keyless_hooks/served.py",
+  "find": "    names = reply.get(\"names\", [])\n",
+  "replace": "    names = reply.get(\"names\")\n"
  }
 ]

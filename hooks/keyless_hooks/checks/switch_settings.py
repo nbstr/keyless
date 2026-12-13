@@ -30,7 +30,7 @@ Two shapes, one per kind of write:
 
 Reading is never refused here. Whether a statement WRITES a file it names is
 decided by the operator that writes, in `statement_writes`, never by the name
-alone: the reader heads `switch` trusts (`cat`, `jq`, `grep`, `git diff`), a
+alone: its reader heads (`cat`, `jq`, `grep`, `git diff`), a
 copier's source, `dd if=`, `sed` and `awk` without in-place, and an interpreter
 program that only opens the file for reading are all reads. A program that
 spells a settings file only in pieces and writes somewhere it cannot name is
@@ -47,12 +47,8 @@ import os
 from .. import claude_settings, declarations, secretpaths
 from ..claude_settings import (DENY_RULE, HOOK_ENTRY, SWITCH_OFF,
                                UNDETERMINED)
-from ..executed import command_texts
-from ..languages import is_foreign
-from ..shellview import (expand_local_assignments, flatten_substitutions,
-                         substitution_payloads)
-from ..statement_writes import (spells_settings, statements_of,
-                                writes_a_settings_file)
+from ..statement_writes import (spells_settings, statements_of, views,
+                                writes_a_protected_file)
 from . import switch
 
 CHECK = "KL-SWITCH"
@@ -112,20 +108,9 @@ def shell_write_hit(cmd, flat, base, payload, cfg):
         return None
     context = _Context(explicit, claude_settings.receipt_deny_rules(),
                        claude_settings.names_switch(cmd))
-    # The views `switch` reads a guard-file write through, plus every text the
-    # shell will run — `bash -c '…'` and a heredoc fed to a shell. A program in
-    # a language of its own is not shell: `statement_writes` judges it as the
-    # program it is, so its text is not re-read here as command lines.
-    shells = frozenset(h for h in cfg.interpreters if not is_foreign(h))
-    texts = [(view, cmd) for view in
-             [base, expand_local_assignments(base), flatten_substitutions(base)]
-             + substitution_payloads(base)]
-    texts.extend((text, text) for text in command_texts(cmd, shells))
-    seen = set()
-    for text, raw in texts:
-        if text in seen:
-            continue
-        seen.add(text)
+    # The same views `switch` reads a guard-file write through, owned by
+    # `statement_writes` so the two arms cannot drift apart.
+    for text, raw in views(cmd, base, cfg.interpreters):
         hit = _scan(text, raw, payload, cfg, context)
         if hit:
             return hit
@@ -133,12 +118,13 @@ def shell_write_hit(cmd, flat, base, payload, cfg):
 
 
 class _Context(object):
-    __slots__ = ("explicit", "recorded", "names_switch")
+    __slots__ = ("explicit", "recorded", "names_switch", "protected")
 
     def __init__(self, explicit, recorded, names_switch):
         self.explicit = explicit
         self.recorded = recorded
         self.names_switch = names_switch
+        self.protected = lambda path: claude_settings.is_settings_path(path, explicit)
 
 
 def _scan(text, raw, payload, cfg, context):
@@ -156,12 +142,12 @@ def _scan(text, raw, payload, cfg, context):
             path = resolved[cand]
             if path is None:
                 if claude_settings.looks_like_settings_path(cand) and \
-                        stmt.writes(cand, start, None, cwd, context.explicit):
+                        stmt.writes(cand, start, None, cwd, context.protected):
                     return _deny(UNDETERMINED, head, shell=True)
                 continue
             if claude_settings.is_settings_path(path, context.explicit):
                 judged = judged or os.path.lexists(path)
-                if not stmt.writes(cand, start, path, cwd, context.explicit):
+                if not stmt.writes(cand, start, path, cwd, context.protected):
                     continue
                 reason = _file_reason(path, resolved, context)
                 if reason:
@@ -170,12 +156,12 @@ def _scan(text, raw, payload, cfg, context):
             if head not in switch._DIR_SAFE_HEADS and os.path.isdir(path):
                 reason = _directory_reason(path, context)
                 judged = judged or reason is not None
-                if reason and stmt.writes(cand, start, path, cwd, context.explicit):
+                if reason and stmt.writes(cand, start, path, cwd, context.protected):
                     return _deny(reason, head, shell=True)
         if stmt.program is not None and not judged and \
                 spells_settings(stmt.text + "\n" + stmt.program.spelled(),
                                 context.explicit) and \
-                writes_a_settings_file(stmt.program, cwd, context.explicit):
+                writes_a_protected_file(stmt.program, cwd, context.protected):
             # No operand named a settings file on disk, but the program spells
             # one in pieces — `(Path.home() / '.claude' / 'settings.json')
             # .write_text(…)`, `process.env.HOME + '/.claude/settings.json'` —

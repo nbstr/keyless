@@ -1,0 +1,856 @@
+{
+ "about": "The one rule for where keyless keeps its files. src/paths/resolve.rs and hooks/keyless_hooks/paths.py must both produce every `expect` from its `env`, `passwd` (the password database's home, null for none) and `claude_dir_flag`. A variable absent from `env` is unset. Each expectation is [path, what chose it].",
+ "cases": [
+  {
+   "claude_dir_flag": null,
+   "env": {
+    "HOME": "/h"
+   },
+   "expect": {
+    "audit": [
+     "/h/.local/state/keyless/audit.jsonl",
+     "HOME"
+    ],
+    "claude_dir": [
+     "/h/.claude",
+     "HOME"
+    ],
+    "config": [
+     "/h/.config/keyless/config.json",
+     "HOME"
+    ],
+    "config_home": [
+     "/h/.config",
+     "HOME"
+    ],
+    "home": [
+     "/h",
+     "HOME"
+    ],
+    "hooks_config": [
+     "/h/.config/keyless/hooks.json",
+     "HOME"
+    ],
+    "hooks_state": [
+     "/h/.local/state/keyless",
+     "HOME"
+    ],
+    "receipt": [
+     "/h/.local/state/keyless/setup-receipt.json",
+     "HOME"
+    ],
+    "state_home": [
+     "/h/.local/state",
+     "HOME"
+    ]
+   },
+   "name": "only HOME is set: every path sits under it",
+   "passwd": null
+  },
+  {
+   "claude_dir_flag": null,
+   "env": {
+    "HOME": "/h/"
+   },
+   "expect": {
+    "audit": [
+     "/h/.local/state/keyless/audit.jsonl",
+     "HOME"
+    ],
+    "claude_dir": [
+     "/h/.claude",
+     "HOME"
+    ],
+    "config": [
+     "/h/.config/keyless/config.json",
+     "HOME"
+    ],
+    "config_home": [
+     "/h/.config",
+     "HOME"
+    ],
+    "home": [
+     "/h",
+     "HOME"
+    ],
+    "hooks_config": [
+     "/h/.config/keyless/hooks.json",
+     "HOME"
+    ],
+    "hooks_state": [
+     "/h/.local/state/keyless",
+     "HOME"
+    ],
+    "receipt": [
+     "/h/.local/state/keyless/setup-receipt.json",
+     "HOME"
+    ],
+    "state_home": [
+     "/h/.local/state",
+     "HOME"
+    ]
+   },
+   "name": "a trailing slash on HOME is dropped",
+   "passwd": null
+  },
+  {
+   "claude_dir_flag": null,
+   "env": {
+    "HOME": "///"
+   },
+   "expect": {
+    "audit": [
+     "/.local/state/keyless/audit.jsonl",
+     "HOME"
+    ],
+    "claude_dir": [
+     "/.claude",
+     "HOME"
+    ],
+    "config": [
+     "/.config/keyless/config.json",
+     "HOME"
+    ],
+    "config_home": [
+     "/.config",
+     "HOME"
+    ],
+    "home": [
+     "/",
+     "HOME"
+    ],
+    "hooks_config": [
+     "/.config/keyless/hooks.json",
+     "HOME"
+    ],
+    "hooks_state": [
+     "/.local/state/keyless",
+     "HOME"
+    ],
+    "receipt": [
+     "/.local/state/keyless/setup-receipt.json",
+     "HOME"
+    ],
+    "state_home": [
+     "/.local/state",
+     "HOME"
+    ]
+   },
+   "name": "a HOME of slashes alone is the root",
+   "passwd": null
+  },
+  {
+   "claude_dir_flag": null,
+   "env": {
+    "HOME": ""
+   },
+   "expect": {
+    "audit": [
+     "/pw/u/.local/state/keyless/audit.jsonl",
+     "passwd"
+    ],
+    "claude_dir": [
+     "/pw/u/.claude",
+     "passwd"
+    ],
+    "config": [
+     "/pw/u/.config/keyless/config.json",
+     "passwd"
+    ],
+    "config_home": [
+     "/pw/u/.config",
+     "passwd"
+    ],
+    "home": [
+     "/pw/u",
+     "passwd"
+    ],
+    "hooks_config": [
+     "/pw/u/.config/keyless/hooks.json",
+     "passwd"
+    ],
+    "hooks_state": [
+     "/pw/u/.local/state/keyless",
+     "passwd"
+    ],
+    "receipt": [
+     "/pw/u/.local/state/keyless/setup-receipt.json",
+     "passwd"
+    ],
+    "state_home": [
+     "/pw/u/.local/state",
+     "passwd"
+    ]
+   },
+   "name": "an empty HOME is unset, so the password database answers",
+   "passwd": "/pw/u"
+  },
+  {
+   "claude_dir_flag": null,
+   "env": {},
+   "expect": {
+    "audit": [
+     "./.local/state/keyless/audit.jsonl",
+     "cwd"
+    ],
+    "claude_dir": [
+     "./.claude",
+     "cwd"
+    ],
+    "config": [
+     "./.config/keyless/config.json",
+     "cwd"
+    ],
+    "config_home": [
+     "./.config",
+     "cwd"
+    ],
+    "home": [
+     ".",
+     "cwd"
+    ],
+    "hooks_config": [
+     "./.config/keyless/hooks.json",
+     "cwd"
+    ],
+    "hooks_state": [
+     "./.local/state/keyless",
+     "cwd"
+    ],
+    "receipt": [
+     "./.local/state/keyless/setup-receipt.json",
+     "cwd"
+    ],
+    "state_home": [
+     "./.local/state",
+     "cwd"
+    ]
+   },
+   "name": "no HOME and no password entry falls back to the working directory",
+   "passwd": null
+  },
+  {
+   "claude_dir_flag": null,
+   "env": {
+    "HOME": "/h",
+    "XDG_CONFIG_HOME": "/xdg/c"
+   },
+   "expect": {
+    "audit": [
+     "/h/.local/state/keyless/audit.jsonl",
+     "HOME"
+    ],
+    "claude_dir": [
+     "/h/.claude",
+     "HOME"
+    ],
+    "config": [
+     "/xdg/c/keyless/config.json",
+     "XDG_CONFIG_HOME"
+    ],
+    "config_home": [
+     "/xdg/c",
+     "XDG_CONFIG_HOME"
+    ],
+    "home": [
+     "/h",
+     "HOME"
+    ],
+    "hooks_config": [
+     "/xdg/c/keyless/hooks.json",
+     "XDG_CONFIG_HOME"
+    ],
+    "hooks_state": [
+     "/h/.local/state/keyless",
+     "HOME"
+    ],
+    "receipt": [
+     "/h/.local/state/keyless/setup-receipt.json",
+     "HOME"
+    ],
+    "state_home": [
+     "/h/.local/state",
+     "HOME"
+    ]
+   },
+   "name": "XDG_CONFIG_HOME moves the config and the guards' switch (#142)",
+   "passwd": null
+  },
+  {
+   "claude_dir_flag": null,
+   "env": {
+    "HOME": "/h",
+    "XDG_CONFIG_HOME": "xdg/c"
+   },
+   "expect": {
+    "audit": [
+     "/h/.local/state/keyless/audit.jsonl",
+     "HOME"
+    ],
+    "claude_dir": [
+     "/h/.claude",
+     "HOME"
+    ],
+    "config": [
+     "/h/.config/keyless/config.json",
+     "HOME"
+    ],
+    "config_home": [
+     "/h/.config",
+     "HOME"
+    ],
+    "home": [
+     "/h",
+     "HOME"
+    ],
+    "hooks_config": [
+     "/h/.config/keyless/hooks.json",
+     "HOME"
+    ],
+    "hooks_state": [
+     "/h/.local/state/keyless",
+     "HOME"
+    ],
+    "receipt": [
+     "/h/.local/state/keyless/setup-receipt.json",
+     "HOME"
+    ],
+    "state_home": [
+     "/h/.local/state",
+     "HOME"
+    ]
+   },
+   "name": "a relative XDG_CONFIG_HOME is ignored",
+   "passwd": null
+  },
+  {
+   "claude_dir_flag": null,
+   "env": {
+    "HOME": "/h",
+    "XDG_CONFIG_HOME": ""
+   },
+   "expect": {
+    "audit": [
+     "/h/.local/state/keyless/audit.jsonl",
+     "HOME"
+    ],
+    "claude_dir": [
+     "/h/.claude",
+     "HOME"
+    ],
+    "config": [
+     "/h/.config/keyless/config.json",
+     "HOME"
+    ],
+    "config_home": [
+     "/h/.config",
+     "HOME"
+    ],
+    "home": [
+     "/h",
+     "HOME"
+    ],
+    "hooks_config": [
+     "/h/.config/keyless/hooks.json",
+     "HOME"
+    ],
+    "hooks_state": [
+     "/h/.local/state/keyless",
+     "HOME"
+    ],
+    "receipt": [
+     "/h/.local/state/keyless/setup-receipt.json",
+     "HOME"
+    ],
+    "state_home": [
+     "/h/.local/state",
+     "HOME"
+    ]
+   },
+   "name": "an empty XDG_CONFIG_HOME is unset",
+   "passwd": null
+  },
+  {
+   "claude_dir_flag": null,
+   "env": {
+    "HOME": "/h",
+    "XDG_STATE_HOME": "/xdg/s"
+   },
+   "expect": {
+    "audit": [
+     "/xdg/s/keyless/audit.jsonl",
+     "XDG_STATE_HOME"
+    ],
+    "claude_dir": [
+     "/h/.claude",
+     "HOME"
+    ],
+    "config": [
+     "/h/.config/keyless/config.json",
+     "HOME"
+    ],
+    "config_home": [
+     "/h/.config",
+     "HOME"
+    ],
+    "home": [
+     "/h",
+     "HOME"
+    ],
+    "hooks_config": [
+     "/h/.config/keyless/hooks.json",
+     "HOME"
+    ],
+    "hooks_state": [
+     "/xdg/s/keyless",
+     "XDG_STATE_HOME"
+    ],
+    "receipt": [
+     "/xdg/s/keyless/setup-receipt.json",
+     "XDG_STATE_HOME"
+    ],
+    "state_home": [
+     "/xdg/s",
+     "XDG_STATE_HOME"
+    ]
+   },
+   "name": "XDG_STATE_HOME moves the audit log, the receipt and the decision log",
+   "passwd": null
+  },
+  {
+   "claude_dir_flag": null,
+   "env": {
+    "HOME": "/h",
+    "XDG_STATE_HOME": "./s"
+   },
+   "expect": {
+    "audit": [
+     "/h/.local/state/keyless/audit.jsonl",
+     "HOME"
+    ],
+    "claude_dir": [
+     "/h/.claude",
+     "HOME"
+    ],
+    "config": [
+     "/h/.config/keyless/config.json",
+     "HOME"
+    ],
+    "config_home": [
+     "/h/.config",
+     "HOME"
+    ],
+    "home": [
+     "/h",
+     "HOME"
+    ],
+    "hooks_config": [
+     "/h/.config/keyless/hooks.json",
+     "HOME"
+    ],
+    "hooks_state": [
+     "/h/.local/state/keyless",
+     "HOME"
+    ],
+    "receipt": [
+     "/h/.local/state/keyless/setup-receipt.json",
+     "HOME"
+    ],
+    "state_home": [
+     "/h/.local/state",
+     "HOME"
+    ]
+   },
+   "name": "a relative XDG_STATE_HOME is ignored",
+   "passwd": null
+  },
+  {
+   "claude_dir_flag": null,
+   "env": {
+    "HOME": "/h",
+    "KEYLESS_AUDIT": "/k/audit.jsonl",
+    "KEYLESS_CLAUDE_DIR": "/k/claude",
+    "KEYLESS_CONFIG": "/k/config.json",
+    "KEYLESS_HOOKS_CONFIG": "/k/hooks.json",
+    "KEYLESS_HOOKS_STATE": "/k/state",
+    "KEYLESS_RECEIPT": "/k/receipt.json",
+    "XDG_CONFIG_HOME": "/xdg/c",
+    "XDG_STATE_HOME": "/xdg/s"
+   },
+   "expect": {
+    "audit": [
+     "/k/audit.jsonl",
+     "KEYLESS_AUDIT"
+    ],
+    "claude_dir": [
+     "/k/claude",
+     "KEYLESS_CLAUDE_DIR"
+    ],
+    "config": [
+     "/k/config.json",
+     "KEYLESS_CONFIG"
+    ],
+    "config_home": [
+     "/xdg/c",
+     "XDG_CONFIG_HOME"
+    ],
+    "home": [
+     "/h",
+     "HOME"
+    ],
+    "hooks_config": [
+     "/k/hooks.json",
+     "KEYLESS_HOOKS_CONFIG"
+    ],
+    "hooks_state": [
+     "/k/state",
+     "KEYLESS_HOOKS_STATE"
+    ],
+    "receipt": [
+     "/k/receipt.json",
+     "KEYLESS_RECEIPT"
+    ],
+    "state_home": [
+     "/xdg/s",
+     "XDG_STATE_HOME"
+    ]
+   },
+   "name": "every keyless override wins over XDG",
+   "passwd": null
+  },
+  {
+   "claude_dir_flag": null,
+   "env": {
+    "HOME": "/h",
+    "KEYLESS_HOOKS_CONFIG": "rel/hooks.json"
+   },
+   "expect": {
+    "audit": [
+     "/h/.local/state/keyless/audit.jsonl",
+     "HOME"
+    ],
+    "claude_dir": [
+     "/h/.claude",
+     "HOME"
+    ],
+    "config": [
+     "/h/.config/keyless/config.json",
+     "HOME"
+    ],
+    "config_home": [
+     "/h/.config",
+     "HOME"
+    ],
+    "home": [
+     "/h",
+     "HOME"
+    ],
+    "hooks_config": [
+     "rel/hooks.json",
+     "KEYLESS_HOOKS_CONFIG"
+    ],
+    "hooks_state": [
+     "/h/.local/state/keyless",
+     "HOME"
+    ],
+    "receipt": [
+     "/h/.local/state/keyless/setup-receipt.json",
+     "HOME"
+    ],
+    "state_home": [
+     "/h/.local/state",
+     "HOME"
+    ]
+   },
+   "name": "an explicit override is taken as written, relative included",
+   "passwd": null
+  },
+  {
+   "claude_dir_flag": null,
+   "env": {
+    "HOME": "/h",
+    "KEYLESS_CLAUDE_DIR": "",
+    "KEYLESS_CONFIG": "",
+    "KEYLESS_HOOKS_CONFIG": "",
+    "KEYLESS_HOOKS_STATE": ""
+   },
+   "expect": {
+    "audit": [
+     "/h/.local/state/keyless/audit.jsonl",
+     "HOME"
+    ],
+    "claude_dir": [
+     "/h/.claude",
+     "HOME"
+    ],
+    "config": [
+     "/h/.config/keyless/config.json",
+     "HOME"
+    ],
+    "config_home": [
+     "/h/.config",
+     "HOME"
+    ],
+    "home": [
+     "/h",
+     "HOME"
+    ],
+    "hooks_config": [
+     "/h/.config/keyless/hooks.json",
+     "HOME"
+    ],
+    "hooks_state": [
+     "/h/.local/state/keyless",
+     "HOME"
+    ],
+    "receipt": [
+     "/h/.local/state/keyless/setup-receipt.json",
+     "HOME"
+    ],
+    "state_home": [
+     "/h/.local/state",
+     "HOME"
+    ]
+   },
+   "name": "an empty keyless override is unset",
+   "passwd": null
+  },
+  {
+   "claude_dir_flag": null,
+   "env": {
+    "CLAUDE_CONFIG_DIR": "/cc",
+    "HOME": "/h"
+   },
+   "expect": {
+    "audit": [
+     "/h/.local/state/keyless/audit.jsonl",
+     "HOME"
+    ],
+    "claude_dir": [
+     "/cc",
+     "CLAUDE_CONFIG_DIR"
+    ],
+    "config": [
+     "/h/.config/keyless/config.json",
+     "HOME"
+    ],
+    "config_home": [
+     "/h/.config",
+     "HOME"
+    ],
+    "home": [
+     "/h",
+     "HOME"
+    ],
+    "hooks_config": [
+     "/h/.config/keyless/hooks.json",
+     "HOME"
+    ],
+    "hooks_state": [
+     "/h/.local/state/keyless",
+     "HOME"
+    ],
+    "receipt": [
+     "/h/.local/state/keyless/setup-receipt.json",
+     "HOME"
+    ],
+    "state_home": [
+     "/h/.local/state",
+     "HOME"
+    ]
+   },
+   "name": "CLAUDE_CONFIG_DIR moves the agent directory (#132)",
+   "passwd": null
+  },
+  {
+   "claude_dir_flag": null,
+   "env": {
+    "CLAUDE_CONFIG_DIR": "",
+    "HOME": "/h"
+   },
+   "expect": {
+    "audit": [
+     "/h/.local/state/keyless/audit.jsonl",
+     "HOME"
+    ],
+    "claude_dir": [
+     "/h/.claude",
+     "HOME"
+    ],
+    "config": [
+     "/h/.config/keyless/config.json",
+     "HOME"
+    ],
+    "config_home": [
+     "/h/.config",
+     "HOME"
+    ],
+    "home": [
+     "/h",
+     "HOME"
+    ],
+    "hooks_config": [
+     "/h/.config/keyless/hooks.json",
+     "HOME"
+    ],
+    "hooks_state": [
+     "/h/.local/state/keyless",
+     "HOME"
+    ],
+    "receipt": [
+     "/h/.local/state/keyless/setup-receipt.json",
+     "HOME"
+    ],
+    "state_home": [
+     "/h/.local/state",
+     "HOME"
+    ]
+   },
+   "name": "an empty CLAUDE_CONFIG_DIR is unset",
+   "passwd": null
+  },
+  {
+   "claude_dir_flag": null,
+   "env": {
+    "CLAUDE_CONFIG_DIR": "/cc",
+    "HOME": "/h",
+    "KEYLESS_CLAUDE_DIR": "/k/claude"
+   },
+   "expect": {
+    "audit": [
+     "/h/.local/state/keyless/audit.jsonl",
+     "HOME"
+    ],
+    "claude_dir": [
+     "/k/claude",
+     "KEYLESS_CLAUDE_DIR"
+    ],
+    "config": [
+     "/h/.config/keyless/config.json",
+     "HOME"
+    ],
+    "config_home": [
+     "/h/.config",
+     "HOME"
+    ],
+    "home": [
+     "/h",
+     "HOME"
+    ],
+    "hooks_config": [
+     "/h/.config/keyless/hooks.json",
+     "HOME"
+    ],
+    "hooks_state": [
+     "/h/.local/state/keyless",
+     "HOME"
+    ],
+    "receipt": [
+     "/h/.local/state/keyless/setup-receipt.json",
+     "HOME"
+    ],
+    "state_home": [
+     "/h/.local/state",
+     "HOME"
+    ]
+   },
+   "name": "KEYLESS_CLAUDE_DIR outranks CLAUDE_CONFIG_DIR",
+   "passwd": null
+  },
+  {
+   "claude_dir_flag": "/flag/claude",
+   "env": {
+    "CLAUDE_CONFIG_DIR": "/cc",
+    "HOME": "/h",
+    "KEYLESS_CLAUDE_DIR": "/k/claude"
+   },
+   "expect": {
+    "audit": [
+     "/h/.local/state/keyless/audit.jsonl",
+     "HOME"
+    ],
+    "claude_dir": [
+     "/flag/claude",
+     "--claude-dir"
+    ],
+    "config": [
+     "/h/.config/keyless/config.json",
+     "HOME"
+    ],
+    "config_home": [
+     "/h/.config",
+     "HOME"
+    ],
+    "home": [
+     "/h",
+     "HOME"
+    ],
+    "hooks_config": [
+     "/h/.config/keyless/hooks.json",
+     "HOME"
+    ],
+    "hooks_state": [
+     "/h/.local/state/keyless",
+     "HOME"
+    ],
+    "receipt": [
+     "/h/.local/state/keyless/setup-receipt.json",
+     "HOME"
+    ],
+    "state_home": [
+     "/h/.local/state",
+     "HOME"
+    ]
+   },
+   "name": "--claude-dir outranks both variables",
+   "passwd": null
+  },
+  {
+   "claude_dir_flag": null,
+   "env": {
+    "CLAUDE_CONFIG_DIR": "/cc",
+    "XDG_CONFIG_HOME": "/xdg/c"
+   },
+   "expect": {
+    "audit": [
+     "/pw/u/.local/state/keyless/audit.jsonl",
+     "passwd"
+    ],
+    "claude_dir": [
+     "/cc",
+     "CLAUDE_CONFIG_DIR"
+    ],
+    "config": [
+     "/xdg/c/keyless/config.json",
+     "XDG_CONFIG_HOME"
+    ],
+    "config_home": [
+     "/xdg/c",
+     "XDG_CONFIG_HOME"
+    ],
+    "home": [
+     "/pw/u",
+     "passwd"
+    ],
+    "hooks_config": [
+     "/xdg/c/keyless/hooks.json",
+     "XDG_CONFIG_HOME"
+    ],
+    "hooks_state": [
+     "/pw/u/.local/state/keyless",
+     "passwd"
+    ],
+    "receipt": [
+     "/pw/u/.local/state/keyless/setup-receipt.json",
+     "passwd"
+    ],
+    "state_home": [
+     "/pw/u/.local/state",
+     "passwd"
+    ]
+   },
+   "name": "with no HOME the defaults hang off the password database, and the variables still win",
+   "passwd": "/pw/u"
+  }
+ ]
+}

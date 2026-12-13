@@ -73,6 +73,10 @@ import shlex
 import sys
 
 HERE = os.path.dirname(os.path.abspath(__file__))
+if HERE not in sys.path:
+    sys.path.insert(0, HERE)
+
+from keyless_hooks import paths  # noqa: E402 - the one path rule, beside this file
 FRAGMENT = os.path.join(HERE, "settings-fragment.json")
 MARKER = "keyless_hook.py"
 
@@ -82,8 +86,7 @@ def settings_path(scope, claude_dir=None):
         return os.path.join(os.getcwd(), ".claude", "settings.json")
     if scope == "project-local":
         return os.path.join(os.getcwd(), ".claude", "settings.local.json")
-    base = claude_dir or os.environ.get("KEYLESS_CLAUDE_DIR") or os.path.join(
-        os.path.expanduser("~"), ".claude")
+    base = paths.resolve(claude_dir_flag=claude_dir)["claude_dir"][0]
     return os.path.join(base, "settings.json")
 
 
@@ -96,11 +99,7 @@ def receipt_path(explicit=None):
     """
     if explicit:
         return explicit
-    if os.environ.get("KEYLESS_RECEIPT"):
-        return os.environ["KEYLESS_RECEIPT"]
-    state = os.environ.get("XDG_STATE_HOME") or os.path.join(
-        os.path.expanduser("~"), ".local", "state")
-    return os.path.join(state, "keyless", "setup-receipt.json")
+    return paths.path("receipt")
 
 
 def load_receipt(path):
