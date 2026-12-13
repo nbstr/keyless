@@ -7,6 +7,7 @@
 //! without them.
 
 use super::call::Call;
+use super::checks::env_dump;
 use super::config::Config;
 use super::event::Event;
 use super::verdict::Opinion;
@@ -59,7 +60,20 @@ impl std::fmt::Debug for Check {
 }
 
 /// The production table, in the order the checks run.
-pub const CHECKS: &[Check] = &[];
+pub const CHECKS: &[Check] = &[
+    Check {
+        id: env_dump::CHECK,
+        event: Event::PreToolUse,
+        tier: Tier::Block,
+        run: env_dump::run,
+    },
+    Check {
+        id: env_dump::named_var::CHECK,
+        event: Event::PreToolUse,
+        tier: Tier::Warn,
+        run: env_dump::named_var::run,
+    },
+];
 
 /// The id of the test-only check that always panics. See [`for_process`].
 pub const PANICKING_CHECK: &str = "KL-TEST-PANIC";

@@ -18,6 +18,7 @@
 //! - [`call`] and [`event`]: the call every check reads;
 //! - [`env`] and [`config`]: the switches and the rule lists;
 //! - [`registry`]: every check, its event and its tier;
+//! - [`checks`]: the checks themselves, one family per module;
 //! - [`engine`]: the pipeline, with each check isolated;
 //! - [`verdict`]: what a check says and what the engine says;
 //! - [`decisions`]: the decision log;
@@ -50,6 +51,7 @@
 
 pub mod adapter;
 pub mod call;
+pub mod checks;
 pub mod config;
 pub mod decisions;
 pub mod defaults;
