@@ -7,7 +7,7 @@ use cli_support::{
 use support::backend::Backend;
 use support::infisical::stub_infisical;
 use support::keychain::Stub;
-use support::{DECOY_VALUE, INFISICAL_DECOY, scratch};
+use support::{DECOY_VALUE, INFISICAL_DECOY, flat, scratch};
 
 // ---------------------------------------------------------------------------
 // items, the retired ls, and doctor.
@@ -177,7 +177,7 @@ fn doctor_reports_a_healthy_setup_and_leaks_nothing() {
     ]);
 
     let report = stdout_of(&output);
-    assert!(report.contains("chain intact"), "report: {report}");
+    assert!(flat(&report).contains("chain intact"), "report: {report}");
     assert_eq!(
         state_of(row_for(&report, "keychain")),
         "proven",
@@ -194,7 +194,7 @@ fn doctor_reports_a_healthy_setup_and_leaks_nothing() {
     // The boundary line rides with every report, so no reader takes a resolving
     // name for a credential whose scope somebody checked.
     assert!(
-        report.contains("not checked, and never will be"),
+        flat(&report).contains("not checked, and never will be"),
         "report: {report}"
     );
     assert!(
