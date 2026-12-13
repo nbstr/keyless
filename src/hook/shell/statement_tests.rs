@@ -30,6 +30,7 @@ fn a_brace_cuts_only_as_a_group() {
 
 #[test]
 fn a_closing_brace_after_a_semicolon_closes_a_group() {
+    assert_eq!(separator_positions("{ a;}b"), vec![0, 1, 4, 5]);
     assert_eq!(statements("{ a;}b"), vec!["a", "b"]);
 }
 

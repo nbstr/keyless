@@ -191,6 +191,8 @@ pub fn literal_bindings(text: &str) -> BTreeMap<String, Binding> {
     }
     let mut out = BTreeMap::new();
     for (name, found) in sites {
+        // Exactly one site, as Python checks; `only_reads_elsewhere` refuses a
+        // second one too, since every binding site is a bare use of the name.
         if let [(Some(value), name_at, end)] = found.as_slice()
             && only_reads_elsewhere(text, &name, *name_at)
         {

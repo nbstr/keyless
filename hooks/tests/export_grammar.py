@@ -38,7 +38,9 @@ the machine refuses to write. A call whose strings are not valid UTF-8 (a lone
 surrogate the battery feeds on purpose) has no Rust form, because the payload
 parser refuses it before any check runs, so it is counted and left out. So is a
 call whose arguments run past `grammar_trace.MAX_CALL`: the battery's size-cap
-cases, megabyte runs of one character.
+cases, megabyte runs of one character. Every offset a traced call carries is
+remapped onto the normalised string it indexes, because a placeholder is not as
+long as the path it replaces.
 """
 
 import argparse
@@ -168,19 +170,71 @@ def _traced_calls(trace_dir):
 # ── what the corpus must not carry ─────────────────────────────────────────
 
 def _normaliser(tmp):
+    """`norm(text) -> (normalised, remap)`: every machine path in `text` written
+    as its placeholder, and a function taking a code-point offset into `text` to
+    the same position in the result. A placeholder is not as long as the path it
+    replaces, so an offset recorded against the path has to move with it; one
+    inside a replaced path lands on the placeholder's start."""
     home = os.path.expanduser("~")
-    pairs = []
+    spellings = {}
     for path, token in ((tmp, "@TMP@"), (REPO, "@REPO@"), (home, "@HOME@")):
         for spelling in {path, os.path.realpath(path)}:
-            pairs.append((spelling, token))
-    pairs.sort(key=lambda p: len(p[0]), reverse=True)
-    pid = re.compile(r"(/tmp/[A-Za-z0-9._]+)-%d-" % os.getpid())
+            spellings.setdefault(spelling, token)
+    ordered = sorted(spellings, key=len, reverse=True)
+    rx = re.compile("|".join(re.escape(p) for p in ordered)
+                    + r"|(?P<pid>/tmp/[A-Za-z0-9._]+)-%d-" % os.getpid())
 
     def norm(text):
-        for path, token in pairs:
-            text = text.replace(path, token)
-        return pid.sub(r"\1-@PID@-", text)
+        edits = []          # (start, end, replacement length), in `text`
+        out = []
+        at = 0
+        for m in rx.finditer(text):
+            new = (m.group("pid") + "-@PID@-") if m.group("pid") else spellings[m.group(0)]
+            out.append(text[at:m.start()])
+            out.append(new)
+            edits.append((m.start(), m.end(), len(new)))
+            at = m.end()
+        out.append(text[at:])
+
+        def remap(i):
+            shift = 0
+            for start, end, size in edits:
+                if end <= i:
+                    shift += size - (end - start)
+                elif start < i:
+                    return start + shift
+            return i + shift
+        return "".join(out), remap
     return norm
+
+
+def _normalise_call(fn, args, norm):
+    """A traced call with its strings normalised and every offset it carries
+    remapped onto the normalised string it indexes."""
+    def strings(v):
+        if isinstance(v, str):
+            return norm(v)[0]
+        if isinstance(v, list):
+            return [strings(x) for x in v]
+        if isinstance(v, dict):
+            return {k: strings(x) for k, x in v.items()}
+        return v
+    if not args or not isinstance(args[0], str):
+        return strings(args)
+    text, remap = norm(args[0])
+    rest = strings(args[1:])
+    if fn == "executed_view" and rest and isinstance(rest[0], list):
+        for doc in rest[0]:
+            doc["heredoc"]["spans"] = [[remap(a), remap(b)] for a, b in doc["heredoc"]["spans"]]
+    elif fn == "resolve":
+        for pair in rest[0]["dict"]:
+            pair[1][1] = remap(pair[1][1])
+        rest[1] = remap(rest[1])
+    elif fn == "only_reads_elsewhere":
+        rest[1] = remap(rest[1])
+    elif fn == "is_unmistakable_regex" and rest[0] >= 0:
+        rest[0] = remap(rest[0])
+    return [text] + rest
 
 
 def _audit(name, lines):
@@ -405,12 +459,12 @@ def build(trace):
         norm, raw = trace
         oversize = set()
         for line in raw:
-            call = json.loads(norm(line))
+            call = json.loads(line)
             if call.get("oversize"):
                 oversize.add(call["fn"])
                 continue
-            traced.add((call["fn"], json.dumps(call["args"], sort_keys=True,
-                                               ensure_ascii=False)))
+            args = _normalise_call(call["fn"], call["args"], norm)
+            traced.add((call["fn"], json.dumps(args, sort_keys=True, ensure_ascii=False)))
         counts["oversize functions"] = len(oversize)
     battery = [(fn, json.loads(args)) for fn, args in sorted(traced)]
     generated = []

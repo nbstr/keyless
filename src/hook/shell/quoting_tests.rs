@@ -49,6 +49,7 @@ fn unquote_removes_one_matching_pair() {
     assert_eq!(unquote("'a'"), "a");
     assert_eq!(unquote("\"a\""), "a");
     assert_eq!(unquote("'a\""), "'a\"");
+    assert_eq!(unquote("\"a'"), "\"a'");
     assert_eq!(unquote("'"), "'");
     assert_eq!(unquote("''"), "");
     assert_eq!(tokens("a 'b c' \"d\""), vec!["a", "b c", "d"]);

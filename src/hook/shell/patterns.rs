@@ -18,6 +18,8 @@ use std::sync::LazyLock;
 
 use regex::{Captures, Regex};
 
+use super::text::{from, py_space, sub};
+
 /// Python's `\s`, for use inside a character class.
 pub const SPACE: &str = r"\s\x1C-\x1F";
 
@@ -156,10 +158,37 @@ pub fn is_script_command_flag(tok: &str) -> bool {
 
 /// A flag that supplies a pattern from somewhere else (`-e`, `-f`, `--file`).
 pub fn has_pattern_flag(rest: &str) -> bool {
-    if !rest.contains('-') {
+    if !may_hold_pattern_flag(rest) {
         return false;
     }
     re(&PATTERN_FROM_FLAG).is_some_and(|r| r.is_match(rest))
+}
+
+/// A necessary condition for [`PATTERN_FROM_FLAG`]: some word opens with `-` at
+/// the start or after whitespace, and that word, cut at the first whitespace or
+/// `=`, ends in `e` or `f` (`-e`, `-xf`, `--file`, `--from-file`) or `p`
+/// (`--regexp`).
+///
+/// Every match is such a word. Its flag holds only `-` and letters, and what
+/// must follow it (`=`, a space, a newline at the end, or the end) is exactly
+/// where the cut falls, so the cut word IS the flag and ends in its last
+/// letter. Nearly every command holds a `-`, so this, not a bare `-`, is what
+/// keeps the pattern from being built on every call.
+fn may_hold_pattern_flag(text: &str) -> bool {
+    let mut prev: Option<char> = None;
+    for (at, c) in text.char_indices() {
+        if c == '-' && prev.is_none_or(py_space) {
+            let word = from(text, at);
+            let end = word
+                .find(|w: char| w == '=' || py_space(w))
+                .unwrap_or(word.len());
+            if sub(word, 0, end).ends_with(['e', 'f', 'p']) {
+                return true;
+            }
+        }
+        prev = Some(c);
+    }
+    false
 }
 
 /// `(name, value)` of a word that assigns a plain literal.

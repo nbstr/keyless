@@ -74,3 +74,27 @@ fn var_refs_name_both_forms() {
     assert!(is_name("_x1"));
     assert!(!is_name("1x"));
 }
+
+#[test]
+fn the_pattern_flag_guard_holds_wherever_the_pattern_matches() {
+    let matching = [
+        "-e x",
+        "-ie x",
+        "-f file",
+        "-xf",
+        "--regexp=x",
+        "--file x",
+        "--from-file=a",
+        "a -e",
+        "a\t-e\n",
+        "a\u{1c}-ef x",
+    ];
+    for text in matching {
+        assert!(has_pattern_flag(text), "the pattern itself: {text:?}");
+        assert!(super::may_hold_pattern_flag(text), "the guard: {text:?}");
+    }
+    for text in ["git status --short", "ls -la", "a-e x", "-e1 x", ""] {
+        assert!(!has_pattern_flag(text), "{text:?}");
+    }
+    assert!(!super::may_hold_pattern_flag("git status --short"));
+}

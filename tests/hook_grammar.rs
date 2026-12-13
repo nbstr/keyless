@@ -195,8 +195,9 @@ fn every_rewritten_lookaround_agrees_with_pythons_re() {
     }
 }
 
-/// `py_space` and the `[\s\x1C-\x1F]` class are Python's `isspace` exactly, and
-/// `regex`'s `\d` is Python's `\d`, over every code point.
+/// `py_space` and the `[\s\x1C-\x1F]` class are Python's `isspace` exactly,
+/// `regex`'s `\d` is Python's `\d`, and every `\d` character is `char::is_numeric`,
+/// over every code point.
 #[test]
 fn whitespace_and_digits_are_pythons_over_every_code_point() {
     let v: Value = serde_json::from_str(&support::read("chars.json")).expect("chars.json parses");
@@ -232,6 +233,11 @@ fn whitespace_and_digits_are_pythons_over_every_code_point() {
             python_digit.contains(&cp),
             "\\d U+{cp:04X}"
         );
+        // `is_wrapper_arg` skips its pattern unless the first character is
+        // numeric, which is exact only if every `\d` character is.
+        if python_digit.contains(&cp) {
+            assert!(c.is_numeric(), "\\d U+{cp:04X} is not char::is_numeric");
+        }
     }
     assert!(python_space.contains(&0x1c) && python_digit.len() > 600);
 }
