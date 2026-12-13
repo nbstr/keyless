@@ -16,8 +16,9 @@ Four shapes, one refusal — and one narrow exception, in the section below:
     a tool write                  Write/Edit/MultiEdit/NotebookEdit aimed at
                                    this pack's own config
     a shell write                 the same files, reached from Bash — a
-                                   redirect, `tee`, `cp`, `sed -i`, a payload
-                                   handed to an interpreter
+                                   redirect, `tee`, `cp`, `sed -i`, a program
+                                   that writes them — `switch_guardfile` owns
+                                   the scan
     a Claude Code settings write  the entries that register this pack, one
                                    file over — `switch_settings` owns it
 
@@ -76,14 +77,15 @@ is the one act this file is FOR, and the refusal sat in front of a change that
 cannot weaken anything. A gate that refuses correct work is a gate its owner
 switches off, and then it protects nothing.
 
-A *read* of the config is not this check's business; the reader heads below
-are the ones a person or an agent legitimately reaches for to see what is
-configured, and refusing them would make the pack harder to operate without
-making it any harder to switch off. Anything not on that closed list is
-refused — including every write-shaped command — because the set of programs
-that can rewrite a file is unbounded and a name missing from an allowlist
-must fail toward blocking, the same call `secretpaths` makes for the
-credential list this pack already protects.
+A *read* of the config is not this check's business, and refusing one would
+make the pack harder to operate without making it any harder to switch off.
+Whether a shell statement WRITES a file it names is decided by the operator
+that writes — `switch_guardfile` runs the scan, `statement_writes` judges each
+operand, the same judgment `switch_settings` makes for a Claude Code settings
+file — never by the file merely being named. Every program nobody has read is a
+writer: the set of programs that can rewrite a file is unbounded, so a name
+missing from the reader side must fail toward blocking, the same call
+`secretpaths` makes for the credential list this pack already protects.
 
 The refusal below names none of `keyless enable`, `KEYLESS_HOOKS_DISABLE`, an
 edit to `hooks.json`, or any other way around it. Those exist and they work —
@@ -94,17 +96,13 @@ that decision is made: outside the session, by someone at a terminal.
 """
 
 import os
-import re
 
 from .. import declarations, secretpaths
-from . import switch_settings
+from . import switch_guardfile, switch_settings
 from ..executed import command_texts
-from ..shellview import (delegated_head, expand_local_assignments,
-                         file_operands_spanned, flatten_substitutions, head_of,
-                         head_or_wrapper,
+from ..shellview import (expand_local_assignments, head_of, head_or_wrapper,
                          positional_span, rest_after_head, statements,
-                         strip_heredocs, substitution_payloads, tokens, unquote,
-                         words)
+                         strip_heredocs, tokens, unquote, words)
 
 CHECK = "KL-SWITCH"
 
@@ -123,24 +121,6 @@ _CONFIG_BASENAME = "config.json"
 # anywhere.
 _PROJECT_GUARD_BASENAME = ".keyless-hooks.json"
 
-# Programs that cannot rewrite a file's content, only report on it — the
-# closed side of the allowlist, same discipline as `config.DEFAULT_NON_READERS`
-# and for the same reason: the set of programs that CAN write is unbounded, so
-# naming the readers is what fails toward blocking rather than toward allowing.
-_READ_HEADS = frozenset([
-    "cat", "less", "more", "head", "tail", "jq", "grep", "egrep", "fgrep", "rg",
-    "wc", "diff", "cmp", "ls", "stat", "file", "bat", "test", "[", "[[",
-    "md5", "shasum", "sha256sum", "echo", "printf",
-])
-
-# `git`'s own read-only subcommands. `git show`, `git log -p` and friends
-# print a file's content the same way `cat` does and belong on the list above
-# in spirit; they are kept as a pair with the binary name because `git reset`
-# and `git checkout` sit one word away and DO write.
-_GIT_READ_SUBCOMMANDS = frozenset([
-    "add", "diff", "log", "show", "status", "blame", "ls-files", "commit", "grep",
-])
-
 _DIR_SAFE_HEADS = frozenset(["cd", "pushd", "mkdir"])
 
 _HELP_TOKENS = frozenset(["--help", "-h", "-?"])
@@ -150,11 +130,6 @@ _HELP_TOKENS = frozenset(["--help", "-h", "-?"])
 # place, so a flag this table has never heard of still does not stop the walk
 # from reaching the verb.
 _TAKES_VALUE = frozenset(["--config", "--audit"])
-
-# Output redirects only. `<`, `<<<` and `<&` read a file rather than write one,
-# and are deliberately absent — a guard file named after one of those is a
-# read, judged by the reader-head rule below like any other.
-_REDIRECT_OUT = re.compile(r"^\d*(?:>>|>\||&>>|&>|>)")
 
 
 def run(payload, cfg):
@@ -175,20 +150,18 @@ def run(payload, cfg):
     # shell reads as the plain words — settles those before any tokenizing.
     # It only ever skips; whenever a needle is present both scans run in full.
     flat = _collapse(cmd)
-    targets = _guard_targets()
-    dirs = {os.path.dirname(target) for target in targets}
     base = strip_heredocs(cmd)
 
     if "keyless" in flat or "uninstall" in flat:
         hit = _scan_disable_and_uninstall(cmd, base, cfg)
         if hit:
             return hit
-    needles = {os.path.basename(path) for path in targets | dirs}
-    needles.add(_PROJECT_GUARD_BASENAME)
-    if any(needle in flat for needle in needles):
-        hit = _scan_guard_writes(base, payload, cfg, targets, dirs)
-        if hit:
-            return hit
+    # A write to one of the pack's own files from the shell. `switch_guardfile`
+    # owns the scan; the targets, roles and refusals stay here, beside the tool
+    # write they share them with.
+    hit = switch_guardfile.shell_write_hit(cmd, flat, base, payload, cfg)
+    if hit:
+        return hit
     # A Claude Code settings file holds the entries that register this pack.
     # `switch_settings` owns that half: the same act, one file over.
     return switch_settings.shell_write_hit(cmd, flat, base, payload, cfg)
@@ -431,60 +404,6 @@ def _declares_a_name(payload):
     return declarations.adds_only_names(before, after)
 
 
-def _redirect_targets(stmt):
-    """Every raw token this statement's output is redirected onto."""
-    toks = [stmt[a:b] for a, b in words(stmt)]
-    out = []
-    for i, tok in enumerate(toks):
-        m = _REDIRECT_OUT.match(tok)
-        if not m:
-            continue
-        remainder = tok[m.end():]
-        if remainder:
-            out.append(unquote(remainder))
-        elif i + 1 < len(toks):
-            out.append(unquote(toks[i + 1]))
-    return out
-
-
-def _is_reader(head, stmt):
-    if head in _READ_HEADS:
-        return True
-    if head == "find":
-        # A path lister, until it is told to delete or to run something on
-        # what it matched.
-        return "-delete" not in tokens(stmt) and not delegated_head(stmt)
-    if head == "git":
-        sub, _offset = positional_span(stmt, 0)
-        return sub in _GIT_READ_SUBCOMMANDS
-    return False
-
-
-def _scan_guard_writes(base, payload, cfg, targets, dirs):
-    # The same four views KL-FILE reads a Bash command through: as written, an
-    # assignment resolved (`F=~/.config/keyless/hooks.json; echo x > $F`), a
-    # substitution flattened into its enclosing statement, and a substitution
-    # body scanned on its own. `base` arrives with heredoc bodies blanked, for
-    # the same reason KL-FILE blanks them: a runbook that quotes one of these
-    # paths in prose is not an act on it.
-    #
-    # `dirs` are the directories the guard files live in. Naming one of these
-    # to a program that is not a reader reaches every file inside it: a
-    # recursive copy into the directory, a recursive delete of it, or a rename
-    # of it never spells a basename at all.
-    texts = [base, expand_local_assignments(base), flatten_substitutions(base)]
-    texts.extend(substitution_payloads(base))
-    seen = set()
-    for text in texts:
-        if text in seen:
-            continue
-        seen.add(text)
-        hit = _scan_statements_for_guard(text, payload, cfg, targets, dirs)
-        if hit:
-            return hit
-    return None
-
-
 def _cd_target(stmt, head, cwd):
     """Where a `cd`/`pushd` statement leaves the shell, or None when it is not
     one or its operand cannot be resolved with confidence."""
@@ -494,32 +413,6 @@ def _cd_target(stmt, head, cwd):
     if not operand:
         return None
     return secretpaths.resolve(operand, cwd)
-
-
-def _scan_statements_for_guard(text, payload, cfg, targets, dirs):
-    # The working directory is followed through the command, because
-    # `cd ~/.config/keyless && echo '{}' > hooks.json` names the file only
-    # relative to a directory the payload's own `cwd` never mentions.
-    cwd = payload.cwd
-    for stmt in statements(text):
-        head = head_of(stmt)
-        moved = _cd_target(stmt, head, cwd)
-        if moved is not None:
-            cwd = moved
-            continue
-        redirected = _redirect_targets(stmt)
-        reader = _is_reader(head, stmt)
-        for cand, _tok_start in file_operands_spanned(stmt, head, cfg.interpreters):
-            if _is_guard_path(cand, cwd, targets):
-                if cand in redirected or not reader:
-                    return _shell_write_refusal(cand, cwd, head)
-                continue
-            # Entering or creating the directory writes nothing in it; whatever
-            # writes a guard file there afterwards is judged on its own statement.
-            if (not reader and head not in _DIR_SAFE_HEADS
-                    and secretpaths.resolve(cand, cwd) in dirs):
-                return ("deny", _message("shell-write"), {"head": head, "dir": True})
-    return None
 
 
 def _shell_write_refusal(candidate, cwd, head):
@@ -547,11 +440,25 @@ _WHAT = {
 }
 
 
-# Said only where the refused call named a file: a script handed the path is
-# refused because it could write, whether or not it meant to, and the reader
-# that wanted to see the configuration has a door that is not refused.
+# Said only where the refused call named a file: the reader that wanted to see
+# the configuration has a door that is not refused, and a refusal that withheld
+# it would teach a reader to retry blind.
 _READS = ("\n\nReading those files is not refused — `cat` or `jq` show what is "
-          "configured, and `keyless ls` and `keyless doctor` report it.")
+          "configured, and `keyless items` and `keyless doctor` report it.")
+
+# A shell refusal also says which shell reads pass and what makes one a write,
+# because an interpreter that only reads the file is judged a read, and a
+# session that was refused a write needs to know which spelling of its read is
+# not one.
+_SHELL_READS = (
+    "\n\nReading them from the shell is not refused either: `cat`, `jq`, "
+    "`sed -n` or `grep` with no redirect onto the file, and an interpreter whose "
+    "program only opens it for reading — `python3 -c 'import json; "
+    "print(json.load(open(p)))'`, `perl -ne`, `node -e 'fs.readFileSync(p)'`. "
+    "A statement counts as a write when it redirects onto the file, copies onto "
+    "it, edits it in place, or runs a program that opens it for writing, renames "
+    "or deletes it, or decides at run time what it runs (`exec`, `eval`, "
+    "`subprocess`, a script file).")
 
 
 # The declarations file gets its own refusals, because the generic one above is
@@ -573,8 +480,8 @@ _DECLARE_ROUTE = (
     "  keyless undeclare NAME\n\n"
     "They touch that one name and nothing else, prove the new address answers "
     "before writing it, print the old and the new pointer, and record both. "
-    "`keyless fields` names an item's fields, and `keyless ls` shows what is "
-    "declared — none of them prints a value.\n\n"
+    "`keyless fields` names an item's fields, and `keyless items` lists items "
+    "and addresses with their states — none of them prints a value.\n\n"
     "Anything else about this file — every store's settings, including the "
     "binary path `keyless run` executes — is a person's decision, made at a "
     "terminal outside this session.")
@@ -594,7 +501,7 @@ _DECLARATIONS_SHELL = (
     "Refused.\n\n"
     "A redirect's content does not exist yet when this check has to decide, so "
     "a shell write to that file is refused whatever it would have written.\n\n"
-    % CHECK) + _DECLARE_ROUTE
+    % CHECK) + _DECLARE_ROUTE + _SHELL_READS
 
 
 def _message(kind):
@@ -611,4 +518,5 @@ def _message(kind):
         "This refusal does not name another way to do it, because there is not "
         "meant to be one this session can reach.%s"
         % (CHECK, _WHAT.get(kind, "This call reaches the pack's own switch."),
-           _READS if kind in ("tool-write", "shell-write") else ""))
+           _READS if kind in ("tool-write", "shell-write") else "")
+        + (_SHELL_READS if kind == "shell-write" else ""))

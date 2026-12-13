@@ -96,6 +96,8 @@ def _reads(s, e):
         "plutil -lint %s" % USER,
         "python3 -m json.tool %s /tmp/pretty.json > /tmp/tool.log" % USER,
         "echo 'import json, sys; print(json.load(open(sys.argv[1])))' | python3 - %s" % USER,
+        # A path quoted as markdown code in prose: the backticks never run.
+        "printf '%%s\\n' 'it reads `%s` first' > /tmp/notes.md" % USER,
     ):
         s.check("read passes: %s" % cmd, e.drive(bash(cmd, cwd=e.root)).kind, "silent")
 
