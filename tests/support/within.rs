@@ -295,9 +295,11 @@ where
 //
 // Contention is the confound, so contention is what gets measured.
 //
-// The harvester strips one `//` prefix before it looks for the word, so this
-// paragraph is written with `//` and not `///`: an outer doc comment would
-// leave `/ debt:` and match nothing.
+// A plain comment and NOT a `//!` or `///` one, because rustc refuses a doc
+// comment in this position: an inner `//!` after an item is E0753, `expected
+// outer doc comment`, and a trailing `///` is `expected item after doc
+// comment`. The harvester reads `///`, `//!` and `//` alike, so the constraint
+// here is the compiler's.
 //
 // debt: a body whose runaway is MEMORY rather than time is bounded here only
 //       while the machine is not oversubscribed. Two cases regress by

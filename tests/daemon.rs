@@ -1,10 +1,10 @@
 //! The daemon working, end to end.
 //!
-//! Every refusal in `attestation.rs` and every degradation in
-//! `daemon_degraded.rs` is only worth something if the thing they are refusing
-//! and degrading actually works. This file is that control: a real daemon, a
-//! real socket, a real child process, and the secret arriving in its
-//! environment and nowhere else.
+//! Every refusal in `attestation.rs`, `attestation_liveness.rs` and
+//! `audit_chain.rs`, and every degradation in `daemon_degraded.rs`, is only
+//! worth something if the thing they are refusing and degrading actually
+//! works. This file is that control: a real daemon, a real socket, a real
+//! child process, and the secret arriving in its environment and nowhere else.
 
 // The daemon is macOS-only (`src/lib.rs`), so this whole file is. On any other
 // platform the crate below compiles to nothing and the binary reports 0 tests —

@@ -26,7 +26,7 @@ from .. import served as served_mod
 from ..secretpaths import is_protected, match_sentence, names_in, resolve
 from ..pattern_token import is_unmistakable_regex, pattern_token_start
 from ..shellglob import REMOTE_FS, keeps_glob, local_shell_payloads
-from ..shellview import (delegated_head, expand_local_assignments,
+from ..shellview import (delegated_heads, expand_local_assignments,
                          file_operands_spanned, flatten_substitutions,
                          head_of, statements, strip_heredocs,
                          substitution_payloads, words)
@@ -355,8 +355,9 @@ def _scan_statements(text, payload, cfg, view=None):
             # {} \;` printed the file with this check silent. The statement is
             # then judged by what it actually runs, so `-exec ls` and `-exec rm`
             # stay silent on the same rule that always covered them.
-            delegate = delegated_head(stmt)
-            if not delegate or delegate in cfg.non_readers:
+            delegate = next((h for h in delegated_heads(stmt)
+                             if h not in cfg.non_readers), "")
+            if not delegate:
                 continue
             head = delegate
         # For a tool whose first argument is a PATTERN, that one operand is not a

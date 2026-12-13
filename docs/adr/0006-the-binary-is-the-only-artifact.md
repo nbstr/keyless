@@ -12,7 +12,7 @@ Setup registers three entries in Claude Code's settings, each with no matcher, a
 
 | Event | Command |
 | --- | --- |
-| `SessionStart` | `<bin> guide --session-start` |
+| `SessionStart` | `<bin> guide --session-start --agent claude-code` |
 | `PreToolUse` | `<bin> hook pre-tool-use --agent claude-code` |
 | `PostToolUse` | `<bin> hook post-tool-use --agent claude-code` |
 
@@ -21,6 +21,14 @@ Setup registers three entries in Claude Code's settings, each with no matcher, a
 A pointer that names an interpreter and a script fails closed, and that is half of why the pointer names the binary. The registration `python3 <checkout>/hooks/keyless_hook.py` makes `python3` exit 2 the moment the script is not at that path, Claude Code reads exit 2 from a `PreToolUse` hook as a block, and so a checkout that moves, or a pull that deletes the pack, refuses every tool call in every session until somebody edits the settings file by hand. A pointer that names the binary has no second file to lose: a missing binary exits 127, which fails open.
 
 There is no matcher because a matcher scopes the whole handler, and every branch for a tool outside it would be code that never runs and never errors. The guards stay registered in `permissions.deny` as well, for the opaque credential stores, because a permission rule holds when a hook does not run at all.
+
+## The guide
+
+The guide is one file, `src/cmd/guide/text.md`, compiled into the binary with `include_str!`. `keyless guide` prints it as Markdown. `keyless guide --session-start --agent <agent>` prints it in the shape that agent's session-start hook adds to a session, and the two flags come together or not at all. `main` answers `guide` before it resolves a path or loads the config, so nothing on disk can change, break or delay it. For Claude Code that is one object, `{"hookSpecificOutput": {"hookEventName": "SessionStart", "additionalContext": <the guide>}}`, and nothing else: no field that acts on the session. The shape is the agent adapter's (`Adapter::session_start`), so an agent added later brings its own shape and `guide` does not change. An agent the binary has no adapter for gets nothing on stdout, one line on stderr naming it and the agents it knows, and exit 0, as `keyless hook` answers one, because the pointer runs as a hook and a session must still start.
+
+Until the migration removes it, the skill file setup writes is the skill's frontmatter followed by the guide's file, byte for byte, built from the same `include_str!`, and a test fails the day the two differ. There is no second copy of the text to edit.
+
+The guide teaches only commands the binary answers. `tests/guide.rs` reads every `keyless <verb>` the printed guide writes, with the flags it passes, and every flag it names on its own, and requires each verb in `keyless --help` and each flag in that verb's own help. The verbs it teaches are pinned in the same test, so a parser that matches nothing cannot pass.
 
 ## The `keyless hook` contract
 
@@ -86,7 +94,7 @@ Nothing is read from a checkout.
 
 ## Agent adapters
 
-An adapter is the only code that knows an agent's wire format. It turns the agent's payload into a call the checks read (event, tool name, tool kind, the tool's input fields, cwd, session id), and turns the engine's verdict into the bytes that agent expects on stdout. The tool kind is one of shell, file read, search and file write, and the checks decide on it; the tool's own name stays on the call because refusal messages name it. An adapter also declares what its agent honours. Where an agent cannot rewrite a tool's input, a rewrite becomes a deny carrying the rewrite's own message, so the agent is told what the rewrite would have said and the call does not run with the credential in it; its decision row is a `deny` whose detail names the fields and carries `"unrewritable": true`.
+An adapter is the only code that knows an agent's wire format. It turns the agent's payload into a call the checks read (event, tool name, tool kind, the tool's input fields, cwd, session id), turns the engine's verdict into the bytes that agent expects on stdout, and turns the guide into what that agent's session-start hook adds to a session. The tool kind is one of shell, file read, search and file write, and the checks decide on it; the tool's own name stays on the call because refusal messages name it. An adapter also declares what its agent honours. Where an agent cannot rewrite a tool's input, a rewrite becomes a deny carrying the rewrite's own message, so the agent is told what the rewrite would have said and the call does not run with the credential in it; its decision row is a `deny` whose detail names the fields and carries `"unrewritable": true`.
 
 Claude Code is the first adapter and the only one this decision ships. Adding another agent is an adapter, its recorded payloads and expected outputs as fixtures, and setup writing that agent's pointers into that agent's own hook configuration. No check changes.
 
@@ -178,7 +186,7 @@ The switchover is staged. In **shadow mode**, set with `"engine": "shadow"` in `
 
 ## Consequences
 
-- The guide costs context in every session: 5159 bytes and 869 words as `additionalContext` (5355 bytes of hook output), roughly 1,300 tokens. It has to stay under Claude Code's 10,000-character cap on `additionalContext`, above which the harness keeps a 2,000-character preview and a path nothing asks the agent to read, and a test holds it there.
+- The guide costs context in every session, roughly 1,300 tokens. It has to stay under Claude Code's 10,000-character cap on `additionalContext`, above which the harness keeps a 2,000-character preview and a path nothing asks the agent to read, and a test holds it there.
 - `keyless guide` reads no config, reaches no store and writes no audit row. The guide's closing line names `keyless guide` rather than a skill file.
 - `python3` stops being a requirement of `keyless`. The binary grows by the engine; its size is measured at the flip.
 - The `vault_verbs` and `vendor_runners` tables are regular expressions in Python's dialect, a person's `hooks.json` can replace or extend them, and the defaults use lookahead. Those tables compile with `fancy-regex`, which accepts lookaround and runs any pattern without it on `regex`'s linear engine, so an existing override keeps working; `keyless doctor` names an override that does not compile, which the Python engine skipped in silence. Every pattern compiled into the engine uses `regex`, which has no lookaround: the 15 such uses outside the tables each become a match plus an explicit test, and the harness is what shows the two agree.

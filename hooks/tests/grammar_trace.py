@@ -45,7 +45,6 @@ TABLE = (
     ("shellview", "assignment_split", "assignment_split"),
     ("shellview", "is_wrapper", "is_wrapper"),
     ("shellview", "_walk_head", "walk_head"),
-    ("shellview", "_script_command", "script_command"),
     ("shellview", "head_of", "head_of"),
     ("shellview", "head_or_wrapper", "head_or_wrapper"),
     ("shellview", "candidate_operands", "candidate_operands"),
@@ -78,17 +77,32 @@ TABLE = (
     ("pattern_token", "is_unmistakable_regex", "is_unmistakable_regex"),
 )
 
-# Keyed on the REAL pack's files, so a copy of the pack that a battery layer
-# mutates or truncates is never traced: its answers are not this engine's.
-_PACK = os.path.realpath(os.path.join(HOOKS_ROOT, "keyless_hooks"))
-#
 # `_arithmetic_end` is called once per character of every view, each call
 # carrying the whole view, so tracing it costs a megabyte of JSON per kilobyte
 # of command. Its inputs are every view and every offset, which the generated
 # corpus already puts through it position by position.
 _UNTRACED = frozenset(["arithmetic_end"])
-_TARGETS = {(os.path.join(_PACK, mod + ".py"), code): name
-            for mod, code, name in TABLE if name not in _UNTRACED}
+
+# The environment variable naming the targets file `targets()` writes.
+TARGETS_ENV = "KEYLESS_GRAMMAR_TARGETS"
+
+
+def targets():
+    """{[real file, code name]: corpus name} for every traced function.
+
+    Keyed on the file each function is DEFINED in, read off its code object, not
+    the module it is imported from: `heredocs` is reached through `shellview`
+    and defined in `heredoc_lex`, and a table keyed on the module would trace
+    nothing for it, silently. Keyed on the REAL pack, so a copy of the pack a
+    battery layer mutates or truncates is never traced."""
+    out = {}
+    for name, fn in functions().items():
+        if name in _UNTRACED:
+            continue
+        code = fn.__code__
+        out[os.path.realpath(code.co_filename) + "\0" + code.co_name] = name
+    return out
+
 
 # The lists of `Config` the grammar reads, and nothing else of it.
 _CFG_LISTS = ("interpreters", "pattern_tools", "pattern_subcommands")
@@ -190,12 +204,18 @@ def install(path):
     seen = set()
     mon = sys.monitoring
     real = {}
+    path_of = os.environ.get(TARGETS_ENV)
+    if path_of:
+        with open(path_of, encoding="utf-8") as fh:
+            table = json.load(fh)
+    else:
+        table = targets()
 
     def start(code, _offset):
         where = real.get(code.co_filename)
         if where is None:
             where = real[code.co_filename] = os.path.realpath(code.co_filename)
-        name = _TARGETS.get((where, code.co_name))
+        name = table.get(where + "\0" + code.co_name)
         if name is None:
             return mon.DISABLE
         frame = sys._getframe(1)

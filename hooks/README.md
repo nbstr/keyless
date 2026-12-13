@@ -642,7 +642,12 @@ The attacks that are blocked include `sh -c`, `bash -c`, `eval`,
 `$(echo cat) .env`, `cat $(echo .env)`, `echo "$(cat .env)"`, backticks,
 `python3 -c`, `node -e`, `perl`, `while read … < .env`, `cat < .env`,
 `cat <.env`, `.en''v`, `.e*v`, `.en[vw]`, `dd if=.env`, `\cat`, `/bin/cat`,
-`sudo`, `env`, `command`, `timeout 5`, a symlink, a `..` traversal, a variable
+`sudo`, `env`, `command`, `timeout 5`, every wrapper in
+`keyless_hooks/wrappers.py` with its options and their values (`sudo -u x`,
+`env -u NAME`, `timeout -s KILL 5`, `su -c`, `flock -c`, … — an option the
+grammar cannot decide is read both ways and both heads are judged), a `<<` the
+shell does not read as a here-document (`<<<`, quoted, commented, escaped, an
+arithmetic shift), `$'…'` quoting, a symlink, a `..` traversal, a variable
 assigned in the same command, `for … in .env`, subshells, brace groups, `xxd`,
 `base64`, `od`, `strings`, `nl`, `tr`, `cp`, `mv`, and the same set aimed at the
 vault CLIs and the environment dumps.
@@ -683,7 +688,7 @@ Measured on Claude Code 2.1.223, not inferred:
   A member path, a call, an expression ending on `(`, `,` or `)`, a value spelled
   as an environment-variable NAME (`AWS_SECRET_ACCESS_KEY=STORE_KEY_NAME`), and a
   run-time `$( … )` are withheld before that point, each with a false-positive row
-  driving it in `tests/test_false_positive.py`.
+  driving it in `tests/test_false_positive_write.py`.
 
   The marker is at the head of `checks/literal_write.py` with its ceiling — only
   the name-keyed rule loses the edit, vendor and positional findings are

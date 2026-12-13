@@ -9,3 +9,14 @@
 # Every case an entry lists must really differ on one of its facets, and must be
 # a case some corpus holds. An entry that excuses nothing fails the harness, so
 # this list cannot outlive what it excuses.
+
+[[difference]]
+facets = ["stdout", "rows"]
+cases = [
+    "battery/test_guard_grammar.run#8f35691d90d3",
+    "battery/test_guard_grammar.run#9c9073ae40f9",
+    "battery/test_guard_grammar.run#fed3cfde60e4",
+    "generated/generated.bash#8ef9cf22f857",
+    "generated/generated.bash#f5795214c720",
+]
+why = "KL-FILE reads a command through the shell grammar, and Python's grammar changed under nbstr/keyless#145 (PR #150): wrapper option values are no longer read as the command (`timeout -s KILL 5 cat`), a delegating `-exec` names every program it runs through the shared head walk (`delegated_heads`: `-exec sudo -u x cat`, `-exec ls … -exec cat`), and here-documents inside shell code are lexed anew. The Rust grammar's port of that change is the #145 lane's, and tests/hook_grammar/differences.json holds the same inputs at the grammar level; KL-FILE's own rules agree on every other case. Remove these when that port lands: an entry whose case stops differing fails this harness."
