@@ -19,7 +19,7 @@
 use regex::Captures;
 
 use super::patterns::{
-    HEREDOC_OPEN, KEYWORD_BAIL, KEYWORD_CUT, UNESCAPED_DQUOTE, VAR_REF, re, var_name,
+    HEREDOC_OPEN, KEYWORD_BAIL, KEYWORD_CUT, UNESCAPED_DQUOTE, VAR_REF, holds_any, re, var_name,
 };
 use super::text::py_space;
 
@@ -35,6 +35,12 @@ use super::text::py_space;
 /// the separator class cannot both precede a keyword at the same start (a
 /// keyword begins with a letter), and no keyword is a prefix of another.
 pub fn keyword_cuts(view: &str) -> Vec<usize> {
+    if !holds_any(
+        view,
+        &["do", "then", "else", "elif", "while", "until", "if"],
+    ) {
+        return Vec::new();
+    }
     let Some(r) = re(&KEYWORD_CUT) else {
         return Vec::new();
     };
@@ -62,6 +68,12 @@ pub fn keyword_cuts(view: &str) -> Vec<usize> {
 /// consumed, so the lookahead becomes a consumed class. Its `$` needs no `\n?`:
 /// a newline is already in the class.
 pub fn has_bail_keyword(view: &str) -> bool {
+    const KEYWORDS: [&str; 11] = [
+        "for", "select", "case", "while", "until", "if", "function", "do", "done", "fi", "esac",
+    ];
+    if !holds_any(view, &KEYWORDS) {
+        return false;
+    }
     re(&KEYWORD_BAIL).is_some_and(|r| r.is_match(view))
 }
 
@@ -100,6 +112,9 @@ pub fn name_occurrences(text: &str, name: &str) -> Vec<usize> {
 /// characters, so whatever follows the longest name is not one of them. The
 /// rewrite drops it.
 pub fn replace_var_refs(text: &str, value: impl Fn(&str) -> Option<String>) -> String {
+    if !text.contains('$') {
+        return text.to_owned();
+    }
     match re(&VAR_REF) {
         Some(r) => r
             .replace_all(text, |c: &Captures<'_>| {
@@ -134,6 +149,9 @@ pub fn var_ref_spans(text: &str) -> Vec<(usize, usize, String)> {
 /// any other has one character before it, so the lookbehind is the alternation
 /// of the start and a consumed character that is not a backslash.
 pub fn has_unescaped_dquote(inner: &str) -> bool {
+    if !inner.contains('"') {
+        return false;
+    }
     re(&UNESCAPED_DQUOTE).is_some_and(|r| r.is_match(inner))
 }
 
@@ -148,6 +166,9 @@ pub fn has_unescaped_dquote(inner: &str) -> bool {
 /// to begin at the quote, which is not in its class. So such a start has no
 /// match at all, and the scan moves one character on, as `finditer` does.
 pub fn heredoc_opens(line: &str) -> Vec<(String, bool)> {
+    if !line.contains("<<") {
+        return Vec::new();
+    }
     let Some(r) = re(&HEREDOC_OPEN) else {
         return Vec::new();
     };
