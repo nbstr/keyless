@@ -17,9 +17,26 @@ it. With `--staged` it builds a linked worktree from the staged tree and runs
 the gate in there, so what gets checked is exactly what the commit will carry: a
 `git add -p` leaves the other half of the file in the checkout, where the
 compiler can still see it, and a checkout that compiles is not a commit that
-compiles. That copy keeps its own build cache under
-`$(git rev-parse --git-common-dir)/keyless-gate`; deleting it costs one slower
-run. `scripts/staged-tree.sh` holds that machinery and `scripts/lib.sh` the
+compiles. Each worktree gets its own copy, with its own build cache, under its
+own git directory: `$(git rev-parse --absolute-git-dir)/keyless-staged-gate`.
+Worktrees of one clone therefore gate in parallel, bounded only by the queue
+every heavy step goes through. Two gates in the SAME worktree — a commit and a
+`verify.sh --staged` by hand — take turns: the second prints `waiting for gate
+held by pid N` and waits, up to `KEYLESS_GATE_WAIT_SECS` (2700 by default),
+instead of refusing. `git worktree remove` deletes the copy with the worktree;
+deleting it by hand costs one slower run. The one-per-clone copy older branches
+still gate in, `$(git rev-parse --git-common-dir)/keyless-gate`, is retired by
+the first gate to find it idle for a week.
+
+The copies do not share a build cache. Measured on 2026-12-13 with two copies of
+one commit: cargo takes an exclusive lock on a target directory for the whole
+build, so two copies sharing one print `Blocking waiting for file lock on build
+directory` and build one at a time, which is the serialisation per-worktree
+copies exist to remove. The price is disk and one cold build per worktree: a
+cold `cargo build --all-targets` here took 33 s and 1.7 GB, and a copy's cache
+grows with use — the one-per-clone cache had reached 15 GB.
+
+`scripts/staged-tree.sh` holds that machinery and `scripts/lib.sh` the
 reporting every gate shares — both are sourced by the scripts above, never run
 on their own.
 
