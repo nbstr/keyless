@@ -1206,7 +1206,7 @@
  {
   "id": "M148-an-ambiguous-anchor-is-not-a-defect",
   "why": "The resolution census, which is the only thing in `tests/run.py` that can see a spec row that has stopped pointing at anything. Accepting a count above one leaves the AMBIGUOUS half unguarded, and that half is the one that hides: an ambiguous row scores nothing exactly as a dead row does, and the cheap repair is to lengthen the anchor until it resolves - which aims it at whichever occurrence the author had in mind and reports green over whatever the other occurrence never had. One such row was a real escape. The arm it reds by name is `a row resolving twice is reported AMBIGUOUS, with its count`, and it reds that one alone, so the row scores the strictness and not the census.",
-  "file": "tests/mutate.py",
+  "file": "tests/mutate_ledger.py",
   "find": "        if count != 1:",
   "replace": "        if count == 0:"
  },
@@ -1262,7 +1262,7 @@
  {
   "id": "M151-an-unparsable-mutant-is-not-a-defect",
   "why": "The parse census is the only thing any layer of `tests/run.py` can see a row through whose `replace` has stopped composing with the text after its match. `_apply` proves landing by a moved digest and by the replacement being present, and an unparsable mutant satisfies both: it lands, reds the whole suite on import, and is scored `caught` — a kill the row never earned, reported on a gate that goes green. Measured before this census existed: a coined mutant whose only property was a dropped parenthesis scored `caught`, its one tell the detail column reading `failed with no FAIL line`. Swallowing the SyntaxError leaves that unguarded, and the arm it reds is `a row whose mutant does NOT parse is reported, by name` — a FIXTURE arm, which is why it sits above the checkout scope gate: this row's own mutant runs in a mutated copy, where the live arm does not run at all.",
-  "file": "tests/mutate.py",
+  "file": "tests/mutate_ledger.py",
   "find": "        except SyntaxError as exc:\n            unparsable.append((mutation[\"id\"], \"%s at line %s\" % (exc.msg, exc.lineno)))",
   "replace": "        except SyntaxError:\n            pass"
  },
@@ -1507,7 +1507,7 @@
  {
   "id": "M152-a-repeated-full-id-is-not-a-duplicate",
   "why": "Raises the bar a repeated id has to clear from one row to two, so a full id worn by two rows stops being reported as a duplicate at all. The full id is the only handle this driver has: `--only` resolves a selector against the set of row ids and then keeps EVERY row whose id is in it, so two rows wearing one name are both selected and both printed under that name -- one `caught` and one `ESCAPED`, with nothing left to say which row escaped -- and the results table, the first-failure column, `anchor_census` and `parse_census` all report BY ID as well, so the loss is of the thing every row is named by and not a cosmetic clash. It arrives by the ordinary route rather than by carelessness: rows are appended to the tail of this ledger one at a time, by whoever has been told which `M<n>` is free, and two writers told the same thing both append it. Nothing in the battery asserted uniqueness before this row existed. It reds five arms across the two readers of this one census, and the received values are what tell them apart. At the census itself: `a repeated full id is reported BY NAME, with how many rows wear it` goes from naming the repeat to an empty list, and `every colliding id is reported, each with its own count` keeps the deeper collision and drops the shallower one. At the driver's own refusal, which consults this same census before it filters: `the refusal names the repeated id and how many rows wear it` and `the refusal says the ledger cannot be MEASURED` both receive the unknown-selector refusal's text instead, because a single pair of twins now clears the raised bar and the invocation falls through to the check below it; and `the SHALLOWER collision is named as well, with its own count` loses its own id while the deeper collision survives. One census, two readers, and the driver arms red only because the census they consult has gone quiet. `a ledger whose full ids are distinct reports no duplicate` beside them all stays GREEN, and that is what makes the set a statement about the boundary rather than about a census that fell over. The arms are FIXTURE arms ABOVE the scope gate on purpose, and for two reasons: a mutation of this census runs in a mutated copy where the live ledger arm below the gate does not run, and the live arm could not refuse it even there, because a census that has stopped reporting repeats passes a ledger that has none.",
-  "file": "tests/mutate.py",
+  "file": "tests/mutate_ledger.py",
   "find": "    return {\"duplicates\": sorted((rid, n) for rid, n in counts.items() if n > 1)}",
   "replace": "    return {\"duplicates\": sorted((rid, n) for rid, n in counts.items() if n > 2)}"
  },
