@@ -18,9 +18,16 @@ import harness  # noqa: E402
 import test_act_not_word  # noqa: E402
 import test_adversarial  # noqa: E402
 import test_contract  # noqa: E402
+import test_contract_dest  # noqa: E402
+import test_contract_env  # noqa: E402
+import test_contract_file_read  # noqa: E402
+import test_contract_heredoc  # noqa: E402
+import test_contract_vault  # noqa: E402
+import test_contract_write  # noqa: E402
 import test_daemon_advice  # noqa: E402
 import test_failopen  # noqa: E402
 import test_false_positive  # noqa: E402
+import test_fingerprint  # noqa: E402
 import test_guard_grammar  # noqa: E402
 import test_install  # noqa: E402
 import test_latency  # noqa: E402
@@ -38,9 +45,22 @@ import test_switch_settings_programs  # noqa: E402
 
 # The floor each layer must clear. Deliberately well under the current counts —
 # this catches a layer that collapsed to nothing, not a layer that lost one case.
+#
+# The seven `test_contract*` keys and `test_fingerprint` were ONE key over
+# a 1,279-line layer, so eight layers' worth of arms could collapse into one
+# and still clear a single floor of 120. They are now one floor per layer,
+# and their sum is several times the floor they replaced, so a collapse is
+# visible per layer rather than per file.
 MIN_CHECKS = {
     "test_act_not_word": 40,
-    "test_contract": 120,
+    "test_contract": 8,
+    "test_contract_dest": 36,
+    "test_contract_env": 27,
+    "test_contract_file_read": 65,
+    "test_contract_heredoc": 32,
+    "test_contract_vault": 102,
+    "test_contract_write": 76,
+    "test_fingerprint": 55,
     "test_false_positive": 120,
     "test_failopen": 60,
     "test_guard_grammar": 100,
@@ -64,7 +84,11 @@ MIN_CHECKS = {
 
 def main():
     fast = "--fast" in sys.argv
-    layers = [test_contract, test_false_positive, test_failopen,
+    layers = [test_contract_file_read, test_contract_vault,
+              test_contract_env, test_contract_write,
+              test_contract_heredoc, test_fingerprint,
+              test_contract_dest, test_contract,
+              test_false_positive, test_failopen,
               test_adversarial, test_shell_grammar, test_guard_grammar,
               test_daemon_advice,
               test_install, test_publication, test_switch,
