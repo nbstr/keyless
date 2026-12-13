@@ -9,3 +9,11 @@
 # Every case an entry lists must really differ on one of its facets, and must be
 # a case some corpus holds. An entry that excuses nothing fails the harness, so
 # this list cannot outlive what it excuses.
+
+[[difference]]
+facets = ["rows", "stdout"]
+cases = [
+    "battery/test_guard_grammar.run#5be24ad664e3",
+    "battery/test_guard_grammar.run#cc4742b232fb",
+]
+why = """Master's `env_dump.py` (#150, fix for nbstr/keyless#145) reads `env`'s options through the wrapper walk's `option_values` and `_env_keeps_dumping`, so `env -u NAME` and `env --frobnicate NAME` stay bare dumps and are rewritten. The Rust shell grammar has no `option_values` yet; the #145 follow-up lane ports it, and with it KL-ENV's option reading. Until then the port reads `NAME` as an argument and stays silent. Remove this entry with that port: the harness fails on it the moment both engines agree."""
