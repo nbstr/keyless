@@ -35,6 +35,35 @@
 //! `/usr/bin/security`. No run from here can reach the real binary with a real
 //! home, so no run from here can raise that dialog.
 
+// A plain comment and NOT a `//!` one, which is the difference between a marker
+// and a marker nobody harvests: the debt ledger strips a language's line-comment
+// prefix before it looks for the word, so `//` off `//! debt:` leaves `! debt:`
+// and matches nothing.
+//
+// debt: this file is ONE responsibility — a scratch machine's DISK across the
+//       sequence of verbs that writes it — and its size is the breadth of that
+//       sequence. The receipt is the object under test: `setup` writes it and
+//       `uninstall` reads it, so nine of the twenty-five cases drive two verbs
+//       or more and their assertion IS the difference between the two states.
+//       Splitting by verb halves every one of those round trips and leaves each
+//       half without its control; splitting the switch off strands `disable and
+//       uninstall ask a person first`, which is one behaviour — `confirm_run` —
+//       asserted on both verbs, and the off-switch cases call `setup` anyway.
+//       What it cannot do at this size is let anyone change `Machine` without
+//       holding all twenty-five in mind: its twenty-one methods layer
+//       `setup`/`disable`/`uninstall` onto `confirm_run` onto
+//       `command_with_path`, and all twenty-six construction sites take their
+//       whole environment from that one stack. Moving the fixture under a
+//       support module, as `c62280d` did for the 4,490-line daemon suite, buys
+//       nothing at this scale: the two honest groups are ~420 and ~300 CODE
+//       lines and neither reads without the ~250-line fixture, so the reader
+//       pays two files instead of one. Measured 2026-12-13: 1,173 lines,
+//       806 CODE, 25 cases.
+//       Upgrade trigger: a SECOND case arrives driving none of `setup`,
+//       `uninstall` or the switch — `detected_reads_the_config_this_machine_actually_uses`
+//       is already the first, and belongs in the `init` family beside
+//       `init_rows.rs` — or the CODE count passes 950.
+
 mod support;
 
 use std::path::{Path, PathBuf};

@@ -295,7 +295,7 @@ def _deny_message(target, kinds, shapes):
         "  * or put the value in a file whose reader DOES expand a reference — a "
         "`.env`, a shell script, a compose or CI file — where this pack "
         "substitutes it for you and the write proceeds.\n\n"
-        "`keyless ls` names what it can resolve. If this value is not a "
+        "`keyless items` lists what it can bind. If this value is not a "
         "credential — a fixture, a decoy, a public identifier — spell it so it is "
         "not credential-shaped, or add this path to `allowed` in "
         "~/.config/keyless/hooks.json (or `.keyless-hooks.json` in the project), "
