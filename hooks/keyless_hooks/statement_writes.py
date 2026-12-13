@@ -33,7 +33,7 @@ import re
 from . import claude_settings, programs, secretpaths, written_operands
 from .executed import command_texts
 from .languages import is_foreign
-from .shellview import (candidate_operands, delegated_head,
+from .shellview import (HEREDOC_OPEN, candidate_operands, delegated_head,
                         expand_local_assignments, file_operands_spanned,
                         flatten_substitutions, head_of, heredocs,
                         positional_span, statement_spans, tokens, unquote,
@@ -232,7 +232,7 @@ def _piped(text, spans):
     return out
 
 
-_OPENER = re.compile(r"<<-?\s*(['\"]?)([A-Za-z_][A-Za-z0-9_]*)\1")
+_OPENER = HEREDOC_OPEN
 
 
 def _doc(stmt, docs, used):

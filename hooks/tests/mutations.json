@@ -85,9 +85,9 @@
  },
  {
   "id": "M13-wrappers-not-absorbed",
-  "why": "`sudo`, `env`, `timeout` and `script` in front of a reader. Not absorbing them makes the head the wrapper, and one prefix word walks past every gate: the vault gate goes silent where it wants deny on `vault_sudo`, `vault_env`, `vault_timeout`, `vault_script` and `env_sudo_env`, and the off-switch gate goes silent on `sudo keyless disable` and `sudo hooks/uninstall.sh`. It also reaches the delegated heads, `cq run -- sudo pass show` and `xargs -I{} kubectl`, because both resolve through this same walk. M107-script-file-read-as-head breaks one line INSIDE this branch and is a strict subset - any mutation that stops the branch firing disables the script-file path too - so the two rows are read on the difference.",
+  "why": "`sudo`, `env`, `timeout` and `script` in front of a reader. Not absorbing them makes the head the wrapper, and one prefix word walks past every gate: the vault gate goes silent where it wants deny on `vault_sudo`, `vault_env`, `vault_timeout`, `vault_script` and `env_sudo_env`, and the off-switch gate goes silent on `sudo keyless disable` and `sudo hooks/uninstall.sh`. It also reaches the delegated heads, `cq run -- sudo pass show` and `xargs -I{} kubectl`, because both resolve through this same walk. M107-script-file-read-as-head breaks one line INSIDE this branch (the positional count) and is a strict subset - any mutation that stops the branch firing disables the script-file path too - so the two rows are read on the difference.",
   "file": "keyless_hooks/shellview.py",
-  "find": "        if name in _WRAPPERS:\n            last_wrapper = (name, end)\n            script_file = name == \"script\"\n            continue\n",
+  "find": "        if name in WRAPPERS:\n            last = (name, end)\n            g = name\n            opts = True\n            pos = GRAMMAR[name].positionals\n            if wrapped_at < 0:\n                wrapped_at = start\n            continue\n",
   "replace": ""
  },
  {
@@ -220,8 +220,8 @@
   "id": "M31-arguments-count-as-assignments",
   "why": "KL-ASSIGN's precision IS the position rule: the same word is a shell assignment before the statement's head and an argument after it. Dropping the test makes `make BUILD=<key>` and `--token=<key>` denials, which is a false positive on the tool sessions use most.",
   "file": "keyless_hooks/checks/shell_assign.py",
-  "find": "        if pair is not None:\n            if decl or not past_head:\n                out.append(pair)\n            continue",
-  "replace": "        if pair is not None:\n            out.append(pair)\n            continue"
+  "find": "            if past_head and not decl:\n                break\n",
+  "replace": ""
  },
  {
   "id": "M32-expansions-are-literals",
@@ -248,15 +248,15 @@
   "id": "M35-declaration-verbs-are-heads",
   "why": "`export` and `declare` are not commands taking arguments, they are the words after which everything is an assignment. Reading `export` as the head puts every assignment past it and silences the check on its single most common spelling.",
   "file": "keyless_hooks/checks/shell_assign.py",
-  "find": "        if not past_head and word in _DECLARE:\n            decl = True\n            continue",
-  "replace": "        if False:\n            decl = True\n            continue"
+  "find": "        decl = reading.name in _DECLARE\n",
+  "replace": "        decl = False\n"
  },
  {
   "id": "M36-wrappers-end-the-assignment-prefix",
-  "why": "`env FOO=<key> cmd` puts the assignment AFTER the wrapper. Treating `env` as the head reads the assignment as its argument, and one prefix word walks past the gate \u2014 the same defect `head_of` already absorbs wrappers to prevent.",
+  "why": "After a wrapper an assignment word is an ARGUMENT, and `env` and `sudo` remove its quotes before setting the variable, so `env \"NPM_TOKEN=<key>\" npm publish` sets NPM_TOKEN. Forgetting the word sits behind a wrapper reads the quoted name as no assignment at all, and one pair of quotes walks past the gate. Where the prefix ENDS is the shared head walk's, and M13 breaks that.",
   "file": "keyless_hooks/checks/shell_assign.py",
-  "find": "        if not past_head and is_wrapper(word):",
-  "replace": "        if False and is_wrapper(word):"
+  "find": "            wrapped = 0 <= reading.wrapped_at < start\n",
+  "replace": "            wrapped = False\n"
  },
  {
   "id": "M37-remediation-teaches-a-broken-form",
@@ -339,8 +339,8 @@
   "id": "M51-a-spliced-name-is-not-an-assignment",
   "why": "The bypass this closed, and it was published as unfixed. A quote inside the NAME defeats the prefix regex, so `export SECRET''_KEY=<literal>` reached no check at all while `gh''p_<literal>` \u2014 the same three marks in the VALUE \u2014 was already caught. Reverting to the bare prefix restores the asymmetry, and four adversarial rows go red.",
   "file": "keyless_hooks/checks/shell_assign.py",
-  "find": "        pair = assignment_split(tok, declared=decl or wrapped)",
-  "replace": "        pair = assignment_split(tok)"
+  "find": "            pair = assignment_split(tok, declared=past_head or wrapped)\n",
+  "replace": "            pair = assignment_split(tok)\n"
  },
  {
   "id": "M52-collapse-a-name-everywhere",
@@ -541,9 +541,9 @@
  {
   "id": "M78-a-heredoc-body-is-empty",
   "why": "The body is the file's content. Accumulating none leaves the blanking intact \u2014 so every other check still passes \u2014 while this one silently judges an empty string.",
-  "file": "keyless_hooks/shellview.py",
-  "find": "                current.body.append(line)",
-  "replace": "                pass"
+  "file": "keyless_hooks/heredoc_lex.py",
+  "find": "            doc.body.append(line)",
+  "replace": "            pass"
  },
  {
   "id": "M79-the-allow-list-is-decorative",
@@ -736,17 +736,17 @@
  },
  {
   "id": "M107-script-file-read-as-head",
-  "why": "Stops skipping `script`'s log-file positional, so `script -q /dev/null keyless disable` is a statement headed `null` and both KL-SWITCH and KL-VAULT go silent behind one wrapper.",
+  "why": "Stops consuming a wrapper's own positional, so `script -q /dev/null keyless disable` is a statement headed `null` and both KL-SWITCH and KL-VAULT go silent behind one wrapper; `flock -w 5 /tmp/l <verb>` goes silent the same way, headed `l`.",
   "file": "keyless_hooks/shellview.py",
-  "find": "            script_file = name == \"script\"\n",
-  "replace": ""
+  "find": "            pos = GRAMMAR[name].positionals\n",
+  "replace": "            pos = 0\n"
  },
  {
   "id": "M108-script-command-string-unread",
-  "why": "Stops handing `script -c \"...\"` payloads back as commands, so the util-linux spelling runs the off-switch or a vault print verb past every head-based check.",
+  "why": "Stops handing a wrapper's command STRING back as a command line — `script -c`, `su -c`, `flock -c`, `env -S`, `watch '…'` — so each spelling runs the off-switch or a vault print verb past every head-based check.",
   "file": "keyless_hooks/shellview.py",
-  "find": "        scripted = _script_command(stmt)\n",
-  "replace": "        scripted = \"\"\n"
+  "find": "        for scripted in wrapper_command_strings(stmt):\n",
+  "replace": "        for scripted in []:\n"
  },
  {
   "id": "N1-name-keyed-regains-the-edit",
@@ -954,7 +954,7 @@
  {
   "id": "M124-arithmetic-reads-as-a-command",
   "why": "The arithmetic reader is what keeps `pass=$((pass + 1))` from being a statement headed `pass` with the verb `+`. Returning 0 puts every `$(( ... ))` and `(( ... ))` back in command position, and the vault gate refuses a bash counter.",
-  "file": "keyless_hooks/shellview.py",
+  "file": "keyless_hooks/arithmetic.py",
   "find": "                return j + 2 if j + 1 < n and text[j + 1] == \")\" else 0",
   "replace": "                return 0"
  },
@@ -2231,5 +2231,201 @@
   "file": "keyless_hooks/statement_writes.py",
   "find": "    out.extend((text, text) for text in command_texts(cmd, shells))\n",
   "replace": "    out.extend((text, text) for text in command_texts(cmd, shells))\n    out.extend((text, cmd) for text in __import__('keyless_hooks.shellview', fromlist=['x']).substitution_payloads(base))\n"
+ },
+ {
+  "id": "M258-a-here-string-opens-a-heredoc",
+  "why": "`cat <<<\"EOF\"` is a here-STRING, and what keeps it one is that `<` ends a delimiter word, so the `<<` before it has no tag. Without that, the tag is `<EOF`, every later line is blanked as body, and a vault read on the next line reaches no check (`herestring_*`).",
+  "file": "keyless_hooks/heredoc_lex.py",
+  "find": "_WORD_END = \" \\t\\n;&|()<>\"\n",
+  "replace": "_WORD_END = \" \\t\\n;&|()>\"\n"
+ },
+ {
+  "id": "M259-a-quoted-opener-opens-a-heredoc",
+  "why": "Quotes no longer open a context, so `echo '<<EOF '` opens a heredoc the shell never sees and the next line is hidden (`opener_single_quoted_word`, `opener_double_quoted_word`).",
+  "file": "keyless_hooks/heredoc_lex.py",
+  "find": "        if c in (\"'\", '\"'):\n            lex.push(c)\n            i += 1\n            continue\n",
+  "replace": ""
+ },
+ {
+  "id": "M260-a-commented-opener-opens-a-heredoc",
+  "why": "A comment is no longer skipped, so `true # <<EOF` hides the next line (`opener_in_comment`).",
+  "file": "keyless_hooks/heredoc_lex.py",
+  "find": "            nl = cmd.find(\"\\n\", i)\n            i = n if nl < 0 else nl\n            continue\n        if c == \"`\" or",
+  "replace": "            i += 1\n            continue\n        if c == \"`\" or"
+ },
+ {
+  "id": "M261-an-arithmetic-shift-opens-a-heredoc",
+  "why": "Arithmetic is no longer stepped over, so `$((1<<x` with its `))` on the next line opens a heredoc delimited by `x` and hides what follows (`opener_arith_multiline`). On one line the closed-context rule drops the opener anyway.",
+  "file": "keyless_hooks/heredoc_lex.py",
+  "find": "        end = _arithmetic_end(cmd, i)\n        if end:\n            return end\n",
+  "replace": "        end = 0\n"
+ },
+ {
+  "id": "M262-an-escaped-angle-opens-a-heredoc",
+  "why": "A backslash no longer escapes, so `cat \\\\<<EOF` — a plain `<EOF` redirect — hides the next line, and a line continuation starts a body above the command it continues (`opener_escaped`, `opener_continuation`).",
+  "file": "keyless_hooks/heredoc_lex.py",
+  "find": "            # line to the next, so no body can start at that newline.\n            i += 2\n",
+  "replace": "            # line to the next, so no body can start at that newline.\n            i += 1\n"
+ },
+ {
+  "id": "M263-a-closed-context-keeps-its-body",
+  "why": "A heredoc whose `$( … )` closed on its own line keeps a body, but bash and zsh run that next line as a command (`opener_closed_subst`).",
+  "file": "keyless_hooks/heredoc_lex.py",
+  "find": "        if lex.holds(entry.frames):\n",
+  "replace": "        if True:\n"
+ },
+ {
+  "id": "M264-the-delimiter-is-an-identifier",
+  "why": "The delimiter stops at the first `-`, so `<<EOF-X` waits for `EOF` and hides every line after `EOF-X` (`delimiter_whole_word`).",
+  "file": "keyless_hooks/heredoc_lex.py",
+  "find": "_WORD_END = \" \\t\\n;&|()<>\"\n",
+  "replace": "_WORD_END = \" \\t\\n;&|()<>-\"\n"
+ },
+ {
+  "id": "M265-expansions-hold-openers",
+  "why": "`$[ ]` and `${ }` are no longer stepped over, so `$[1<<x]` and `${x:-<<EOF}` hide the next line (`opener_arith_legacy`, `opener_in_param`).",
+  "file": "keyless_hooks/heredoc_lex.py",
+  "find": "        if cmd.startswith(\"$[\", i) or cmd.startswith(\"${\", i):\n            i = _skip_bracketed(cmd, i + 1)\n            continue\n",
+  "replace": ""
+ },
+ {
+  "id": "M266-ansi-c-quotes-in-the-opener-walk",
+  "why": "`$'\\\\''` closes one character early in the opener walk, so a quoted delimiter after it is refused and an ordinary body reads as commands (`ansi_c_then_quoted_heredoc`).",
+  "file": "keyless_hooks/heredoc_lex.py",
+  "find": "        if cmd.startswith(\"$'\", i):\n            lex.push(\"$'\")\n            i += 2\n            continue\n",
+  "replace": ""
+ },
+ {
+  "id": "M267-ansi-c-quotes-in-the-quote-strip",
+  "why": "`$'\\\\''` is read as '…' by the act-detecting view, which then blanks the commands after it: `echo $'\\\\''; <verb>; echo ''` runs unseen (`ansi_c_quote`).",
+  "file": "keyless_hooks/shellview.py",
+  "find": "        if c == \"$\" and i + 1 < n and cmd[i + 1] == \"'\":\n            # ANSI-C quoting",
+  "replace": "        if False:\n            # ANSI-C quoting"
+ },
+ {
+  "id": "M268-an-option-value-is-the-command",
+  "why": "A short option's separate value is not consumed, so `sudo -u x <verb>` is headed `x` — the bypass this grammar exists for (`sudo_u`, `env_u`, `timeout_s`).",
+  "file": "keyless_hooks/shellview.py",
+  "find": "            if not rest:\n                return (\"string\" if kind == STRING else \"value\"), pos\n",
+  "replace": "            if not rest:\n                return None, pos\n"
+ },
+ {
+  "id": "M269-a-long-option-value-is-the-command",
+  "why": "A long option's separate value is not consumed, so `sudo --user x <verb>` is headed `x` (`sudo_long`).",
+  "file": "keyless_hooks/shellview.py",
+  "find": "    if kind == VALUE:\n        return \"value\", pos\n",
+  "replace": "    if kind == VALUE:\n        return None, pos\n"
+ },
+ {
+  "id": "M270-an-attached-long-value-is-pending",
+  "why": "`--opt=value` no longer carries its own value, so `sudo --user=x <verb>` consumes the verb as `--user`'s value (`sudo_long_eq`).",
+  "file": "keyless_hooks/shellview.py",
+  "find": "    if eq:\n        # `--opt=value` carries its own value, known option or not.\n",
+  "replace": "    if eq and False:\n        # `--opt=value` carries its own value, known option or not.\n"
+ },
+ {
+  "id": "M271-an-undecidable-option-is-read-one-way",
+  "why": "An option the grammar cannot decide is read only as a flag, so `sudo --frobnicate x <verb>` is headed `x` and nothing judges the verb (`sudo_unknown`, `sudo_h_host`, `env_dump_unknown`).",
+  "file": "keyless_hooks/shellview.py",
+  "find": "    if state not in walk.seen:\n        walk.stack.append(state)\n",
+  "replace": "    return\n"
+ },
+ {
+  "id": "M272-the-other-readings-are-not-statements",
+  "why": "The alternative readings are walked but never reach the checks as statements, so every unknown-option bypass reopens (`sudo_unknown`, `timeout_abbrev`).",
+  "file": "keyless_hooks/shellview.py",
+  "find": "            spans.extend(_alternate_spans(cmd, start, end))\n",
+  "replace": ""
+ },
+ {
+  "id": "M273-a-malformed-positional-is-trusted",
+  "why": "A wrapper positional that is not shaped like one is consumed without a second reading, so `timeout <verb> …` reads the verb as a duration (`timeout_malformed`).",
+  "file": "keyless_hooks/shellview.py",
+  "find": "                _fork(walk, (index, g, False, 0, None, last, wrapped_at, runner_until))\n",
+  "replace": "                pass\n"
+ },
+ {
+  "id": "M274-a-command-string-is-not-read",
+  "why": "A command-string option's value is consumed but not handed back, so `su -c`, `flock -c` and `env -S` run a verb unseen (`su_c`, `flock_c`, `env_S`).",
+  "file": "keyless_hooks/shellview.py",
+  "find": "                if pend == \"string\":\n                    walk.strings.append((start, end, False))\n",
+  "replace": ""
+ },
+ {
+  "id": "M275-an-attached-command-string-is-not-read",
+  "why": "A command string attached to its letter is dropped, so `su -c'<verb>'` runs unseen (`su_c_attached`).",
+  "file": "keyless_hooks/shellview.py",
+  "find": "            if kind == STRING:\n                walk.strings.append((start + 2 + k, end, False))\n",
+  "replace": ""
+ },
+ {
+  "id": "M276-watch-is-not-a-shell",
+  "why": "`watch` joins its words and runs them with `sh -c`; dropping that leaves `watch '<verb>'` headed by a quoted word no check names (`watch_string`).",
+  "file": "keyless_hooks/shellview.py",
+  "find": "            walk.strings.append((start, len(stmt), True))\n",
+  "replace": "            pass\n"
+ },
+ {
+  "id": "M277-runuser-u-keeps-the-login-word",
+  "why": "`runuser -u USER CMD` has no login word; keeping one reads the verb as a login and `read` as the head (`runuser_u`).",
+  "file": "keyless_hooks/shellview.py",
+  "find": "        if letter in gram.drops_positional:\n            pos = 0\n",
+  "replace": ""
+ },
+ {
+  "id": "M278-a-string-after-the-positional-is-an-argument",
+  "why": "`flock FILE -c CMD` and `su LOGIN -c CMD` read options after their positional; closing them there drops the command string (`flock_c`, `su_c`).",
+  "file": "keyless_hooks/shellview.py",
+  "find": "            opts = gram.strings_after\n",
+  "replace": "            opts = False\n"
+ },
+ {
+  "id": "M279-an-optional-value-takes-the-next-word",
+  "why": "GNU `xargs -i` takes a value only when attached; reading it as taking the next word consumes the verb (`xargs_i_optional`).",
+  "file": "keyless_hooks/shellview.py",
+  "find": "        if kind == OPTIONAL:\n            # A value only when attached, and the rest of the cluster is it.\n            return None, pos\n",
+  "replace": "        if kind == OPTIONAL:\n            # A value only when attached, and the rest of the cluster is it.\n            return \"value\", pos\n"
+ },
+ {
+  "id": "M280-a-numeric-nice-option-is-unknown",
+  "why": "`nice -10` is the historical `-n 10`. Without the rule it is an unknown option read both ways, and `nice -10 echo pass show x` is refused as the vault read `pass show` (`nice_historical_value`).",
+  "file": "keyless_hooks/shellview.py",
+  "find": "    if gram.numeric_option and body.isdigit():\n",
+  "replace": "    if False:\n"
+ },
+ {
+  "id": "M281-a-lone-wrapper-is-not-preferred",
+  "why": "When one reading leaves `env` alone it dumps the environment; preferring the other reading lets `env --frobnicate NAME` dump past KL-ENV (`env_dump_unknown`).",
+  "file": "keyless_hooks/shellview.py",
+  "find": "    for r in readings:\n        if not r.name and r.last_wrapper[0]:\n            return r.last_wrapper\n",
+  "replace": ""
+ },
+ {
+  "id": "M282-a-quoted-assignment-after-a-wrapper-is-the-command",
+  "why": "`env \"TOKEN=<key>\" npm` sets TOKEN; reading the quoted word as the head ends the prefix before it and KL-ASSIGN goes silent (`assign_quoted_after_wrapper`, `assign_name_quoted_whole`).",
+  "file": "keyless_hooks/shellview.py",
+  "find": "        if last[1] >= 0 and assignment_split(tok, declared=True):\n",
+  "replace": "        if False:\n"
+ },
+ {
+  "id": "M283-only-the-first-exec-runs",
+  "why": "Only the first `-exec` is read, so `-exec ls {} \\\\; -exec cat {} \\\\;` is cleared on the non-reader `ls` (`find_second_exec`).",
+  "file": "keyless_hooks/shellview.py",
+  "find": "                if reading.name and reading.name not in out:\n                    out.append(reading.name)\n",
+  "replace": "                if reading.name and not out:\n                    out.append(reading.name)\n"
+ },
+ {
+  "id": "M284-sudo-u-is-a-flag",
+  "why": "Grammar DATA: with `u` missing from sudo's values the walk still forks, so no deny row notices — `sudo -u pass show x` is then refused as the vault read `pass show`, which is what proves the table is read (`sudo_u_value_named_like_a_verb`).",
+  "file": "keyless_hooks/wrappers.py",
+  "find": "        _s(flags=\"ABbEeHiKklNnPSsVv\", values=\"aCcDgpRrTtUu\", ambiguous=\"h\"),",
+  "replace": "        _s(flags=\"ABbEeHiKklNnPSsVv\", values=\"aCcDgpRrTtU\", ambiguous=\"h\"),"
+ },
+ {
+  "id": "M285-env-u-value-is-an-argument",
+  "why": "`env -u NAME` prints every variable but one. Counting `NAME` as an argument makes the dump not bare and KL-ENV goes silent (`env_dump_u`).",
+  "file": "keyless_hooks/checks/env_dump.py",
+  "find": "        if start in values:\n            continue\n",
+  "replace": ""
  }
 ]
