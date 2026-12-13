@@ -14,6 +14,7 @@ use crate::hook::call::{Call, ToolKind};
 use crate::hook::config::Config;
 use crate::hook::decisions::{Row, Sink};
 use crate::hook::event::Event;
+use crate::hook::pyos::Raised;
 use crate::hook::registry::{Check, Tier};
 use crate::hook::verdict::{Opinion, Verdict};
 
@@ -63,58 +64,58 @@ fn detail(note: &str) -> Map<String, Value> {
     m
 }
 
-fn deny(_: &Call, _: &Config) -> Option<Opinion> {
-    Some(Opinion::Deny {
+fn deny(_: &Call, _: &Config) -> Result<Option<Opinion>, Raised> {
+    Ok(Some(Opinion::Deny {
         message: "denied".into(),
         detail: detail("d"),
-    })
+    }))
 }
-fn deny_two(_: &Call, _: &Config) -> Option<Opinion> {
-    Some(Opinion::Deny {
+fn deny_two(_: &Call, _: &Config) -> Result<Option<Opinion>, Raised> {
+    Ok(Some(Opinion::Deny {
         message: "second".into(),
         detail: Map::new(),
-    })
+    }))
 }
-fn warn(_: &Call, _: &Config) -> Option<Opinion> {
-    Some(Opinion::Warn {
+fn warn(_: &Call, _: &Config) -> Result<Option<Opinion>, Raised> {
+    Ok(Some(Opinion::Warn {
         message: "careful".into(),
         detail: detail("w"),
-    })
+    }))
 }
-fn rewrite(_: &Call, _: &Config) -> Option<Opinion> {
+fn rewrite(_: &Call, _: &Config) -> Result<Option<Opinion>, Raised> {
     let mut fields = Map::new();
     fields.insert("command".into(), json!("y"));
     fields.insert("b".into(), json!(2));
-    Some(Opinion::Rewrite {
+    Ok(Some(Opinion::Rewrite {
         message: "rewrote".into(),
         fields,
-    })
+    }))
 }
-fn rewrite_again(_: &Call, _: &Config) -> Option<Opinion> {
+fn rewrite_again(_: &Call, _: &Config) -> Result<Option<Opinion>, Raised> {
     let mut fields = Map::new();
     fields.insert("command".into(), json!("z"));
-    Some(Opinion::Rewrite {
+    Ok(Some(Opinion::Rewrite {
         message: "again".into(),
         fields,
-    })
+    }))
 }
-fn silent(_: &Call, _: &Config) -> Option<Opinion> {
-    None
+fn silent(_: &Call, _: &Config) -> Result<Option<Opinion>, Raised> {
+    Ok(None)
 }
-fn empty_message(_: &Call, _: &Config) -> Option<Opinion> {
-    Some(Opinion::Deny {
+fn empty_message(_: &Call, _: &Config) -> Result<Option<Opinion>, Raised> {
+    Ok(Some(Opinion::Deny {
         message: String::new(),
         detail: Map::new(),
-    })
+    }))
 }
-fn panics(_: &Call, _: &Config) -> Option<Opinion> {
+fn panics(_: &Call, _: &Config) -> Result<Option<Opinion>, Raised> {
     panic!("a check that panics")
 }
 
 static AFTER_DENY: AtomicUsize = AtomicUsize::new(0);
-fn counts(_: &Call, _: &Config) -> Option<Opinion> {
+fn counts(_: &Call, _: &Config) -> Result<Option<Opinion>, Raised> {
     AFTER_DENY.fetch_add(1, Ordering::SeqCst);
-    None
+    Ok(None)
 }
 
 fn row(id: &'static str, tier: Tier, run: crate::hook::registry::Run) -> Check {
@@ -350,6 +351,36 @@ fn a_panicking_check_costs_that_check_alone() {
         ("", "", "")
     );
     assert_eq!(error.detail, None);
+}
+
+fn raises(_: &Call, _: &Config) -> Result<Option<Opinion>, Raised> {
+    Err(Raised("ValueError: embedded null byte"))
+}
+
+#[test]
+fn a_check_that_raises_fails_alone_as_a_panicking_one_does() {
+    let (verdict, rows) = run(&[
+        row("R", Tier::Block, raises),
+        row("A", Tier::Warn, warn),
+        row("B", Tier::Block, deny),
+    ]);
+    assert_eq!(
+        verdict,
+        Verdict::Deny {
+            reason: "denied".into()
+        }
+    );
+    assert_eq!(
+        rows.seen(),
+        vec![
+            ("R".into(), "error", "enforce"),
+            ("A".into(), "warn", "enforce"),
+            ("B".into(), "deny", "enforce"),
+        ]
+    );
+    let error = rows.0.borrow()[0].clone();
+    assert_eq!(error.detail, None, "a raise leaves nothing from the call");
+    assert_eq!(error.tool, "");
 }
 
 #[test]

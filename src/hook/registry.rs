@@ -7,8 +7,10 @@
 //! without them.
 
 use super::call::Call;
+use super::checks;
 use super::config::Config;
 use super::event::Event;
+use super::pyos::Raised;
 use super::verdict::Opinion;
 
 /// What a check is licensed to do.
@@ -37,7 +39,12 @@ impl Tier {
 }
 
 /// A check reads the call and the rule lists, and has an opinion or none.
-pub type Run = fn(&Call, &Config) -> Option<Opinion>;
+///
+/// [`Raised`] is a ported function failing where its Python original raised:
+/// the check fails as a whole, gives no opinion and leaves the same `error` row
+/// a panicking check leaves, which is what the Python engine does with a check
+/// that raises. It is how a check fails that way without panicking.
+pub type Run = fn(&Call, &Config) -> Result<Option<Opinion>, Raised>;
 
 /// One registry row.
 #[derive(Clone, Copy)]
@@ -58,8 +65,26 @@ impl std::fmt::Debug for Check {
     }
 }
 
-/// The production table, in the order the checks run.
-pub const CHECKS: &[Check] = &[];
+/// The production table, in the order the checks run, which is the Python
+/// registry's order: the first deny returns above every check not yet run, so
+/// a row in a different place changes which check answers. A family ported
+/// later goes where `hooks/keyless_hooks/registry.py` has it.
+pub const CHECKS: &[Check] = &[
+    Check {
+        id: checks::file_read::CHECK,
+        event: Event::PreToolUse,
+        tier: Tier::Block,
+        run: checks::file_read::run,
+    },
+    // After KL-WRITE in the Python order, whose rewrite of a protected file's
+    // creation a deny here would discard.
+    Check {
+        id: checks::dest_write::CHECK,
+        event: Event::PreToolUse,
+        tier: Tier::Block,
+        run: checks::dest_write::run,
+    },
+];
 
 /// The id of the test-only check that always panics. See [`for_process`].
 pub const PANICKING_CHECK: &str = "KL-TEST-PANIC";
@@ -88,6 +113,6 @@ pub fn for_process() -> Vec<Check> {
 }
 
 #[allow(clippy::panic)]
-fn always_panics(_: &Call, _: &Config) -> Option<Opinion> {
+fn always_panics(_: &Call, _: &Config) -> Result<Option<Opinion>, Raised> {
     panic!("{PANICKING_CHECK} panics on every call, by design")
 }

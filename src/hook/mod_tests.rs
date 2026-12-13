@@ -9,6 +9,7 @@ use super::call::Call;
 use super::config::Config;
 use super::env::Env;
 use super::event::Event;
+use super::pyos::Raised;
 use super::registry::{Check, Tier};
 use super::verdict::Opinion;
 use super::{parse_args, respond};
@@ -105,11 +106,11 @@ impl Drop for Fixture {
     }
 }
 
-fn deny(_: &Call, _: &Config) -> Option<Opinion> {
-    Some(Opinion::Deny {
+fn deny(_: &Call, _: &Config) -> Result<Option<Opinion>, Raised> {
+    Ok(Some(Opinion::Deny {
         message: "no".into(),
         detail: Map::new(),
-    })
+    }))
 }
 
 const CHECK: &str = "KL-T";
