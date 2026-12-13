@@ -1,5 +1,6 @@
 //! Loading the grammar corpora and comparing every call in them.
 
+pub mod differences;
 pub mod dispatch;
 pub mod units;
 

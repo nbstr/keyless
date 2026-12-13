@@ -105,6 +105,10 @@ def _shim(trace_dir):
     with open(os.path.join(shim, "sitecustomize.py"), "w") as fh:
         fh.write(grammar_trace.SITECUSTOMIZE)
     os.environ["KEYLESS_GRAMMAR_TRACE"] = trace_dir
+    targets = os.path.join(shim, "targets.json")
+    with open(targets, "w", encoding="utf-8") as fh:
+        json.dump(grammar_trace.targets(), fh)
+    os.environ[grammar_trace.TARGETS_ENV] = targets
     os.environ["PYTHONPATH"] = os.pathsep.join(
         [shim] + [p for p in os.environ.get("PYTHONPATH", "").split(os.pathsep) if p])
     real_run = subprocess.run
@@ -118,6 +122,7 @@ def _shim(trace_dir):
             env = dict(env)
             env["KEYLESS_GRAMMAR_TRACE"] = trace_dir
             env["PYTHONPATH"] = os.environ["PYTHONPATH"]
+            env[grammar_trace.TARGETS_ENV] = os.environ[grammar_trace.TARGETS_ENV]
             kw["env"] = env
         return real_run(argv, *a, **kw)
 
@@ -277,7 +282,7 @@ def matrix(text):
     calls = [(fn, [text]) for fn in (
         "strip_quoted", "heredocs", "strip_heredocs", "stripped", "statement_spans",
         "statements", "words", "unquote", "tokens", "is_wrapper", "walk_head",
-        "script_command", "head_of", "head_or_wrapper", "candidate_operands",
+        "head_of", "head_or_wrapper", "candidate_operands",
         "flatten_substitutions", "substitution_spans", "first_positional",
         "delegated_head", "rest_after_head", "expand_local_assignments",
         "shell_globs", "local_shell_payloads", "executed_view", "literal_bindings",

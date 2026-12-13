@@ -141,6 +141,12 @@ rewrites `tests/hook_grammar/`, and `--check` regenerates it and fails on drift.
 Re-export after a change to the grammar, the battery or `grammar_generated.py`.
 The same files hold Python's `re` answers for the five lookarounds the port
 rewrote, and the code points Python counts as whitespace and digits.
+A call on which the port may differ from Python while a change is ported is
+listed in `tests/hook_grammar/differences.json` against its issue. The list is
+enforced both ways: an unlisted disagreement fails the harness, and so does a
+listed call that agrees or has left the corpus. Run the harness with
+`KEYLESS_GRAMMAR_DIFFERENCES_OUT=<dir>` to write the disagreements it finds,
+rather than editing the list by hand.
 
 A debug build reads two test switches, and a release build reads neither.
 `KEYLESS_TEST_PANIC` names where to panic: `keyless` and `keylessd` at the top of

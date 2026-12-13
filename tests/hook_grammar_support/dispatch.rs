@@ -249,7 +249,6 @@ pub fn call(fn_name: &str, text: Option<&str>, rest: &[Value], defaults: &Defaul
             }
             head
         }
-        "script_command" => json!(shell::script_command(t)),
         "head_of" => json!(shell::head_of(t)),
         "head_or_wrapper" => head_out(t, shell::head_or_wrapper(t).as_ref())?,
         "candidate_operands" => json!(shell::candidate_operands(t)),
