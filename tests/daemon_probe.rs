@@ -50,6 +50,7 @@ fn probed_through_the_daemon(dir: &Path, socket: &Path, names: &[&str]) -> (Stri
             registry: &built.registry,
             audit: &audit,
             setup: None,
+            resolution: None,
             notes: &[],
             probe: true,
             freshness: &keyless::freshness::Freshness::NoSourceTree,

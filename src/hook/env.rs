@@ -3,18 +3,25 @@
 //! Every variable here is read the way the Python engine reads it, because the
 //! same settings file sets them for both: a switch is on only when it is exactly
 //! `1`, and an override that is set but empty counts as unset.
+//!
+//! Where the engine's own files are — the person's `hooks.json` and the
+//! decision log — is not decided here. It is [`crate::paths::resolve`], the one
+//! rule setup, `disable` and `doctor` use too, so the switch `keyless disable`
+//! writes is the file this engine reads, `$XDG_CONFIG_HOME` or not.
 
 use std::ffi::{OsStr, OsString};
 use std::os::unix::ffi::{OsStrExt, OsStringExt};
 use std::path::PathBuf;
 
+use crate::paths::{Resolution, resolve};
+
 /// Turns the engine off for the session: `KEYLESS_HOOKS_DISABLE=1`.
 pub const DISABLE: &str = "KEYLESS_HOOKS_DISABLE";
 /// Record-only mode for the session: `KEYLESS_HOOKS_OBSERVE=1`.
 pub const OBSERVE: &str = "KEYLESS_HOOKS_OBSERVE";
-/// The person's override file, instead of `~/.config/keyless/hooks.json`.
+/// The person's override file, instead of the resolved `hooks.json`.
 pub const CONFIG: &str = "KEYLESS_HOOKS_CONFIG";
-/// The state directory, instead of `$XDG_STATE_HOME/keyless`.
+/// The state directory, instead of the resolved `<state home>/keyless`.
 pub const STATE: &str = "KEYLESS_HOOKS_STATE";
 
 /// The engine's inputs from the process environment.
@@ -22,18 +29,15 @@ pub const STATE: &str = "KEYLESS_HOOKS_STATE";
 pub struct Env {
     pub disable: bool,
     pub observe: bool,
-    /// `KEYLESS_HOOKS_CONFIG`, when set and non-empty.
-    pub config: Option<PathBuf>,
-    /// `KEYLESS_HOOKS_STATE`, when set and non-empty.
-    pub state: Option<PathBuf>,
-    /// `XDG_STATE_HOME`, when set and non-empty.
-    pub xdg_state: Option<PathBuf>,
-    /// `~`, resolved as Python's `os.path.expanduser("~")` resolves it.
+    /// `~`, resolved as Python's `os.path.expanduser("~")` resolves it. What a
+    /// check expands a `~` in a command against, which is a different question
+    /// from where this tool keeps its own files.
     pub home: PathBuf,
-}
-
-fn non_empty(value: Option<OsString>) -> Option<PathBuf> {
-    value.filter(|v| !v.is_empty()).map(PathBuf::from)
+    /// `HOME` exactly as set, `None` when unset: the ported path functions
+    /// read it raw where the Python engine does.
+    pub home_var: Option<OsString>,
+    /// Every one of this tool's paths, by the one rule.
+    pub paths: Resolution,
 }
 
 /// `~` the way `posixpath.expanduser` reads it: `HOME` when it is set, even
@@ -70,34 +74,22 @@ impl Env {
         Env {
             disable: one(DISABLE),
             observe: one(OBSERVE),
-            config: non_empty(lookup(CONFIG)),
-            state: non_empty(lookup(STATE)),
-            xdg_state: non_empty(lookup("XDG_STATE_HOME")),
             home: expand_home(lookup("HOME")),
+            home_var: lookup("HOME"),
+            paths: Resolution::from_lookup(&lookup, resolve::passwd_home, None),
         }
     }
 
     /// The person's override file.
     #[must_use]
     pub fn config_path(&self) -> PathBuf {
-        self.config.clone().unwrap_or_else(|| {
-            self.home
-                .join(".config")
-                .join(crate::NAME)
-                .join("hooks.json")
-        })
+        self.paths.hooks_config.path.clone()
     }
 
     /// The decision log, `hook-decisions.jsonl` in the state directory.
     #[must_use]
     pub fn log_path(&self) -> PathBuf {
-        let dir = self.state.clone().unwrap_or_else(|| {
-            self.xdg_state
-                .clone()
-                .unwrap_or_else(|| self.home.join(".local").join("state"))
-                .join(crate::NAME)
-        });
-        dir.join("hook-decisions.jsonl")
+        self.paths.hooks_state.path.join("hook-decisions.jsonl")
     }
 }
 
@@ -147,11 +139,8 @@ mod tests {
             e.log_path(),
             PathBuf::from("/x/keyless/hook-decisions.jsonl")
         );
-        // The Python engine reads no XDG_CONFIG_HOME, so neither does this.
-        assert_eq!(
-            e.config_path(),
-            PathBuf::from("/h/.config/keyless/hooks.json")
-        );
+        // Where `keyless disable` writes the switch, by the same rule (#142).
+        assert_eq!(e.config_path(), PathBuf::from("/c/keyless/hooks.json"));
         let e = env(&[
             ("HOME", "/h"),
             ("KEYLESS_HOOKS_STATE", "/s"),

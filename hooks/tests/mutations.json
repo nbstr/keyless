@@ -2105,5 +2105,54 @@
   "file": "keyless_hooks/statement_writes.py",
   "find": "        if verdict is not None:\n            return verdict\n",
   "replace": "        if verdict is not None and self.program is None:\n            return verdict\n"
+ },
+ {
+  "id": "M240-paths-xdg-config-ignored",
+  "why": "Resolves the config home from HOME alone, the defect `keyless disable` hit: it writes the switch under XDG_CONFIG_HOME and the engine reads ~/.config.",
+  "file": "keyless_hooks/paths.py",
+  "find": "    config_home = base(\"XDG_CONFIG_HOME\", \".config\")\n",
+  "replace": "    config_home = (os.path.join(home[0], \".config\"), home[1])\n"
+ },
+ {
+  "id": "M241-paths-relative-xdg-accepted",
+  "why": "Takes a relative XDG base, which resolves against whatever directory the reader stands in, so setup and a hook read two files.",
+  "file": "keyless_hooks/paths.py",
+  "find": "        if value is not None and value.startswith(\"/\"):\n",
+  "replace": "        if value is not None:\n"
+ },
+ {
+  "id": "M242-paths-claude-config-dir-ignored",
+  "why": "Drops CLAUDE_CONFIG_DIR, so the installer writes into ~/.claude while Claude Code reads the directory that variable names.",
+  "file": "keyless_hooks/paths.py",
+  "find": "    elif var(\"CLAUDE_CONFIG_DIR\") is not None:\n",
+  "replace": "    elif False:\n"
+ },
+ {
+  "id": "M243-paths-claude-config-dir-outranks-keyless",
+  "why": "Ranks Claude Code's variable above KEYLESS_CLAUDE_DIR, so a deliberate install location is overridden by the harness default.",
+  "file": "keyless_hooks/paths.py",
+  "find": "    elif var(\"KEYLESS_CLAUDE_DIR\") is not None:\n        claude_dir = (var(\"KEYLESS_CLAUDE_DIR\"), \"KEYLESS_CLAUDE_DIR\")\n    elif var(\"CLAUDE_CONFIG_DIR\") is not None:\n        claude_dir = (var(\"CLAUDE_CONFIG_DIR\"), \"CLAUDE_CONFIG_DIR\")\n",
+  "replace": "    elif var(\"CLAUDE_CONFIG_DIR\") is not None:\n        claude_dir = (var(\"CLAUDE_CONFIG_DIR\"), \"CLAUDE_CONFIG_DIR\")\n    elif var(\"KEYLESS_CLAUDE_DIR\") is not None:\n        claude_dir = (var(\"KEYLESS_CLAUDE_DIR\"), \"KEYLESS_CLAUDE_DIR\")\n"
+ },
+ {
+  "id": "M244-paths-empty-is-set",
+  "why": "Counts an empty variable as set, so `KEYLESS_HOOKS_CONFIG=` names a file called nothing and the rule disagrees with its Rust copy.",
+  "file": "keyless_hooks/paths.py",
+  "find": "        return value if value else None\n",
+  "replace": "        return value\n"
+ },
+ {
+  "id": "M245-config-reads-home-config-only",
+  "why": "Puts back the engine's own resolution of hooks.json, which read only ~/.config: the switch `keyless disable` writes under XDG_CONFIG_HOME is ignored.",
+  "file": "keyless_hooks/config.py",
+  "find": "    patch = _read(paths.path(\"hooks_config\"), errors)\n",
+  "replace": "    patch = _read(os.environ.get(\"KEYLESS_HOOKS_CONFIG\") or os.path.join(\n        os.path.expanduser(\"~\"), \".config\", \"keyless\", \"hooks.json\"), errors)\n"
+ },
+ {
+  "id": "M246-served-absent-names-is-failure",
+  "why": "Reads a daemon answer with no `names` field as a failure. keylessd writes none when it serves no name, so every name would be reported as unknown rather than not servable.",
+  "file": "keyless_hooks/served.py",
+  "find": "    names = reply.get(\"names\", [])\n",
+  "replace": "    names = reply.get(\"names\")\n"
  }
 ]

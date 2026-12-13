@@ -40,6 +40,8 @@ import os
 import socket
 import time
 
+from . import paths
+
 __all__ = ["SERVABLE", "NOT_SERVABLE", "UNKNOWN", "Served", "served", "classify",
            "advice_lines"]
 
@@ -61,12 +63,8 @@ _DEFAULT_SOCKET = "/usr/local/var/run/keyless/keylessd.sock"
 
 
 def _config_path():
-    override = os.environ.get("KEYLESS_CONFIG")
-    if override:
-        return override
-    base = os.environ.get("XDG_CONFIG_HOME") or os.path.join(
-        os.path.expanduser("~"), ".config")
-    return os.path.join(base, "keyless", "config.json")
+    """The config `keyless ls` reads, by the rule `paths.py` shares with it."""
+    return paths.path("config")
 
 
 def _load_config():
@@ -151,7 +149,10 @@ def _ask_daemon(socket_path):
         return None
     if not isinstance(reply, dict) or reply.get("status") != "info":
         return None
-    names = reply.get("names")
+    # `keylessd` writes no `names` field at all when it serves no name
+    # (`Reply::encode` skips an empty list), so an absent field is the empty
+    # answer, not a malformed one.
+    names = reply.get("names", [])
     if not isinstance(names, list):
         return None
     return frozenset(n for n in names if isinstance(n, str))

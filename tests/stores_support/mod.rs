@@ -208,6 +208,7 @@ pub fn doctor_report(dir: &Path, config: &str) -> (String, i32) {
             registry: &registry,
             audit: &audit,
             setup: None,
+            resolution: None,
             notes: &[],
             probe: false,
             // Fixed, not probed: these cases are about STORES, and a real
