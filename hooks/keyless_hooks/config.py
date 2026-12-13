@@ -7,7 +7,7 @@ particular vault as the one that must be used.
 
 Two files are read, later winning:
 
-    ~/.config/keyless/hooks.json          your machine
+    <config home>/keyless/hooks.json      your machine (see `paths.py`)
     <cwd>/.keyless-hooks.json             this project, committable
 
 Both are optional and both fail open. A config that will not parse leaves the
@@ -17,6 +17,8 @@ takes down the tool call that happened to be running when it was saved.
 
 import json
 import os
+
+from . import paths
 
 __all__ = ["load", "Config"]
 
@@ -438,10 +440,8 @@ def _read(path, errors):
 def load(cwd=""):
     """Defaults, then the user file, then the project file. Never raises."""
     errors = []
-    home = os.path.expanduser("~")
-    user_path = os.environ.get("KEYLESS_HOOKS_CONFIG") or os.path.join(
-        home, ".config", "keyless", "hooks.json")
-    patch = _read(user_path, errors)
+    # The file `keyless disable` writes, by the one rule both engines share.
+    patch = _read(paths.path("hooks_config"), errors)
     if cwd and os.path.isdir(cwd):
         patch2 = _read(os.path.join(cwd, ".keyless-hooks.json"), errors)
         # Whether the pack runs at all, or only records what it would have

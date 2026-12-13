@@ -8,8 +8,6 @@ use std::path::{Path, PathBuf};
 
 use serde::{Deserialize, Deserializer, Serialize};
 
-use crate::NAME;
-
 /// The calling user's home directory, or `None` when `HOME` says nothing.
 ///
 /// **The only place in this crate that reads `HOME`.** Two callers want
@@ -203,6 +201,10 @@ impl std::fmt::Display for ConfigPath {
     }
 }
 
+pub mod resolve;
+
+pub use resolve::{Located, Resolution};
+
 /// Resolved filesystem locations for one invocation.
 #[derive(Debug, Clone)]
 pub struct Paths {
@@ -213,37 +215,15 @@ pub struct Paths {
 }
 
 impl Paths {
-    /// Resolve from the environment, following XDG with a `~/.config` fallback.
+    /// Resolve from the environment, by the one rule in [`resolve`].
     ///
-    /// Overrides, highest precedence first:
-    /// `KEYLESS_CONFIG` / `KEYLESS_AUDIT` (exact file paths), then
-    /// `XDG_CONFIG_HOME` / `XDG_STATE_HOME`, then `$HOME`.
-    ///
-    /// Never fails. A machine with no `HOME` gets paths under the current
-    /// directory, because refusing to resolve a path would mean refusing to
-    /// run a command, and that is the one thing this tool must never do.
+    /// Never fails. A machine with no home directory gets paths under the
+    /// current directory, because refusing to resolve a path would mean
+    /// refusing to run a command, and that is the one thing this tool must
+    /// never do.
     #[must_use]
     pub fn discover() -> Self {
-        let prefix = NAME.to_uppercase();
-        let home = env::var_os("HOME").map_or_else(|| PathBuf::from("."), PathBuf::from);
-
-        let config = env::var_os(format!("{prefix}_CONFIG"))
-            .map(PathBuf::from)
-            .unwrap_or_else(|| {
-                dir_from_env("XDG_CONFIG_HOME", home.join(".config"))
-                    .join(NAME)
-                    .join("config.json")
-            });
-
-        let audit = env::var_os(format!("{prefix}_AUDIT"))
-            .map(PathBuf::from)
-            .unwrap_or_else(|| {
-                dir_from_env("XDG_STATE_HOME", home.join(".local").join("state"))
-                    .join(NAME)
-                    .join("audit.jsonl")
-            });
-
-        Paths { config, audit }
+        Self::from(&Resolution::discover(None))
     }
 
     /// Both files under one directory. Used by tests and by anyone who wants a
@@ -257,20 +237,29 @@ impl Paths {
     }
 }
 
-/// The three paths setup writes that are not the config and not the audit log.
+impl From<&Resolution> for Paths {
+    fn from(resolved: &Resolution) -> Self {
+        Paths {
+            config: resolved.config.path.clone(),
+            audit: resolved.audit.path.clone(),
+        }
+    }
+}
+
+/// The paths setup writes that are not the config and not the audit log.
 ///
-/// Separate from [`Paths`] rather than three more fields on it, because every
-/// verb takes `Paths` and only three of them have any business knowing these
+/// Separate from [`Paths`] rather than more fields on it, because every verb
+/// takes `Paths` and only the setup family has any business knowing these
 /// exist. The split is also what keeps `run` unable to reach the receipt.
 #[derive(Debug, Clone)]
 pub struct SetupPaths {
     /// What setup created, so uninstall can remove exactly that and no more.
     pub receipt: PathBuf,
-    /// The hook pack's own config — where the guards are switched off.
+    /// The hook engines' own config, where the guards are switched off.
     ///
-    /// The same file `hooks/keyless_hooks/config.py` reads, resolved the same
-    /// way. Two resolvers that disagree would put the off switch in a file
-    /// nothing reads, which is the failure a kill switch may not have.
+    /// Both engines read this file through the same rule, [`resolve`], and the
+    /// Python engine through its copy held to the same table; a switch in a
+    /// file no engine reads is the failure a kill switch may not have.
     pub hooks_config: PathBuf,
     /// The agent harness's configuration directory. May not exist, and an
     /// absent one is a normal machine rather than a fault.
@@ -278,46 +267,13 @@ pub struct SetupPaths {
 }
 
 impl SetupPaths {
-    /// Resolve from the environment.
-    ///
-    /// Overrides, highest precedence first: `KEYLESS_RECEIPT`,
-    /// `KEYLESS_HOOKS_CONFIG` and `KEYLESS_CLAUDE_DIR`; then `XDG_STATE_HOME` /
-    /// `XDG_CONFIG_HOME`; then `$HOME`.
-    ///
-    /// **The agent directory is `~/.claude` and the override is one of ours.**
-    /// The harness's own documented location is that path; whether it reads an
-    /// environment variable of its own to move it is not established, so
-    /// nothing here claims it does. A machine that keeps its settings somewhere
-    /// else says so with `--claude-dir` or `KEYLESS_CLAUDE_DIR`, and every
-    /// report prints the resolved file — an install into a settings file the
-    /// harness never opens would report success and guard nothing, so the path
-    /// is named on screen rather than assumed.
+    /// Resolve from the environment, by the one rule in [`resolve`]: the agent
+    /// directory is `KEYLESS_CLAUDE_DIR`, then Claude Code's own
+    /// `CLAUDE_CONFIG_DIR`, then `~/.claude`. `--claude-dir` goes through
+    /// [`Resolution::discover`] instead, which ranks it above both.
     #[must_use]
     pub fn discover() -> Self {
-        let prefix = NAME.to_uppercase();
-        let home = env::var_os("HOME").map_or_else(|| PathBuf::from("."), PathBuf::from);
-
-        let receipt = env::var_os(format!("{prefix}_RECEIPT"))
-            .map(PathBuf::from)
-            .unwrap_or_else(|| {
-                dir_from_env("XDG_STATE_HOME", home.join(".local").join("state"))
-                    .join(NAME)
-                    .join("setup-receipt.json")
-            });
-
-        let hooks_config = env::var_os(format!("{prefix}_HOOKS_CONFIG"))
-            .map(PathBuf::from)
-            .unwrap_or_else(|| {
-                dir_from_env("XDG_CONFIG_HOME", home.join(".config"))
-                    .join(NAME)
-                    .join("hooks.json")
-            });
-
-        SetupPaths {
-            receipt,
-            hooks_config,
-            claude_dir: dir_from_env(&format!("{prefix}_CLAUDE_DIR"), home.join(".claude")),
-        }
+        Self::from(&Resolution::discover(None))
     }
 
     /// Every setup path under one directory. Used by tests and by anyone who
@@ -338,10 +294,13 @@ impl SetupPaths {
     }
 }
 
-fn dir_from_env(var: &str, fallback: PathBuf) -> PathBuf {
-    match env::var_os(var) {
-        Some(value) if !value.is_empty() => PathBuf::from(value),
-        _ => fallback,
+impl From<&Resolution> for SetupPaths {
+    fn from(resolved: &Resolution) -> Self {
+        SetupPaths {
+            receipt: resolved.receipt.path.clone(),
+            hooks_config: resolved.hooks_config.path.clone(),
+            claude_dir: resolved.claude_dir.path.clone(),
+        }
     }
 }
 

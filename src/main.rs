@@ -78,6 +78,8 @@ fn dispatch() -> i32 {
     let cli = Cli::parse();
 
     let mut paths = Paths::discover();
+    // Which paths a flag replaced, for `doctor`'s PATHS section.
+    let (config_flag, audit_flag) = (cli.config.is_some(), cli.audit.is_some());
     if let Some(path) = cli.config {
         paths.config = path;
     }
@@ -281,6 +283,19 @@ fn dispatch() -> i32 {
                 .chain(built.notes.iter())
                 .cloned()
                 .collect::<Vec<_>>();
+            let mut resolved = switch::resolution(&args.scope);
+            if config_flag {
+                resolved.config = keyless::paths::Located {
+                    path: paths.config.clone(),
+                    source: "--config".to_owned(),
+                };
+            }
+            if audit_flag {
+                resolved.audit = keyless::paths::Located {
+                    path: paths.audit.clone(),
+                    source: "--audit".to_owned(),
+                };
+            }
             let request = DoctorRequest {
                 paths: &paths,
                 load: &load,
@@ -289,6 +304,7 @@ fn dispatch() -> i32 {
                 // The guards row is a top-level fact about this machine, so the
                 // one caller a person actually types always supplies it.
                 setup: Some(&setup_paths(&args.scope)),
+                resolution: Some(&resolved),
                 // Both channels: `doctor` is exactly the place the routine
                 // consequences of a configuration are worth spelling out.
                 notes: &notes,

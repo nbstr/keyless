@@ -91,6 +91,20 @@ pending, never agreement: each run prints the pending count per check id and the
 pending total, and the switch to the Rust engine waits for that total to reach
 zero.
 
+The ported path modules — `secretpaths`, `targets`, `scriptpaths` and `served`,
+on `src/hook/pyos/`, Python's own path, `fnmatch` and `glob` semantics — are held
+to the Python modules call by call in `tests/hook_paths.rs`: the Python engine
+runs every corpus case with those modules wrapped (`tests/hook_paths/pyside.py`),
+and every call it made is replayed through the port in the same tree and
+compared whole; a fixed-seed walk adds generated calls against a fixture tree,
+and a stand-in `keylessd` covers the daemon lookup. Each run prints its count per
+function. `python3 -I tests/hook_paths/mutate.py` breaks each rule of the port
+and of the path resolver in a scratch copy and requires its test to fail.
+
+Where keyless keeps its files is one rule, `src/paths/resolve.rs`, written again
+in `hooks/keyless_hooks/paths.py` for the Python engine; both are held to the
+table in `hooks/tests/paths_resolver.json`.
+
 The Rust hook engine (`src/hook/`, `keyless hook <event> --agent <agent>`) is
 tested in three places. Its rules run in process against test-only checks, in
 the `*_tests.rs` files beside each module. Its process boundary runs in

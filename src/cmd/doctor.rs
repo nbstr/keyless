@@ -81,6 +81,7 @@
 mod build;
 mod hooks;
 mod names;
+mod paths;
 mod stores;
 
 use std::io::{self, Write};
@@ -96,6 +97,7 @@ use self::build::report_build;
 pub use self::hooks::HookEnv;
 use self::hooks::report_hooks;
 use self::names::report_names;
+use self::paths::report_paths;
 use self::stores::{report_stores, store_rows};
 use super::status::{Mark, Style, action, heading, note, row};
 
@@ -120,6 +122,10 @@ pub struct DoctorRequest<'a> {
     /// A caller with no opinion about setup is asking about stores and names,
     /// and inventing a guards row for it would be a claim nobody made.
     pub setup: Option<&'a crate::paths::SetupPaths>,
+    /// Every path by the one rule, and what chose each, for the PATHS section.
+    ///
+    /// `None` skips the section, for the reason `setup` can be `None`.
+    pub resolution: Option<&'a crate::paths::Resolution>,
     /// How the registry was assembled, for someone who came to ask.
     pub notes: &'a [String],
     /// Also ask each declared name whether it resolves. READS each credential.
@@ -168,6 +174,7 @@ pub fn doctor(request: &DoctorRequest<'_>, out: &mut dyn Write) -> io::Result<i3
         registry,
         audit,
         setup,
+        resolution,
         notes,
         probe,
         freshness,
@@ -183,6 +190,9 @@ pub fn doctor(request: &DoctorRequest<'_>, out: &mut dyn Write) -> io::Result<i3
         // Every Python registration, beside the switch: a script that has gone
         // refuses every tool call, so it is red at the top, not a footnote.
         problems += report_hooks(&setup.settings(), hook_env, style, out)?;
+    }
+    if let Some(resolved) = resolution {
+        report_paths(resolved, style, out)?;
     }
     problems += report_build(freshness, checkout, style, out)?;
 
@@ -636,6 +646,7 @@ mod tests {
                 registry,
                 audit,
                 setup: None,
+                resolution: None,
                 notes,
                 probe,
                 freshness,
@@ -1129,6 +1140,7 @@ mod tests {
                 registry: &registry,
                 audit,
                 setup: Some(setup),
+                resolution: None,
                 notes: &[],
                 probe: false,
                 freshness: &Freshness::Current,
