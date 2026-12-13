@@ -32,10 +32,11 @@
 //! daemon was too slow to reach is `tests/attestation_liveness.rs`; the audit
 //! log's tamper-evidence is `tests/audit_chain.rs`.
 
-// A plain comment and NOT a `//!` one, which is the difference between a marker
-// and a marker nobody harvests: the debt ledger strips a language's line-comment
-// prefix before it looks for the word, so `//` off `//! debt:` leaves `! debt:`
-// and matches nothing.
+// A plain comment and NOT a `//!` or `///` one, because rustc refuses a doc
+// comment in this position: an inner `//!` after an item is E0753, `expected
+// outer doc comment`, and a trailing `///` is `expected item after doc
+// comment`. The harvester reads `///`, `//!` and `//` alike, so the constraint
+// here is the compiler's.
 //
 // debt: this file is ONE responsibility — which peer the daemon will serve, and
 //       why — and its size is the BREADTH of the ways that one decision can be
