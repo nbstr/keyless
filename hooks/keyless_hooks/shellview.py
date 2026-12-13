@@ -19,7 +19,11 @@ the other sees `.env` with no idea what touches it. It takes both.
 
 import re
 
+from .arithmetic import arithmetic_end as _arithmetic_end
+from .heredoc_lex import HEREDOC_OPEN, Heredoc, heredocs
 from .languages import runs_inline_code
+from .wrappers import (AMBIGUOUS, FLAG, GRAMMAR, OPTIONAL, STRING, UNKNOWN, VALUE,
+                       WRAPPERS)
 
 __all__ = [
     "strip_quoted", "strip_heredocs", "heredocs", "Heredoc", "stripped",
@@ -27,19 +31,11 @@ __all__ = [
     "candidate_operands", "file_operands", "file_operands_spanned",
     "expand_local_assignments",
     "interpreter_payloads", "rest_after_head", "first_positional",
-    "positional_span", "delegated_head",
+    "positional_span", "delegated_head", "delegated_heads", "head_readings",
+    "option_values", "wrapper_command_strings", "Reading", "HEREDOC_OPEN",
     "flatten_substitutions", "substitution_payloads", "substitution_spans",
     "assignment_split", "is_wrapper", "unquote", "tokens",
 ]
-
-# Wrapper words that TAKE a command as their argument. The head of
-# `sudo -u x env FOO=1 timeout 5 cat f` is `cat`, not `sudo`. Absorbing these is
-# what stops every gate in the pack being walked past by one prefix word.
-_WRAPPERS = frozenset([
-    "sudo", "doas", "env", "nohup", "time", "timeout", "nice", "ionice",
-    "stdbuf", "command", "builtin", "exec", "xargs", "setsid", "caffeinate",
-    "script", "watch", "unbuffer",
-])
 
 # Shell keywords after which a COMMAND begins. Omitting these is the classic
 # hole: `for f in *; do cat .env; done` puts the real verb after `do`.
@@ -62,8 +58,6 @@ _REDIRECT_TOKEN = re.compile(r"^\d*(?:>>|>&|>\||&>>|&>|>|<<<|<<|<&|<)")
 # Deliberately one quantifier over one class: no adjacent quantifiers over
 # overlapping sets, so there is no backtracking cliff on a long command.
 _OPERAND = re.compile(r"[A-Za-z0-9_.~$@{}\[\]*?/+:=-]+")
-
-_HEREDOC_OPEN = re.compile(r"<<-?\s*(['\"]?)([A-Za-z_][A-Za-z0-9_]*)\1")
 
 
 def strip_quoted(cmd):
@@ -106,6 +100,21 @@ def strip_quoted(cmd):
                 out[i + 1] = " "
             i += 2
             continue
+        if c == "$" and i + 1 < n and cmd[i + 1] == "'":
+            # ANSI-C quoting, where a backslash DOES escape: `$'\''` is one quote
+            # character and the string is closed. Read as '…', the `'` after the
+            # backslash closed it early, the next `'` opened a string the shell
+            # never sees, and the commands after it were blanked out of every
+            # act-detecting view — `echo $'\''; <verb>; echo ''` ran unseen.
+            j = i + 2
+            while j < n and cmd[j] != "'":
+                out[j] = " "
+                if cmd[j] == "\\" and j + 1 < n:
+                    out[j + 1] = " "
+                    j += 1
+                j += 1
+            i = j + 1
+            continue
         if c in ("'", '"'):
             quote = c
             j = i + 1
@@ -124,67 +133,6 @@ def strip_quoted(cmd):
             continue
         i += 1
     return "".join(out)
-
-
-class Heredoc(object):
-    """One here-document: its delimiter, how it was opened, and its body.
-
-    `opener` is the whole LINE that opened it, unblanked, so a caller can ask
-    what the heredoc is being fed to and where its output goes. `quoted` records
-    whether the delimiter was quoted, which decides whether the shell expands the
-    body before it lands.
-    """
-
-    __slots__ = ("tag", "quoted", "opener", "body", "spans")
-
-    def __init__(self, tag, quoted, opener, body, spans):
-        self.tag = tag
-        self.quoted = quoted
-        self.opener = opener
-        self.body = body
-        self.spans = spans
-
-    def __repr__(self):
-        return "Heredoc(%s, quoted=%r, %d body lines)" % (self.tag, self.quoted,
-                                                          len(self.spans))
-
-
-def heredocs(cmd):
-    """Every here-document in the command, in the order they open.
-
-    ONE walk, shared with `strip_heredocs`. The bodies a check may READ and the
-    bodies every other check must NOT read have to be the same set, or a body
-    becomes visible to an act-detection trigger by accident — which is the exact
-    failure blanking exists to prevent.
-
-    An UNTERMINATED heredoc is reported with the body it accumulated. It is still
-    a body: the tool call carries the text whether or not the delimiter arrived.
-    """
-    if not cmd or "<<" not in cmd:
-        return []
-    found = []
-    lines = cmd.split("\n")
-    pos = 0
-    pending = []          # [Heredoc], in the order the shell will read them
-    for line in lines:
-        line_start = pos
-        pos += len(line) + 1
-        if pending:
-            current = pending[0]
-            if line.strip() == current.tag:
-                pending.pop(0)
-            else:
-                end = min(line_start + len(line), len(cmd))
-                current.spans.append((line_start, end))
-                current.body.append(line)
-            continue
-        for m in _HEREDOC_OPEN.finditer(line):
-            doc = Heredoc(m.group(2), bool(m.group(1)), line, [], [])
-            pending.append(doc)
-            found.append(doc)
-    for doc in found:
-        doc.body = "\n".join(doc.body)
-    return found
 
 
 def strip_heredocs(cmd):
@@ -299,10 +247,32 @@ def statement_spans(cmd):
                 if slice_.count(last) > slice_.count(opener):
                     end -= 1
                     continue
+            # A trailing opener — `echo $(` of `echo $(env)` — stays: it is
+            # how `statement_writes` knows the NEXT statement is the body of a
+            # substitution this one redirects onto, `> $(…)`.
             break
         if start < end and cmd[start:end].strip():
             spans.append((start, end))
+            spans.extend(_alternate_spans(cmd, start, end))
     return spans
+
+
+def _alternate_spans(cmd, start, end):
+    """The other readings of one statement's head, as statements of their own.
+
+    `sudo --frobnicate x op read …` is headed `x` on its primary reading and `op`
+    on the reading where the unknown option took `x` as its value. The second
+    becomes the statement `op read …`, a suffix of the first, so every check that
+    walks statements judges it with no check having to know readings exist.
+    """
+    text = strip_heredocs(cmd[start:end])
+    readings = _head_walk(text).readings
+    primary = readings[0].start
+    out = []
+    for r in readings[1:]:
+        if r.name and r.start != primary and (start + r.start, end) not in out:
+            out.append((start + r.start, end))
+    return out
 
 
 def statements(cmd):
@@ -337,6 +307,13 @@ def words(text):
             c = text[i]
             if c == "\\":
                 i += 2
+                continue
+            if c == "$" and i + 1 < n and text[i + 1] == "'":
+                # ANSI-C quoting: a backslash escapes, see `strip_quoted`.
+                i += 2
+                while i < n and text[i] != "'":
+                    i += 2 if text[i] == "\\" else 1
+                i += 1
                 continue
             if c in ("'", '"'):
                 quote = c
@@ -419,7 +396,7 @@ def is_wrapper(name):
     assignment sits AFTER `env` and before the real head, so a walk that treats
     `env` as the command reads `FOO=1` as an argument and stops looking.
     """
-    return name in _WRAPPERS
+    return name in WRAPPERS
 
 
 # A wrapper's own positional argument: `timeout 5 cmd`, `nice 10 cmd`,
@@ -427,10 +404,6 @@ def is_wrapper(name):
 # every check that looks up a binary name misses — measured, `timeout 5 op read`
 # walked past the vault gate while the bare form was blocked.
 _WRAPPER_ARG = re.compile(r"^\d+(?:\.\d+)?[smhd]?$")
-
-# `script`'s flag naming the command to run: util-linux `-c`, clustered as
-# `-qc`, or `--command`. BSD `script` takes the command as trailing words.
-_SCRIPT_COMMAND_FLAG = re.compile(r"^(?:--command|-[A-Za-z]*c)$")
 
 
 # Programs that run a child command given after a subcommand and a `--`:
@@ -457,51 +430,147 @@ def _runner_separator(stmt, spans, index, name):
     return -1
 
 
-def _walk_head(stmt):
-    """(name, end_offset, last_wrapper) — the shared head walk.
+class Reading(object):
+    """One way the shell can read a statement's head.
 
-    `last_wrapper` matters because a wrapper word standing alone IS a command:
-    `env` on its own dumps the environment, while `env FOO=1 cmd` runs `cmd`.
-    A caller that needs to tell those apart cannot use the absorbed answer.
+    `name`/`start`/`end` are the command word, or ("", -1, -1) when nothing
+    follows the wrappers. `last_wrapper` is (name, end) of the last wrapper word,
+    which IS the command when it stands alone: `env` dumps the environment.
+    `wrapped_at` is the offset of the first wrapper word, or -1.
     """
-    last_wrapper = ("", -1)
-    skip_next = False
-    script_file = False
-    runner_until = -1
-    spans = list(words(stmt))
-    for index, (start, end) in enumerate(spans):
-        tok = stmt[start:end]
-        if not tok:
+
+    __slots__ = ("name", "start", "end", "last_wrapper", "wrapped_at")
+
+    def __init__(self, name, start, end, last_wrapper, wrapped_at):
+        self.name = name
+        self.start = start
+        self.end = end
+        self.last_wrapper = last_wrapper
+        self.wrapped_at = wrapped_at
+
+    def __repr__(self):
+        return "Reading(%r@%d, wrapper=%r)" % (self.name, self.start, self.last_wrapper)
+
+
+class _Walk(object):
+    """Everything one head walk learns, across all of its readings.
+
+    `strings` are (start, end, joined) spans of command-string option values;
+    `values` the offsets of words consumed as an option's value or a wrapper's
+    positional, which are never the command.
+    """
+
+    __slots__ = ("stmt", "spans", "readings", "seen", "stack", "strings", "values")
+
+    def __init__(self, stmt):
+        self.stmt = stmt
+        self.spans = list(words(stmt))
+        self.readings = []
+        self.seen = set()
+        self.stack = []
+        self.strings = []
+        self.values = set()
+
+
+# State of one reading: (word index, wrapper, options open, positionals left,
+# pending, last_wrapper, wrapped_at, runner_until). `pending` is what the next
+# word is: None, "value", "string" or "redirect".
+_START = (0, None, False, 0, None, ("", -1), -1, -1)
+
+
+def _head_walk(stmt):
+    """Every reading of the statement's head, the primary one first.
+
+    The primary reading takes each option the way the old walk did: a known
+    option by its grammar, an unknown one as a flag. Wherever the grammar cannot
+    decide — an option `wrappers` does not know, one that takes a value in one
+    variant and none in another, a positional that is not shaped like one — the
+    OTHER reading is walked too, so `sudo --frobnicate x <verb>` yields both `x`
+    and `<verb>` as candidate heads and every check judges both. That is the
+    fail-closed direction: a wrong extra candidate costs a refusal on a spelling
+    nobody types, a missing one is a bypass.
+
+    States are deduplicated, so the readings stay linear in the statement's
+    length however many ambiguous options it carries.
+    """
+    walk = _Walk(stmt)
+    walk.stack.append(_START)
+    while walk.stack:
+        state = walk.stack.pop()
+        if state in walk.seen:
             continue
-        if index <= runner_until:
+        walk.seen.add(state)
+        walk.readings.append(_advance(walk, state))
+    return walk
+
+
+def _fork(walk, state):
+    if state not in walk.seen:
+        walk.stack.append(state)
+
+
+def _advance(walk, state):
+    """Run one reading from `state` to its head, forking where it must."""
+    stmt, spans = walk.stmt, walk.spans
+    i, g, opts, pos, pend, last, wrapped_at, runner_until = state
+    while i < len(spans):
+        start, end = spans[i]
+        tok = stmt[start:end]
+        index = i
+        i += 1
+        if not tok or index <= runner_until:
             # Inside `cq run … --`: its own flags and the separator.
             continue
-        if skip_next:
-            # The operand of a bare redirect operator. Without this, the head of
-            # `env > /tmp/e` is `e` — the redirect's TARGET read as the command —
-            # and the gate on `env` goes silent on the one spelling that captures
-            # every value to disk.
-            skip_next = False
+        if pend is not None:
+            # The operand of a bare redirect operator, or an option's value.
+            # Without the first, the head of `env > /tmp/e` is `e` — the
+            # redirect's TARGET read as the command.
+            if pend != "redirect":
+                walk.values.add(start)
+                if pend == "string":
+                    walk.strings.append((start, end, False))
+            pend = None
             continue
         if _REDIRECT_TOKEN.match(tok):
             if not tok.strip("<>&|0123456789"):
-                skip_next = True
+                pend = "redirect"
             continue
         if _ASSIGN_PREFIX.match(tok):
             continue
-        if tok.startswith("-"):
-            # A flag belonging to a wrapper already absorbed. A statement that
-            # starts with a flag has no head we can name.
-            if last_wrapper[0] == "script" and _SCRIPT_COMMAND_FLAG.match(tok):
-                # util-linux `script -c "cmd" file`: the command is a string,
-                # which `interpreter_payloads` hands back to be scanned whole.
-                skip_next = True
+        if last[1] >= 0 and assignment_split(tok, declared=True):
+            # After a wrapper the word is an ARGUMENT, and `env` and `sudo`
+            # parse `NAME=value` out of it after quote removal: in
+            # `env "TOKEN=x" cmd` the command is `cmd`, not `TOKEN=x`.
             continue
-        if script_file:
-            # `script [-q] FILE [command …]` — the first positional is the file
-            # the session is logged to, never the command. Read as the head,
-            # `script -q /dev/null op read …` was a statement headed `null`.
-            script_file = False
+        gram = GRAMMAR.get(g) if g else None
+        if tok.startswith("-"):
+            if gram is None or not opts:
+                # A flag of a statement that starts with one, or a word after a
+                # wrapper's options ended: no head we can name.
+                continue
+            if tok == "--":
+                opts = False
+                continue
+            if tok == "-":
+                continue
+            fork = (i, g, opts, pos, "value", last, wrapped_at, runner_until)
+            if tok.startswith("--"):
+                pend, pos = _long_option(walk, gram, tok, start, fork, pos)
+            else:
+                pend, pos = _short_option(walk, gram, tok, start, end, state_at=(
+                    i, g, opts, pos, last, wrapped_at, runner_until))
+            continue
+        if gram is not None and pos > 0:
+            # `timeout DURATION`, `chroot NEWROOT`, `flock FILE`, `su LOGIN`,
+            # `script FILE` — read as the head, `script -q /dev/null op read …`
+            # was a statement headed `null`.
+            if gram.shape and not re.match(gram.shape, unquote(tok)):
+                _fork(walk, (index, g, False, 0, None, last, wrapped_at, runner_until))
+            walk.values.add(start)
+            pos -= 1
+            # A wrapper reading a command string after its positional keeps its
+            # options open for it: `flock FILE -c CMD`, `su LOGIN -c CMD`.
+            opts = gram.strings_after
             continue
         name = unquote(tok)
         # A line continuation is deleted before the shell tokenizes, so it joins
@@ -516,50 +585,122 @@ def _walk_head(stmt):
             name = name.rsplit("/", 1)[-1]
         if not name:
             continue
-        if last_wrapper[1] >= 0 and _WRAPPER_ARG.match(name):
+        if last[1] >= 0 and _WRAPPER_ARG.match(name):
             continue
-        if name in _WRAPPERS:
-            last_wrapper = (name, end)
-            script_file = name == "script"
+        if gram is not None and gram.args_are_string:
+            # `watch` joins its words and hands them to `sh -c`.
+            walk.strings.append((start, len(stmt), True))
+        if name in WRAPPERS:
+            last = (name, end)
+            g = name
+            opts = True
+            pos = GRAMMAR[name].positionals
+            if wrapped_at < 0:
+                wrapped_at = start
             continue
         separator = _runner_separator(stmt, spans, index, name)
         if separator >= 0:
             runner_until = separator
-            last_wrapper = (name, spans[separator][1])
+            last = (name, spans[separator][1])
+            g = None
             continue
-        return name, end, last_wrapper
-    return "", -1, last_wrapper
+        return Reading(name, start, end, last, wrapped_at)
+    return Reading("", -1, -1, last, wrapped_at)
 
 
-def _script_command(stmt):
-    """The command string a statement hands `script -c`, or "" for none."""
-    past_script = False
-    take = False
-    for start, end in words(stmt):
-        tok = stmt[start:end]
-        if take:
-            return unquote(tok)
-        if not past_script:
-            name = unquote(tok).rsplit("/", 1)[-1]
-            if name == "script":
-                past_script = True
-            elif not (_ASSIGN_PREFIX.match(tok) or tok.startswith("-")
-                      or name in _WRAPPERS or _WRAPPER_ARG.match(name)):
-                return ""
+def _long_option(walk, gram, tok, start, fork, pos):
+    """(pending, positionals) after a `--long` option."""
+    name, eq, _value = tok[2:].partition("=")
+    kind = gram.long.get(name, UNKNOWN)
+    if eq:
+        # `--opt=value` carries its own value, known option or not.
+        if kind == STRING:
+            walk.strings.append((start + 3 + len(name), start + len(tok), False))
+        return None, pos
+    if kind == VALUE:
+        return "value", pos
+    if kind == STRING:
+        return "string", pos
+    if kind in (UNKNOWN, AMBIGUOUS):
+        _fork(walk, fork)
+    return None, pos
+
+
+def _short_option(walk, gram, tok, start, end, state_at):
+    """(pending, positionals) after a `-abc` cluster, forking at each letter the
+    grammar cannot decide."""
+    i, g, opts, pos, last, wrapped_at, runner_until = state_at
+    body = tok[1:]
+    if gram.numeric_option and body.isdigit():
+        # `nice -5 cmd`, the historical spelling of `-n 5`.
+        return None, pos
+    for k, letter in enumerate(body):
+        kind = gram.short.get(letter, UNKNOWN)
+        if letter in gram.drops_positional:
+            pos = 0
+        rest = body[k + 1:]
+        if kind == FLAG:
             continue
-        if tok.startswith("--command="):
-            return unquote(tok[len("--command="):])
-        if _SCRIPT_COMMAND_FLAG.match(tok):
-            take = True
-    return ""
+        if kind == OPTIONAL:
+            # A value only when attached, and the rest of the cluster is it.
+            return None, pos
+        if kind in (VALUE, STRING):
+            if not rest:
+                return ("string" if kind == STRING else "value"), pos
+            if kind == STRING:
+                walk.strings.append((start + 2 + k, end, False))
+            return None, pos
+        # UNKNOWN or AMBIGUOUS: also read it as taking a value — the rest of
+        # the cluster when there is one, the next word when there is not.
+        _fork(walk, (i, g, opts, pos, None if rest else "value", last,
+                     wrapped_at, runner_until))
+    return None, pos
+
+
+def _walk_head(stmt):
+    """(name, end_offset, last_wrapper) — the primary reading of the head walk."""
+    r = _head_walk(stmt).readings[0]
+    return r.name, r.end, r.last_wrapper
+
+
+def head_readings(stmt):
+    """Every `Reading` of the statement's head, the primary one first."""
+    if not stmt or not stmt.strip():
+        return []
+    return _head_walk(stmt).readings
+
+
+def option_values(stmt):
+    """Offsets of the words a wrapper consumes as an option's VALUE or as its own
+    positional, in any reading. `env -u NAME` prints the environment: `NAME` is
+    `-u`'s value, not an argument that makes the dump something else."""
+    if not stmt or not stmt.strip():
+        return set()
+    return _head_walk(stmt).values
+
+
+def wrapper_command_strings(stmt):
+    """The command lines a statement hands a wrapper as a STRING — `script -c`,
+    `su -c`, `runuser -c`, `flock -c`, `env -S`, and `watch`'s joined words."""
+    if not stmt or not stmt.strip():
+        return []
+    out = []
+    for start, end, joined in _head_walk(stmt).strings:
+        text = stmt[start:end]
+        out.append(" ".join(tokens(text)) if joined else unquote(text))
+    return out
 
 
 def head_of(stmt):
     """The command name a statement actually invokes, or "" when undecidable.
 
-    Assignment prefixes, wrapper words, wrapper flags, wrapper positional
-    arguments and redirections are absorbed. A leading path and a leading
-    backslash are stripped, so `/usr/bin/cat`, `\\cat` and `cat` are one name.
+    Assignment prefixes, wrapper words, wrapper options and their values,
+    wrapper positional arguments and redirections are absorbed. A leading path
+    and a leading backslash are stripped, so `/usr/bin/cat`, `\\cat` and `cat`
+    are one name.
+
+    This is the PRIMARY reading. The others reach every check as statements of
+    their own — see `statement_spans`.
 
     "" means "I could not tell", never "it is safe" — every caller treats it as
     no opinion about the head and falls back to the operand evidence.
@@ -577,13 +718,21 @@ def head_or_wrapper(stmt):
     is also the wrong answer, because `sudo env printenv` runs `printenv`. This
     absorbs everything and then falls back to the last wrapper only when nothing
     followed it.
+
+    When ANY reading leaves the wrapper standing alone, that is the answer:
+    `env --frobnicate NAME` either runs `NAME` or dumps the environment, and the
+    check asking this question is the one that has to see the dump.
     """
     if not stmt or not stmt.strip():
         return "", -1
-    name, end, last_wrapper = _walk_head(stmt)
-    if name:
-        return name, end
-    return last_wrapper
+    readings = _head_walk(stmt).readings
+    for r in readings:
+        if not r.name and r.last_wrapper[0]:
+            return r.last_wrapper
+    r = readings[0]
+    if r.name:
+        return r.name, r.end
+    return r.last_wrapper
 
 
 def candidate_operands(text):
@@ -727,39 +876,6 @@ def substitution_payloads(cmd, depth=2):
     return out
 
 
-def _arithmetic_end(text, i):
-    """The offset just past a `$(( … ))` expansion or a `(( … ))` arithmetic
-    command starting at `i`, or 0. Neither contains a command.
-
-    Bash reads `$((` as arithmetic when the parenthesis it opens at `((` closes as
-    a `))` pair. When it does not — `$((cmd) arg)`, a subshell inside a command
-    substitution — bash falls back to a command substitution, and so does this:
-    only a genuine `))` close is skipped, so `$((op read x) )` stays a command.
-    An unterminated `$((` is left to the substitution scan too, which is the
-    direction that reads MORE as a command, never less.
-    """
-    if text.startswith("$((", i):
-        j = i + 3
-    elif text.startswith("((", i):
-        j = i + 2
-    else:
-        return 0
-    depth = 2
-    n = len(text)
-    while j < n:
-        c = text[j]
-        if c == "(":
-            depth += 1
-        elif c == ")":
-            depth -= 1
-            if depth == 1:
-                # The inner `(` of `$((` just closed. Arithmetic only if the
-                # outer one closes immediately after it.
-                return j + 2 if j + 1 < n and text[j + 1] == ")" else 0
-        j += 1
-    return 0
-
-
 def _arithmetic_mask(text):
     """Offsets of `text` inside arithmetic — `$(( … ))` or `(( … ))`, delimiters
     included. None of them can begin a command.
@@ -844,11 +960,12 @@ def interpreter_payloads(cmd, interpreters, depth=2):
     if not cmd or depth <= 0:
         return out
     for stmt in statements(cmd):
-        scripted = _script_command(stmt)
-        if scripted.strip():
-            out.append(scripted)
-            out.extend(interpreter_payloads(scripted, interpreters, depth - 1))
-            continue
+        # `script -c`, `su -c`, `flock -c`, `env -S`, `watch`: a wrapper handed
+        # its command as a STRING. It is a command line whatever the head is.
+        for scripted in wrapper_command_strings(stmt):
+            if scripted.strip():
+                out.append(scripted)
+                out.extend(interpreter_payloads(scripted, interpreters, depth - 1))
         head = head_of(stmt)
         if head not in interpreters:
             continue
@@ -930,8 +1047,8 @@ def positional_span(stmt, index=0):
 _DELEGATING_OPERANDS = frozenset(["-exec", "-execdir", "-ok", "-okdir"])
 
 
-def delegated_head(stmt):
-    """The program a statement hands its own matches to, or "".
+def delegated_heads(stmt):
+    """Every program a statement hands its own matches to, in order.
 
     `find` is on the non-reader list because `find -name .netrc` prints a PATH and
     never opens the file. `find -name .env -exec cat {} \\;` opens every one of
@@ -943,24 +1060,27 @@ def delegated_head(stmt):
     rule spelled that way stays true for `-execdir`, `-ok` and `-okdir` without
     naming them one program at a time.
 
-    A leading path and a wrapper are absorbed, so `-exec /bin/cat` and
-    `-exec sudo cat` both answer `cat`.
+    EVERY operand counts, not the first: `-exec ls {} \\; -exec cat {} \\;` runs
+    both, and stopping at `ls` cleared the statement on a non-reader. The program
+    is found by the shared head walk, so `-exec /bin/cat` and `-exec sudo -u x
+    cat` both answer `cat`, and an ambiguous wrapper option yields every
+    candidate.
     """
     if not stmt or "-exec" not in stmt and "-ok" not in stmt:
-        return ""
-    take = False
+        return []
+    out = []
     for start, end in words(stmt):
-        tok = stmt[start:end]
-        if take:
-            name = unquote(tok)
-            if "/" in name:
-                name = name.rsplit("/", 1)[-1]
-            if not name or name in _WRAPPERS:
-                continue
-            return name
-        if tok in _DELEGATING_OPERANDS:
-            take = True
-    return ""
+        if stmt[start:end] in _DELEGATING_OPERANDS:
+            for reading in head_readings(stmt[end:]):
+                if reading.name and reading.name not in out:
+                    out.append(reading.name)
+    return out
+
+
+def delegated_head(stmt):
+    """The first program `delegated_heads` names, or ""."""
+    heads = delegated_heads(stmt)
+    return heads[0] if heads else ""
 
 
 def rest_after_head(stmt):

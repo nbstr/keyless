@@ -23,7 +23,17 @@ Worktrees of one clone therefore gate in parallel, bounded only by the queue
 every heavy step goes through. Two gates in the SAME worktree — a commit and a
 `verify.sh --staged` by hand — take turns: the second prints `waiting for gate
 held by pid N` and waits, up to `KEYLESS_GATE_WAIT_SECS` (2700 by default),
-instead of refusing. `git worktree remove` deletes the copy with the worktree;
+instead of refusing. What worktrees of one clone do share is git's worktree
+registry, `.git/worktrees/`, where every copy is an entry: `git worktree add`
+reads every entry there, and git writes an entry non-atomically, so an add that
+runs while another is half-written dies with `failed to read
+.git/worktrees/<name>/commondir`. A gate's registry work — its prune and, once
+per worktree, adding its copy — therefore runs under one lock per clone,
+`$(git rev-parse --git-common-dir)/keyless-staged-gate.lock`, held for those
+seconds and never for the build. A gate behind another prints `waiting for the
+worktree registry` and waits up to `KEYLESS_GATE_REGISTRY_WAIT_SECS` (600 by
+default). An add from outside the gates takes no such lock, so the gate retries
+its add, three attempts in all. `git worktree remove` deletes the copy with the worktree;
 deleting it by hand costs one slower run. The one-per-clone copy older branches
 still gate in, `$(git rev-parse --git-common-dir)/keyless-gate`, is retired by
 the first gate to find it idle for a week.
@@ -214,9 +224,11 @@ class:
 |---|---|
 | `daemon.rs`, `daemon_connection.rs` | it works: injection, masking, single-flight, the chain under 20 concurrent sessions |
 | `daemon_degraded.rs` | the never-block invariant, once per way a daemon can fail |
-| `attestation.rs` | the attacks, each with a control proving the machinery still works |
+| `attestation.rs` | the attacks on the serving decision — which peer the daemon will serve — each with a control proving the machinery still works |
+| `attestation_liveness.rs` | the one case where a refusal was the bug: a legitimate peer the daemon was too slow to reach |
+| `audit_chain.rs` | the audit log's tamper-evidence, and the wholesale rewrite the chain alone cannot detect |
 
-Every claim in the attestation suite has a negative control, because "the attack
+Every claim in the three attestation suites above has a negative control, because "the attack
 was refused" and "nothing worked at all" are the same colour of green. Eight
 mutations — attestation always allows, single-flight removed, daemon-absent made
 fatal, the code hash taken from the path instead of the live image, the

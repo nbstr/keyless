@@ -60,6 +60,16 @@ sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
 from harness import Suite  # noqa: E402
 
+# debt: one grammar and both of the surfaces it judges, in one file. `SELF`
+#       exempts this path and no other, so every planted sentence the
+#       directions need — the tree plants, the message plants, the exemption
+#       controls — has to sit inside it. Moving one to a sibling makes the
+#       scan flag that sibling, and widening the exemption adds a file the
+#       scan can never read. Prose carries most of the length: 342 lines of
+#       code inside 810 lines in all.
+#       Upgrade trigger: a THIRD surface to judge (a tag message, an issue
+#       body), or the code count passes 400.
+
 HOOKS = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 REPO = os.path.dirname(HOOKS)
 

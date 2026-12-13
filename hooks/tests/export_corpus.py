@@ -18,7 +18,8 @@ The sites outside `drive`, each wrapped where it reaches the engine:
     baselines it also times are not hook calls and are not recorded);
   * `test_failopen._broken_tree`, a spawn against a copy of the pack;
   * `test_failopen._raising_check`, `engine.evaluate` in-process;
-  * `test_false_positive`'s `_unsound_verdict`, `literal_write.run` in-process;
+  * `test_false_positive_write`'s `_unsound_verdict`, `literal_write.run`
+    in-process;
   * `test_no_value_reaches_a_transcript`'s two `verdict` helpers,
     `vault_cli.run` in-process with a `Config` built in the test.
 

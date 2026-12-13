@@ -82,7 +82,7 @@ _Avoid_: probe (that is a deliberate miss someone types), health check
 ## Agents
 
 **Guide**:
-The agent instructions compiled into the binary: what `keyless guide` prints, and what a session-start hook hands an agent. There is no other copy. See ADR-0006.
+The agent instructions compiled into the binary from `src/cmd/guide/text.md`: what `keyless guide` prints, and what a session-start hook hands an agent. The skill file setup writes is that file behind a frontmatter, and nothing else holds the text. See ADR-0006.
 _Avoid_: skill (that is a file a harness loads), prompt
 
 **Pointer**:

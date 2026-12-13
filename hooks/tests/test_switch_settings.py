@@ -23,6 +23,15 @@ sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
 from harness import Suite, bash, drive, fixtures, write  # noqa: E402
 
+# debt: one surface in one file, what is refused and what is allowed kept
+#       together. Each refusing case is proved by the ordinary edit beside
+#       it — a permission added, the model changed, a hook of one's own —
+#       and splitting the halves would leave each green with the other
+#       deleted, since each half holds the other's control. 373 lines of
+#       code inside 486 lines in all.
+#       Upgrade trigger: a THIRD settings file to judge beyond the user and
+#       project ones, or the code count passes 400.
+
 POINTER = "/opt/homebrew/bin/keyless hook pre-tool-use --agent claude-code"
 POST_POINTER = "/opt/homebrew/bin/keyless hook post-tool-use --agent claude-code"
 PYTHON_PACK = "python3 /src/keyless/hooks/keyless_hook.py"

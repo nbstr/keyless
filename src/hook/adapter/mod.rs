@@ -1,8 +1,9 @@
 //! An adapter is the only code that knows an agent's wire format.
 //!
 //! It turns the agent's payload into a [`Call`] the checks read, turns the
-//! engine's [`Verdict`] into the bytes that agent expects on stdout, and
-//! declares what the agent honours. Adding an agent is an adapter, its recorded
+//! engine's [`Verdict`] into the bytes that agent expects on stdout, turns the
+//! guide into what its session-start hook hands the session, and declares what
+//! the agent honours. Adding an agent is an adapter, its recorded
 //! payloads and expected outputs as fixtures, and setup writing that agent's
 //! pointers; no check changes.
 
@@ -38,6 +39,10 @@ pub trait Adapter: Sync {
 
     /// The bytes for stdout, or `None` when there is nothing to say.
     fn render(&self, call: &Call, verdict: &Verdict) -> Option<Vec<u8>>;
+
+    /// The bytes this agent's session-start hook prints to hand the session
+    /// `guide`: what `keyless guide --session-start --agent <name>` writes.
+    fn session_start(&self, guide: &str) -> Vec<u8>;
 }
 
 static CLAUDE_CODE: ClaudeCode = ClaudeCode;
