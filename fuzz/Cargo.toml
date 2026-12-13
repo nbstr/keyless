@@ -1,8 +1,10 @@
-# The hook fuzz targets, for cargo-fuzz: the payload, and the path functions.
+# The hook fuzz targets, for cargo-fuzz: the payload, the path functions and the
+# shell grammar.
 #
-# Its own package and its own workspace, so the crate's five dependencies stay
-# five: libfuzzer-sys is needed here and nowhere else. `tests/hook_fuzz.rs` runs
-# the same drive from a fixed seed in every `cargo test`; this is the campaign.
+# Its own package and its own workspace, so the crate's own dependencies stay
+# as they are: libfuzzer-sys is needed here and nowhere else. `tests/hook_fuzz.rs`
+# and `tests/hook_grammar_fuzz.rs` run the same drives from a fixed seed in every
+# `cargo test`; this is the campaign.
 [package]
 name = "keyless-fuzz"
 version = "0.0.0"
@@ -27,6 +29,13 @@ bench = false
 [[bin]]
 name = "hook_paths"
 path = "fuzz_targets/hook_paths.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "shell_grammar"
+path = "fuzz_targets/shell_grammar.rs"
 test = false
 doc = false
 bench = false

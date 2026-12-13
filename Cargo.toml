@@ -48,6 +48,17 @@ nix = { version = "0.31", features = [
     "user",    # geteuid/getegid: which uid the renewal loop itself runs as
 ] }
 
+# The hook engine's compiled-in patterns: the shell grammar's tokens, and the
+# classifiers the check families port. No lookaround and no backreference, so
+# every match is linear in its input; ADR 0006 records how each of the Python
+# engine's lookarounds became a match plus an explicit test. `unicode-perl` is
+# what makes `\d` and `\s` mean what Python's `re` means by them on a `str`.
+regex = { version = "1", default-features = false, features = [
+    "std",
+    "perf",
+    "unicode-perl",
+] }
+
 [dev-dependencies]
 # `tests/hook_parity/differences.toml`, the parity harness's list of allowed
 # differences (ADR 0006). Parsing only; nothing in the shipped binaries links it.
