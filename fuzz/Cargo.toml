@@ -1,4 +1,4 @@
-# The hook payload fuzz target, for cargo-fuzz.
+# The hook fuzz targets, for cargo-fuzz: the payload, and the path functions.
 #
 # Its own package and its own workspace, so the crate's five dependencies stay
 # five: libfuzzer-sys is needed here and nowhere else. `tests/hook_fuzz.rs` runs
@@ -20,6 +20,13 @@ keyless = { path = ".." }
 [[bin]]
 name = "hook_payload"
 path = "fuzz_targets/hook_payload.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "hook_paths"
+path = "fuzz_targets/hook_paths.rs"
 test = false
 doc = false
 bench = false

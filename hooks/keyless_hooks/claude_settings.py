@@ -69,7 +69,7 @@ import os
 import shlex
 from collections import Counter
 
-from . import declarations
+from . import declarations, paths
 
 __all__ = ["HOOK_ENTRY", "DENY_RULE", "SWITCH_OFF", "UNDETERMINED",
            "SETTINGS_BASENAMES", "explicit_paths", "is_settings_path",
@@ -94,13 +94,8 @@ UNDETERMINED = "undetermined"
 # ── where the files are ─────────────────────────────────────────────────────
 
 def receipt_path():
-    """The setup receipt, resolved as `SetupPaths::discover` resolves it."""
-    explicit = os.environ.get("KEYLESS_RECEIPT")
-    if explicit:
-        return explicit
-    state = os.environ.get("XDG_STATE_HOME") or os.path.join(
-        os.path.expanduser("~"), ".local", "state")
-    return os.path.join(state, "keyless", "setup-receipt.json")
+    """The setup receipt, by the rule `SetupPaths::discover` shares."""
+    return paths.path("receipt")
 
 
 def _receipt_claude():

@@ -29,8 +29,11 @@ $ keyless disable    no check fires. Nothing is unregistered and nothing is lost
 $ keyless enable     back on
 ```
 
-It writes `"enabled": false` into `~/.config/keyless/hooks.json` — this pack's own
-config, read by `config.py`, and not the agent's settings file. `keyless doctor`
+It writes `"enabled": false` into `hooks.json` under `$XDG_CONFIG_HOME/keyless`
+(`~/.config/keyless` when that is unset) — this pack's own config, read by
+`config.py`, and not the agent's settings file. Where every file lives is one
+rule, `keyless_hooks/paths.py`, shared with the binary; `keyless doctor` prints
+each path and what chose it. `keyless doctor`
 reports `SWITCHED OFF` for as long as it is.
 
 That word is a person's, typed at a terminal — not an agent session's. `KL-SWITCH`
@@ -413,8 +416,8 @@ one JSON object away. Two files are read, later winning, both optional and both
 fail-open:
 
 ```
-~/.config/keyless/hooks.json     your machine
-<cwd>/.keyless-hooks.json        this project, committable
+$XDG_CONFIG_HOME/keyless/hooks.json   your machine (~/.config when unset)
+<cwd>/.keyless-hooks.json             this project, committable
 ```
 
 ```json

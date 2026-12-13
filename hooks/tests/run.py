@@ -25,6 +25,7 @@ import test_install  # noqa: E402
 import test_latency  # noqa: E402
 import test_mutate  # noqa: E402
 import test_no_value_reaches_a_transcript  # noqa: E402
+import test_paths  # noqa: E402
 import test_publication  # noqa: E402
 import test_script_indirection  # noqa: E402
 import test_shell_grammar  # noqa: E402
@@ -48,6 +49,7 @@ MIN_CHECKS = {
     "test_latency_controls": 10,
     "test_mutate": 24,
     "test_no_value_reaches_a_transcript": 50,
+    "test_paths": 150,
     "test_publication": 30,
     "test_script_indirection": 50,
     "test_shell_grammar": 40,
@@ -67,7 +69,7 @@ def main():
               test_switch_settings, test_switch_settings_programs,
               test_mutate,
               test_no_value_reaches_a_transcript, test_script_indirection,
-              test_act_not_word,
+              test_act_not_word, test_paths,
               test_latency.CONTROLS]
     if not fast:
         layers.append(test_latency)

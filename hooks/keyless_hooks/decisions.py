@@ -20,19 +20,17 @@ import json
 import os
 import time
 
+from . import paths as _paths
+
 __all__ = ["log", "path"]
 
 _PIPE_BUF = 4096
 
 
 def path():
-    """The log path. Env override first so a test never writes to a real log."""
-    override = os.environ.get("KEYLESS_HOOKS_STATE")
-    if override:
-        return os.path.join(override, "hook-decisions.jsonl")
-    base = os.environ.get("XDG_STATE_HOME") or os.path.join(
-        os.path.expanduser("~"), ".local", "state")
-    return os.path.join(base, "keyless", "hook-decisions.jsonl")
+    """The log path, in the state directory `paths.py` resolves.
+    `KEYLESS_HOOKS_STATE` comes first there, so a test never writes to a real log."""
+    return os.path.join(_paths.path("hooks_state"), "hook-decisions.jsonl")
 
 
 def _row(check, verdict, mode, payload, detail):
