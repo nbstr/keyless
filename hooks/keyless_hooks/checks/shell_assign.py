@@ -70,8 +70,8 @@ to argue about it is `fingerprint`, with the corpus in hand.
 import re
 
 from .. import fingerprint
-from ..shellview import (assignment_split, interpreter_payloads, is_wrapper,
-                         statements, strip_heredocs, words)
+from ..shellview import (assignment_split, head_readings, interpreter_payloads,
+                         option_values, statements, strip_heredocs, words)
 
 CHECK = "KL-ASSIGN"
 
@@ -101,16 +101,6 @@ _NAME_KEYED = frozenset(["named_credential"])
 _PLAINEST = "z" * 12
 
 
-def _normalise(token):
-    """A word as a command name: quotes, a leading backslash and a path removed."""
-    name = token.strip("'\"")
-    if name.startswith("\\"):
-        name = name[1:]
-    if "/" in name:
-        name = name.rsplit("/", 1)[-1]
-    return name
-
-
 def assignments(stmt):
     """Every `NAME=value` word standing in an ASSIGNMENT position.
 
@@ -124,52 +114,44 @@ def assignments(stmt):
     the quotes before setting the variable, so `export SECRET''_KEY=<literal>`
     sets SECRET_KEY; in assignment-PREFIX position the same word is a command
     name and sets nothing. `assignment_split` carries the measurement.
+
+    Where the prefix ends is `shellview`'s head walk, the one every other check
+    uses, so a wrapper's option VALUE is never read as the head here either:
+    `sudo -u x env TOKEN=<literal> cmd` puts the assignment after `env`, not
+    after a command named `x`. Each reading of an ambiguous wrapper option
+    contributes the prefix it implies.
     """
     out = []
-    decl = False
-    wrapped = False
-    past_head = False
-    skip_next = False
-    for start, end in words(stmt):
-        tok = stmt[start:end]
-        if skip_next:
-            skip_next = False
-            continue
-        if _REDIRECT.match(tok):
-            # `> file` is two tokens and `>file` is one; only the first has an
-            # operand to step over.
-            if not tok.strip("<>&|0123456789"):
-                skip_next = True
-            continue
-        pair = assignment_split(tok, declared=decl or wrapped)
-        if pair is not None:
-            if decl or not past_head:
+    taken = set()
+    spans = words(stmt)
+    values = option_values(stmt)
+    for reading in head_readings(stmt):
+        decl = reading.name in _DECLARE
+        skip_next = False
+        for start, end in spans:
+            tok = stmt[start:end]
+            if skip_next:
+                skip_next = False
+                continue
+            if _REDIRECT.match(tok):
+                # `> file` is two tokens and `>file` is one; only the first has
+                # an operand to step over.
+                if not tok.strip("<>&|0123456789"):
+                    skip_next = True
+                continue
+            if start in values or start == reading.start:
+                continue
+            past_head = 0 <= reading.start < start
+            if past_head and not decl:
+                break
+            # After a declaration verb or a wrapper the word is an ARGUMENT, and
+            # the shell removes quotes from the NAME before setting it.
+            wrapped = 0 <= reading.wrapped_at < start
+            pair = assignment_split(tok, declared=past_head or wrapped)
+            if pair is not None and start not in taken:
+                taken.add(start)
                 out.append(pair)
-            continue
-        if tok.startswith("-"):
-            continue
-        word = _normalise(tok)
-        if not word:
-            continue
-        if not past_head and word in _DECLARE:
-            decl = True
-            continue
-        if not past_head and is_wrapper(word):
-            # `env FOO=1 cmd` puts the assignment AFTER the wrapper. Treating
-            # `env` as the head would read `FOO=1` as its argument.
-            #
-            # It also moves the word out of assignment-PREFIX position and into
-            # argument position, where the shell removes quotes from the NAME
-            # before setting the variable — so `declared` goes on here for the
-            # same reason it goes on after `export`.
-            wrapped = True
-            continue
-        if decl:
-            # `export FOO` — a name already set is being re-exported, no value.
-            continue
-        past_head = True
     return out
-
 
 def literal_part(raw_value):
     """The part of a value that was actually SPELLED, expansions gone.

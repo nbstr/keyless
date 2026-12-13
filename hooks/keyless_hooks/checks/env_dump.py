@@ -21,8 +21,8 @@ the data path. Those are denied.
 
 import re
 
-from ..shellview import (head_or_wrapper, interpreter_payloads, statement_spans,
-                         statements, words)
+from ..shellview import (head_or_wrapper, interpreter_payloads, option_values,
+                         statement_spans, statements, words)
 
 CHECK = "KL-ENV"
 CHECK_VAR = "KL-ENVVAR"
@@ -98,6 +98,28 @@ def _first_word(stmt):
     return name, -1, end
 
 
+# `env`'s options that stop it printing the environment: `-i`, `-` and
+# `--ignore-environment` empty it, `-S` hands it a command. Every other option —
+# `-0`, `-v`, `-u NAME`, `-C DIR`, `-P PATH` — leaves a bare `env` a dump.
+_ENV_SILENCERS = frozenset("iS")
+
+
+def _env_keeps_dumping(tok):
+    if tok == "-" or not tok.startswith("-"):
+        return False
+    if tok.startswith("--"):
+        name = tok[2:].split("=", 1)[0]
+        return name not in ("ignore-environment", "split-string") and name != ""
+    letters = tok[1:]
+    for k, c in enumerate(letters):
+        if c in _ENV_SILENCERS:
+            return False
+        if c in "uCP":
+            # The rest of the cluster is this option's attached value.
+            return True
+    return True
+
+
 def _classify(stmt):
     """(verb, is_bare, has_redirect) for a statement, or (None, False, False).
 
@@ -109,6 +131,9 @@ def _classify(stmt):
     if verb not in _DUMP:
         return None, False, False
     allowed_flags = _DUMP[verb]
+    # `env -u NAME` prints every variable but one. A word the wrapper grammar
+    # consumed as an option's value is not an argument that changes the act.
+    values = option_values(stmt) if verb == "env" else ()
     bare = True
     redirect = False
     skip_next = False
@@ -118,6 +143,10 @@ def _classify(stmt):
         tok = stmt[start:end]
         if skip_next:
             skip_next = False
+            continue
+        if start in values:
+            continue
+        if verb == "env" and _env_keeps_dumping(tok):
             continue
         if _REDIRECT.match(tok):
             redirect = True

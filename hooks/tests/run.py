@@ -21,6 +21,7 @@ import test_contract  # noqa: E402
 import test_daemon_advice  # noqa: E402
 import test_failopen  # noqa: E402
 import test_false_positive  # noqa: E402
+import test_guard_grammar  # noqa: E402
 import test_install  # noqa: E402
 import test_latency  # noqa: E402
 import test_mutate  # noqa: E402
@@ -42,6 +43,7 @@ MIN_CHECKS = {
     "test_contract": 120,
     "test_false_positive": 120,
     "test_failopen": 60,
+    "test_guard_grammar": 100,
     "test_adversarial": 60,
     "test_daemon_advice": 15,
     "test_install": 8,
@@ -63,7 +65,8 @@ MIN_CHECKS = {
 def main():
     fast = "--fast" in sys.argv
     layers = [test_contract, test_false_positive, test_failopen,
-              test_adversarial, test_shell_grammar, test_daemon_advice,
+              test_adversarial, test_shell_grammar, test_guard_grammar,
+              test_daemon_advice,
               test_install, test_publication, test_switch,
               test_switch_guardfile_programs,
               test_switch_settings, test_switch_settings_programs,

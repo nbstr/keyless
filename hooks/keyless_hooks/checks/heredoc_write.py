@@ -65,14 +65,15 @@ modelling what every filter in a pipeline does with its arguments.
 import re
 
 from .. import fingerprint, secretpaths, targets
-from ..shellview import heredocs, words
+from ..shellview import HEREDOC_OPEN, heredocs, words
 
 CHECK = "KL-HEREDOC"
 
 # The operator that opens a here-document, so it is not read as a redirect by the
 # pattern below. `<<` and `<<-` both open one; `<<<` is a here-STRING and carries
-# its text inline, where every other check already sees it.
-_OPEN = re.compile(r"<<-?\s*(['\"]?)([A-Za-z_][A-Za-z0-9_]*)\1")
+# its text inline, where every other check already sees it — the shared pattern
+# refuses to match inside one.
+_OPEN = HEREDOC_OPEN
 
 # A token that redirects STDOUT, with the operand glued on or not: `>`, `>>`,
 # `>f`, `1>`, `1>>f`. The descriptor is restricted to an absent one or `1` on
