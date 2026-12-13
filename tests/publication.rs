@@ -1685,8 +1685,22 @@ fn the_tree_corpus_covers_every_path_in_the_published_commit() {
 //    reachable. The odd one is a pre-rewrite version of a file that the rewrite
 //    orphaned and the next `git gc` will drop — it is in no clone, and a walk
 //    over `--batch-all-objects` would turn it red on precisely the thing the
-//    rewrite removed. So `--all` (every ref, plus `HEAD`) is not a convenience
-//    spelling; it is the corpus.
+//    rewrite removed. So the walk starts from the refs a push can send — every
+//    branch, tag and remote-tracking ref — plus this checkout's own `HEAD`,
+//    which is the commit about to be published when the pre-commit gate runs
+//    this. That list is [`PUBLISHED`], and it is the corpus.
+//
+// # Why not `--all`
+//
+// `--all` adds every OTHER worktree's `HEAD`, and the pre-commit gate keeps a
+// detached copy of each lane's STAGED tree as a worktree of this clone
+// (scripts/staged-tree.sh). Under `--all`, one lane's staged and unpublished
+// blob therefore read as published history to every other lane's scan, and
+// failed their gates while naming the wrong lane (#134). A staged tree is
+// judged by the gate that is gating it — through its own `HEAD` here — and by
+// everyone else once it is committed to a branch.
+// [`another_worktrees_staged_tree_is_not_history_until_it_is_committed`] is the
+// control.
 //
 // # Where this lives, and the trade that decides it
 //
@@ -1735,6 +1749,10 @@ fn the_tree_corpus_covers_every_path_in_the_published_commit() {
 // [`a_shallow_checkout_is_refused_rather_than_read_as_clean`] requires this
 // checkout not to be shallow AND proves the probe can tell, by making a shallow
 // clone and detecting it. Both CI jobs check out with `fetch-depth: 0`.
+
+/// The revisions a history walk starts from: everything a push can send, plus
+/// this checkout's own `HEAD`. Never `--all`; the header above says why.
+const PUBLISHED: [&str; 4] = ["--branches", "--tags", "--remotes", "HEAD"];
 
 /// Run git inside `repo`, returning stdout when it succeeds.
 fn git(repo: &Path, args: &[&str]) -> Option<String> {
@@ -1796,7 +1814,8 @@ fn is_shallow(repo: &Path) -> bool {
         == "true"
 }
 
-/// Every blob reachable from any ref, with every path it was ever stored under.
+/// Every blob reachable from a [`PUBLISHED`] revision, with every path it was
+/// ever stored under.
 ///
 /// One `rev-list` and one `cat-file --batch`, so the process count does not
 /// grow with the object count. The object list reaches `--batch` through a file
@@ -1804,7 +1823,9 @@ fn is_shallow(repo: &Path) -> bool {
 /// time: a writer that fills the pipe buffer while nobody is reading stdout
 /// deadlocks, and it deadlocks only once the repository is big enough to matter.
 fn reachable_blobs(repo: &Path) -> Vec<(String, BTreeSet<String>, Vec<u8>)> {
-    let listing = git_must(repo, &["rev-list", "--objects", "--all"]);
+    let mut args = vec!["rev-list", "--objects"];
+    args.extend(PUBLISHED);
+    let listing = git_must(repo, &args);
 
     // `<oid> SP <path>` for a blob or a tree, `<oid>` alone for a commit.
     let mut paths: BTreeMap<String, BTreeSet<String>> = BTreeMap::new();
@@ -1994,7 +2015,9 @@ struct HistoryFindings {
 
 /// Run all four grammars over every blob `repo` publishes.
 fn scan_history(repo: &Path) -> HistoryFindings {
-    let commits = git_must(repo, &["rev-list", "--all", "--count"])
+    let mut args = vec!["rev-list", "--count"];
+    args.extend(PUBLISHED);
+    let commits = git_must(repo, &args)
         .trim()
         .parse()
         .expect("a commit count");
@@ -2132,7 +2155,7 @@ fn the_history_walk_reads_a_corpus_and_says_how_big_it_is() {
     assert!(
         found.commits >= 25,
         "the walk saw only {} commits. Either this checkout is not the one it \
-         thinks it is, or `rev-list --all` has stopped resolving refs.",
+         thinks it is, or `rev-list` has stopped resolving the published refs.",
         found.commits
     );
     assert!(
@@ -2407,6 +2430,90 @@ fn the_history_walk_sees_a_leak_that_is_only_in_history() {
     );
 
     let _ = std::fs::remove_dir_all(&repo);
+}
+
+#[test]
+fn another_worktrees_staged_tree_is_not_history_until_it_is_committed() {
+    // #134, built: a clone with a second worktree standing exactly where the
+    // pre-commit gate keeps a lane's copy — detached, on a commit no ref names,
+    // holding a blob nobody has committed. The other worktree's scan must not
+    // read it; the copy's own scan must (it is the tree that copy is gating);
+    // and once it is on a branch, everybody's must.
+    let root = scratch("staged-elsewhere");
+    let main = root.join("main");
+    let copy = root.join("copy");
+    std::fs::create_dir_all(&main).expect("a scratch repository");
+    git_must(&main, &["init", "-q"]);
+    let identity = [
+        "-c",
+        "user.name=publication test",
+        "-c",
+        "user.email=publication@example.invalid",
+        "-c",
+        "commit.gpgsign=false",
+    ];
+    let commit = |repo: &Path, message: &str| {
+        let mut args: Vec<&str> = identity.to_vec();
+        args.extend(["commit", "-q", "--no-verify", "-m", message]);
+        git_must(repo, &args);
+    };
+
+    let clean = "\
+        const RECORD: &str = r#\"{\"service\":\"demo\",\"account\":\"acct\"}\"#;\n";
+    std::fs::write(main.join("fixture.rs"), clean).expect("write the clean fixture");
+    git_must(&main, &["add", "fixture.rs"]);
+    commit(&main, "a clean fixture");
+
+    git_must(
+        &main,
+        &[
+            "worktree",
+            "add",
+            "-q",
+            "--detach",
+            copy.to_str().expect("utf-8"),
+            "HEAD",
+        ],
+    );
+    let dirty = "\
+        const RECORD: &str = r#\"{\"service\":\"NOT-A-REAL-SERVICE\",\
+        \"account\":\"acct\"}\"#;\n";
+    std::fs::write(copy.join("fixture.rs"), dirty).expect("write the staged fixture");
+    git_must(&copy, &["add", "fixture.rs"]);
+    commit(&copy, "the staged tree, gated");
+    let staged = git_must(&copy, &["rev-parse", "HEAD"]).trim().to_owned();
+
+    // Counted before it is judged: a walk that read nothing is clean too.
+    let elsewhere = scan_history(&main);
+    assert_eq!(
+        (elsewhere.commits, elsewhere.coordinates_seen),
+        (1, 2),
+        "the main worktree's walk did not read exactly its one commit and the \
+         clean fixture's two coordinates, so its verdict below proves nothing"
+    );
+    assert!(
+        elsewhere.coordinate_offenders.is_empty(),
+        "another worktree's detached, uncommitted-to-any-branch tree was read \
+         as published history (#134): {:?}",
+        elsewhere.coordinate_offenders
+    );
+
+    let own = scan_history(&copy).coordinate_offenders.join("\n");
+    assert!(
+        own.contains("NOT-A-REAL-SERVICE"),
+        "the copy's own walk did not read its own HEAD, so the gate would let \
+         this blob into history unread. Offenders: {own:?}"
+    );
+
+    git_must(&main, &["branch", "lane", &staged]);
+    let committed = scan_history(&main).coordinate_offenders.join("\n");
+    assert!(
+        committed.contains("NOT-A-REAL-SERVICE"),
+        "a blob committed to a branch is published, and the other worktree's \
+         walk did not read it. Offenders: {committed:?}"
+    );
+
+    let _ = std::fs::remove_dir_all(&root);
 }
 
 #[test]

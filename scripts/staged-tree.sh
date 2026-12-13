@@ -10,6 +10,10 @@ if ! declare -F fail > /dev/null 2>&1; then
   return 1 2> /dev/null || exit 1
 fi
 
+# Where this file and its helper live, resolved once: the functions below run
+# from whatever directory the caller is standing in.
+GATE_SCRIPTS_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+
 # ---------------------------------------------------------------------------
 # gate_staged_tree -- run the gate over what the commit will contain
 # ---------------------------------------------------------------------------
@@ -45,13 +49,137 @@ fi
 #   database and the refs, so those cases run -- against the staged tree, and
 #   against a history that already contains it.
 #
-# The tree and its build cache are kept between runs under the common git
-# directory. Rebuilding every dependency on every commit is what gets a gate
-# bypassed, and checking out a commit rewrites only the files that actually
-# differ, so cargo rebuilds what changed and nothing else. Both are disposable:
-# the tree is a checkout of a scaffold commit, the cache is an ordinary cargo
-# target directory of the same order of size as the one in the checkout, and
-# deleting either costs one slower run.
+# WHERE THE COPY LIVES: one per worktree, inside that worktree's own git
+# directory -- `.git/keyless-staged-gate` for the main checkout,
+# `.git/worktrees/<name>/keyless-staged-gate` for a linked one.
+#
+#   Keyed by the worktree because the worktree is the unit that commits. Lanes
+#   working in separate worktrees of one clone gate in parallel, each in its own
+#   copy under its own lock, and the only thing bounding how many run at once is
+#   the queue every heavy step already goes through. One copy per CLONE made
+#   every lane's commit wait for every other lane's: measured on 2026-12-12 with
+#   five lanes, roughly 25 minutes per commit, plus a refused attempt each time
+#   two were admitted together (#137).
+#
+#   Inside the worktree's git directory because that directory is the one thing
+#   git deletes when the worktree goes. `git worktree remove`, and `git worktree
+#   prune` after a plain `rm -rf`, both take `.git/worktrees/<name>` and
+#   everything in it, so a removed lane's copy and its build cache go with it
+#   and nothing has to remember to collect them. The copy's own registration is
+#   then a worktree whose directory is gone, which the prune below clears.
+#
+# The tree and its build cache are kept between runs. Rebuilding every
+# dependency on every commit is what gets a gate bypassed, and checking out a
+# commit rewrites only the files that actually differ, so cargo rebuilds what
+# changed and nothing else. Both are disposable: the tree is a checkout of a
+# scaffold commit, the cache is an ordinary cargo target directory of the same
+# order of size as the one in the checkout, and deleting either costs one
+# slower run.
+#
+# The build cache is per copy, never shared between copies. Cargo takes an
+# exclusive lock on a target directory for the whole build, so two copies
+# sharing one build one at a time -- the serialisation this layout exists to
+# remove. Measured numbers are in docs/guide/development.md.
+#
+# debt: a new worktree's first gate builds its cache cold (33 s and 1.7 GB for
+#       `cargo build --all-targets`, measured 2026-12-13), and each live
+#       worktree holds one cache until it is removed. Seeding from a sibling's
+#       cache with a copy-on-write clone would skip the cold build, but needs
+#       cargo's own locks held across the copy to avoid cloning a half-written
+#       cache. Upgrade trigger: a cold first gate past 5 minutes, or gate caches
+#       together past 100 GB.
+#
+# The copy is checked out DETACHED, on a commit no ref points at, and is never
+# a ref itself. tests/publication.rs walks the published refs and its own HEAD,
+# never another worktree's HEAD, so one lane's staged and unpublished tree can
+# no longer fail another lane's history scan (#134).
+
+# GATE_WAIT_SECS -- how long a second gate in the SAME worktree waits for the
+# first before giving up. The queue's ceiling on a gate job is 45 minutes, so a
+# holder still running past that is not a gate making progress.
+GATE_WAIT_SECS="${KEYLESS_GATE_WAIT_SECS:-2700}"
+
+# take_gate_lock <gate dir> -- hold the copy's lock on fd 9 for the rest of the
+# calling shell, waiting for it rather than refusing.
+#
+# Two gates in one worktree -- a commit and a `verify.sh --staged` by hand --
+# would each check out over the other's source tree mid-build, and the answer
+# that came back would be about neither tree. So the second WAITS, says whose
+# turn it is, and gives up only at the bound. Refusing instead cost a whole
+# queue cycle per collision and was the commonest way a commit failed (#137).
+# scripts/gate_lock.py says why the lock is `flock` and not a pid file.
+take_gate_lock() {
+  local gate="$1"
+  local helper="$GATE_SCRIPTS_DIR/gate_lock.py"
+  exec 9>> "$gate/lock" || { fail "could not open $gate/lock"; return 1; }
+  python3 -I "$helper" try
+  local code=$?
+  if [ "$code" -eq 1 ]; then
+    local holder; holder=$(cat "$gate/holder" 2> /dev/null)
+    printf '  %swaiting for gate held by pid %s (%s), up to %ss%s\n' \
+      "$DIM" "${holder:-unknown}" "$gate" "$GATE_WAIT_SECS" "$OFF"
+    python3 -I "$helper" wait "$GATE_WAIT_SECS"
+    code=$?
+    if [ "$code" -eq 2 ]; then
+      holder=$(cat "$gate/holder" 2> /dev/null)
+      fail "the gate in this worktree was still held by pid ${holder:-unknown} after ${GATE_WAIT_SECS}s, so nothing was gated"
+      return 1
+    fi
+  fi
+  if [ "$code" -ne 0 ]; then
+    fail "could not take the gate lock on $gate/lock (gate_lock.py exit $code)"
+    return 1
+  fi
+  echo $$ > "$gate/holder"
+}
+
+# retire_legacy_gate <common git dir> -- remove the one-per-clone copy that
+# predates per-worktree copies, once nothing has used it for a week.
+#
+# A branch cut before the per-worktree layout still carries the old script and
+# still gates in `<common>/keyless-gate`, so the old copy is live for as long as
+# such a branch is. Its last use is the mtime of its HEAD, which every gate run
+# rewrites. Retired under the old script's own lock: an old gate that starts
+# meanwhile refuses for one cycle, as it would have behind any other gate, and
+# never finds its tree deleted under it.
+LEGACY_IDLE_DAYS=7
+retire_legacy_gate() {
+  local legacy="$1/keyless-gate"
+  [ -d "$legacy" ] || return 0
+  # No HEAD to read is no evidence of use: a copy that never finished being
+  # made, or a build cache whose tree is already gone.
+  local head=""
+  if [ -d "$legacy/tree" ]; then
+    head="$(git -C "$legacy/tree" rev-parse --absolute-git-dir 2> /dev/null)/HEAD"
+  fi
+  legacy_idle() {
+    [ ! -e "$head" ] || [ -n "$(find "$head" -mtime +"$LEGACY_IDLE_DAYS" 2> /dev/null)" ]
+  }
+  legacy_idle || return 0
+  # A lock whose holder is dead and which nobody has touched for as long is
+  # what a killed old gate leaves behind. Moved aside by rename, which is
+  # atomic, so a second retirer or an old gate reclaiming it cannot both win.
+  if [ -d "$legacy/lock" ]; then
+    local holder; holder=$(cat "$legacy/lock/pid" 2> /dev/null)
+    if [ -n "$holder" ] && kill -0 "$holder" 2> /dev/null; then return 0; fi
+    [ -n "$(find "$legacy/lock" -maxdepth 0 -mtime +"$LEGACY_IDLE_DAYS" 2> /dev/null)" ] || return 0
+    mv "$legacy/lock" "$legacy/lock.stale.$$" 2> /dev/null || return 0
+    rm -rf "$legacy/lock.stale.$$"
+  fi
+  mkdir "$legacy/lock" 2> /dev/null || return 0
+  echo $$ > "$legacy/lock/pid"
+  if legacy_idle; then
+    printf '  %sretiring the one-per-clone gate copy, idle %s days: %s%s\n' \
+      "$DIM" "$LEGACY_IDLE_DAYS" "$legacy" "$OFF"
+    [ -d "$legacy/tree" ] && git worktree remove --force "$legacy/tree" > /dev/null 2>&1
+    rm -rf "$legacy/tree" "$legacy/target"
+  fi
+  rm -f "$legacy/lock/pid"
+  rmdir "$legacy/lock" 2> /dev/null
+  rmdir "$legacy" 2> /dev/null
+  return 0
+}
+
 gate_staged_tree() {
   local root="$PWD"
 
@@ -77,42 +205,24 @@ gate_staged_tree() {
     case "$var" in GIT_*) unset "$var" ;; esac
   done
 
-  local common
-  common=$(git rev-parse --git-common-dir) || {
-    fail "git rev-parse --git-common-dir failed, so there is nowhere to put the copy"
+  local common own
+  common=$(git rev-parse --git-common-dir) && own=$(git rev-parse --absolute-git-dir) || {
+    fail "git rev-parse could not name this worktree's git directory, so there is nowhere to put the copy"
     return 1
   }
   case "$common" in /*) ;; *) common="$root/$common" ;; esac
 
-  local gate="$common/keyless-gate"
+  local gate="$own/keyless-staged-gate"
   local work="$gate/tree"
   local log="$GATE_LOG_DIR/staged-tree.log"
-  GATE_LOCK="$gate/lock"
 
   mkdir -p "$gate" || { fail "could not create $gate"; return 1; }
+  take_gate_lock "$gate" || return 1
 
-  # One gate per clone at a time. Two commits gating at once would each check
-  # out over the other's source tree mid-build, and the answer that came back
-  # would be about neither tree. `mkdir` is the atomic part; the pid is what
-  # keeps a lock from outliving its holder, because a run killed before its
-  # trap fires would otherwise jam every later commit shut. Refusing while
-  # another gate really is running is fail-closed; refusing forever is not.
-  if ! mkdir "$GATE_LOCK" 2> /dev/null; then
-    local holder; holder=$(cat "$GATE_LOCK/pid" 2> /dev/null)
-    if [ -n "$holder" ] && kill -0 "$holder" 2> /dev/null; then
-      fail "another gate is already running in this clone (pid $holder). Wait for it, then commit again."
-      return 1
-    fi
-    rm -rf "$GATE_LOCK"
-    mkdir "$GATE_LOCK" 2> /dev/null || {
-      fail "could not take the gate lock. If nothing is running, remove $GATE_LOCK."
-      return 1
-    }
-  fi
-  echo $$ > "$GATE_LOCK/pid"
-  trap 'rm -rf "$GATE_LOCK"' EXIT
-  trap 'exit 130' INT
-  trap 'exit 143' TERM
+  # The registrations of copies whose worktree has been removed. Only entries
+  # whose directory is already gone are touched.
+  git worktree prune > /dev/null 2>&1
+  retire_legacy_gate "$common"
 
   # A real commit object, because the suite reads history and a tree alone
   # cannot be checked out. The identity is fixed here rather than read from the
@@ -181,5 +291,9 @@ gate_staged_tree() {
   # Its own build cache, so a gate run never invalidates the fingerprints in
   # the developer's target/ -- two source paths sharing one cache means each
   # rebuilds what the other just built.
-  CARGO_TARGET_DIR="$gate/target" bash "$work/scripts/verify.sh"
+  #
+  # `9>&-`: the run does not inherit the lock. A process the suite leaves
+  # running would otherwise hold it for as long as that process lives, and the
+  # next gate in this worktree would wait on something that is not a gate.
+  CARGO_TARGET_DIR="$gate/target" bash "$work/scripts/verify.sh" 9>&-
 }
