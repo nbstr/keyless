@@ -12,6 +12,7 @@
 //! | deny, `PostToolUse` | `{"decision": "block", "reason"}` |
 //! | rewrite or advice | `{"hookSpecificOutput": {"hookEventName", "updatedInput"?, "additionalContext"?}}` |
 //! | nothing to say | nothing |
+//! | the guide, `SessionStart` | `{"hookSpecificOutput": {"hookEventName": "SessionStart", "additionalContext"}}` |
 //!
 //! `updatedInput` is the whole tool input with the rewritten fields replaced,
 //! and it carries no `permissionDecision`: Claude Code honours it without one,
@@ -24,6 +25,9 @@ use super::{Adapter, Capabilities};
 use crate::hook::call::{Call, ToolKind, string_field};
 use crate::hook::event::Event;
 use crate::hook::verdict::Verdict;
+
+/// The event a session-start answer names.
+const SESSION_START: &str = "SessionStart";
 
 /// The Claude Code adapter, selected by `--agent claude-code`.
 #[derive(Debug, Clone, Copy)]
@@ -147,6 +151,21 @@ impl Adapter for ClaudeCode {
             }
         };
         rendered.ok()
+    }
+
+    fn session_start(&self, guide: &str) -> Vec<u8> {
+        serde_json::to_vec(&Envelope {
+            hook_specific_output: Specific {
+                hook_event_name: SESSION_START,
+                permission_decision: None,
+                permission_decision_reason: None,
+                updated_input: None,
+                additional_context: Some(guide.to_owned()),
+            },
+        })
+        // Serialising strings into a struct of strings cannot fail; were it to,
+        // plain stdout is the other form Claude Code adds to the session.
+        .unwrap_or_else(|_| guide.as_bytes().to_vec())
     }
 }
 

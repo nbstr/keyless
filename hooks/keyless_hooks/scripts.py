@@ -150,9 +150,14 @@ def blank_comments(text):
             i += 2
             continue
         if quote:
-            if c == quote:
+            if c == quote[-1]:
                 quote = ""
             i += 1
+            continue
+        if c == "$" and text.startswith("$'", i):
+            # ANSI-C quoting, where the backslash above DOES escape.
+            quote = "$'"
+            i += 2
             continue
         if c in ("'", '"'):
             quote = c

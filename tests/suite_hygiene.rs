@@ -118,10 +118,11 @@
 //! `support::install_executable` creates a stub in a process this one's threads
 //! cannot fork a copy of rather than opening it here.
 
-// A plain comment and NOT a `//!` one, which is the difference between a marker
-// and a marker nobody harvests: the debt ledger strips a language's line-comment
-// prefix before it looks for the word, so `//` off `//! debt:` leaves `! debt:`
-// and matches nothing. The paragraph below is the ledger's input, not rustdoc's.
+// A plain comment and NOT a `//!` or `///` one, because rustc refuses a doc
+// comment in this position: an inner `//!` after an item is E0753, `expected
+// outer doc comment`, and a trailing `///` is `expected item after doc
+// comment`. The harvester reads `///`, `//!` and `//` alike, so the constraint
+// here is the compiler's.
 //
 // debt: the pipe-shaped instance is the one still open. A terminal and an
 //       executable are opened by this suite, so each can be created somewhere

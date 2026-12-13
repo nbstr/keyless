@@ -170,10 +170,16 @@ pub(crate) enum Verb {
 
 #[derive(Args)]
 pub(crate) struct GuideArgs {
-    /// Answer as a Claude Code `SessionStart` hook: one JSON object carrying
-    /// the instructions as `additionalContext`.
-    #[arg(long)]
+    /// Answer as AGENT's session-start hook does, in the shape that agent adds
+    /// to a new session, rather than as Markdown.
+    #[arg(long, requires = "agent")]
     pub(crate) session_start: bool,
+
+    /// The agent whose session-start shape to print: `claude-code`. An agent
+    /// this binary has no adapter for gets nothing on stdout, a line on stderr,
+    /// and exit 0, so a session still starts.
+    #[arg(long, value_name = "AGENT", requires = "session_start")]
+    pub(crate) agent: Option<String>,
 }
 
 #[derive(Args)]

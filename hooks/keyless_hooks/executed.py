@@ -63,6 +63,16 @@ def executed_view(cmd, docs=None):
                 out[k] = " "
             i += 2
             continue
+        if c == "$" and not in_double and cmd.startswith("$'", i):
+            # ANSI-C quoting, where a backslash escapes: `$'\''` is one quote
+            # character, so the string closes at the NEXT unescaped `'`.
+            close = i + 2
+            while close < n and cmd[close] != "'":
+                close += 2 if cmd[close] == "\\" else 1
+            stop = min(close + 1, n)
+            out[i:stop] = [" "] * (stop - i)
+            i = close + 1
+            continue
         if c == '"':
             in_double = not in_double
         elif c == "'" and not in_double:

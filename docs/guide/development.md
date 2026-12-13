@@ -214,9 +214,11 @@ class:
 |---|---|
 | `daemon.rs`, `daemon_connection.rs` | it works: injection, masking, single-flight, the chain under 20 concurrent sessions |
 | `daemon_degraded.rs` | the never-block invariant, once per way a daemon can fail |
-| `attestation.rs` | the attacks, each with a control proving the machinery still works |
+| `attestation.rs` | the attacks on the serving decision — which peer the daemon will serve — each with a control proving the machinery still works |
+| `attestation_liveness.rs` | the one case where a refusal was the bug: a legitimate peer the daemon was too slow to reach |
+| `audit_chain.rs` | the audit log's tamper-evidence, and the wholesale rewrite the chain alone cannot detect |
 
-Every claim in the attestation suite has a negative control, because "the attack
+Every claim in the three attestation suites above has a negative control, because "the attack
 was refused" and "nothing worked at all" are the same colour of green. Eight
 mutations — attestation always allows, single-flight removed, daemon-absent made
 fatal, the code hash taken from the path instead of the live image, the
