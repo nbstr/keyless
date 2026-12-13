@@ -20,7 +20,8 @@
 //! - [`registry`]: every check, its event and its tier;
 //! - [`engine`]: the pipeline, with each check isolated;
 //! - [`verdict`]: what a check says and what the engine says;
-//! - [`decisions`]: the decision log.
+//! - [`decisions`]: the decision log;
+//! - [`shell`]: the shell grammar every command-shaped check reads through.
 //!
 //! [`respond`] is the whole decision as a function from the payload to the
 //! bytes for stdout. Shadow mode (`"engine": "shadow"` in `hooks.json`) runs the
@@ -52,6 +53,7 @@ pub mod engine;
 pub mod env;
 pub mod event;
 pub mod registry;
+pub mod shell;
 pub mod verdict;
 
 use std::ffi::OsString;

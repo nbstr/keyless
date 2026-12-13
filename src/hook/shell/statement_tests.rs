@@ -1,0 +1,70 @@
+use super::*;
+
+#[test]
+fn arithmetic_ends_only_on_a_genuine_double_close() {
+    assert_eq!(arithmetic_end("$((1+2)) x", 0), 8);
+    assert_eq!(arithmetic_end("((a))", 0), 5);
+    assert_eq!(
+        arithmetic_end("$((x) y)", 0),
+        0,
+        "a subshell in a substitution"
+    );
+    assert_eq!(arithmetic_end("$((", 0), 0, "unterminated");
+    assert_eq!(arithmetic_end("x $((1))", 2), 8);
+    assert_eq!(arithmetic_end("x", 9), 0);
+}
+
+#[test]
+fn in_is_not_a_keyword_and_do_is() {
+    assert_eq!(
+        statements("for w in pass fail; do echo $w; done"),
+        vec!["for w in pass fail", "do", "echo $w", "done"]
+    );
+}
+
+#[test]
+fn a_brace_cuts_only_as_a_group() {
+    assert_eq!(statements("echo ${F} x"), vec!["echo ${F} x"]);
+    assert_eq!(statements("{ cat x; }"), vec!["cat x"]);
+}
+
+#[test]
+fn a_closing_brace_after_a_semicolon_closes_a_group() {
+    assert_eq!(statements("{ a;}b"), vec!["a", "b"]);
+}
+
+#[test]
+fn a_trailing_closer_goes_only_when_unopened() {
+    assert_eq!(statements("$(env)"), vec!["$(", "env"]);
+    assert_eq!(statements("cat ${F}"), vec!["cat ${F}"]);
+}
+
+#[test]
+fn an_arithmetic_command_runs_nothing() {
+    assert_eq!(statements("(( pass += 1 )); ls"), vec!["ls"]);
+}
+
+#[test]
+fn arithmetic_words_are_never_a_head() {
+    assert_eq!(statements("echo $((pass + 1))"), vec!["echo $((pass + 1))"]);
+}
+
+#[test]
+fn an_escaped_parenthesis_does_not_cut() {
+    assert_eq!(
+        statements("find ~ \\( -name .netrc \\) -print"),
+        vec!["find ~ \\( -name .netrc \\) -print"]
+    );
+}
+
+#[test]
+fn a_quoted_separator_does_not_cut() {
+    assert_eq!(statements("echo 'a; b' ; ls"), vec!["echo 'a; b'", "ls"]);
+}
+
+#[test]
+fn statement_spans_are_byte_offsets() {
+    assert_eq!(statement_spans("é; cat x"), vec![(0, 2), (4, 9)]);
+    assert_eq!(separator_positions("   "), Vec::<usize>::new());
+    assert_eq!(separator_positions("a && b"), vec![0, 4]);
+}

@@ -79,11 +79,26 @@ tested in three places. Its rules run in process against test-only checks, in
 the `*_tests.rs` files beside each module. Its process boundary runs in
 `tests/hook_cli.rs`, `tests/hook_latency.rs` and `tests/panic_aborts.rs`. Its
 parser and pipeline take arbitrary payloads in `tests/hook_fuzz.rs` from a fixed
-seed, and under libFuzzer as a campaign:
+seed, its shell grammar takes arbitrary strings in `tests/hook_grammar_fuzz.rs`,
+and both run under libFuzzer as a campaign:
 
 ```console
 cd fuzz && cargo +nightly fuzz run hook_payload
+cd fuzz && cargo +nightly fuzz run shell_grammar
 ```
+
+The shell grammar (`src/hook/shell/`) is infrastructure no check of its own
+exercises, so the parity harness cannot reach it, and it has a differential
+harness of its own: `tests/hook_grammar.rs` runs every call the Python battery
+and the generated parity corpus make into `shellview`, `shellglob`,
+`languages`, `executed`, `bindings` and `pattern_token`, plus seeded grammar
+edge cases, through the Rust port, and requires Python's answer on every one.
+The calls and answers are exported, not written: `python3
+hooks/tests/export_grammar.py` runs the battery with the grammar traced and
+rewrites `tests/hook_grammar/`, and `--check` regenerates it and fails on drift.
+Re-export after a change to the grammar, the battery or `grammar_generated.py`.
+The same files hold Python's `re` answers for the five lookarounds the port
+rewrote, and the code points Python counts as whitespace and digits.
 
 A debug build reads two test switches, and a release build reads neither.
 `KEYLESS_TEST_PANIC` names where to panic: `keyless` and `keylessd` at the top of
@@ -209,7 +224,7 @@ than a shadowed binary.
 
 ## Dependencies
 
-Five crates, in four rows, and each earns its place:
+Six crates, in five rows, and each earns its place:
 
 | Crate | Why |
 |---|---|
@@ -217,6 +232,7 @@ Five crates, in four rows, and each earns its place:
 | `serde` + `serde_json` | config parsing and audit rows — one format doing both jobs |
 | `zeroize` | the optimiser is permitted to delete a write to memory that is never read again, which is exactly what hand-rolled scrubbing is |
 | `nix` | the pty syscalls — `termios`, the three window/controlling-terminal `ioctl`s, `sigwait`, `pthread_kill`. Six of its 35 features are enabled |
+| `regex` | the hook engine's compiled-in patterns. It has no lookaround and no backreference, so every match is linear in its input; a regex engine is a specification-sized thing to own, and one that backtracks is a latency cliff in front of every tool call |
 
 `nix` is where hand-rolling stops being minimalism. A codec has a specification
 and published vectors, so owning one is cheap and checkable. An `ioctl` request

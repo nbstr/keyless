@@ -1,0 +1,192 @@
+//! What the shell will EXECUTE, as opposed to what a command merely mentions.
+//!
+//! A substitution the shell runs, a string handed to an interpreter, and a
+//! here-document body fed to one are each a command line; the same characters
+//! in single quotes, a quoted heredoc, or behind a backslash are prose. One
+//! answer, shared, is what makes the gates agree.
+
+use std::collections::HashSet;
+
+use super::Names;
+use super::head::head_of;
+use super::heredoc::{Heredoc, heredocs};
+use super::languages::{BACKTICK_RUNS_SHELL, is_foreign};
+use super::payloads::interpreter_payloads;
+use super::statement::statements;
+use super::substitution::substitution_spans;
+use super::text::{Chars, py_strip, sub};
+
+/// The command with every span the shell will NOT execute blanked: single-
+/// quoted strings, backslash-escaped characters, and the bodies of
+/// here-documents opened with a quoted delimiter. Byte length is preserved.
+///
+/// Only this view is searched for `$( … )` and backticks. Prose written into a
+/// file spells a verb as markdown code, `` `op read` ``, and inside single
+/// quotes, a quoted heredoc, or as `` \` `` inside double quotes those
+/// backticks are characters. Inside double quotes and an unquoted heredoc body
+/// the same backticks DO run, so those stay visible; quote characters inside an
+/// unquoted body are literal text, so no quote tracking happens there.
+pub fn executed_view(cmd: &str) -> String {
+    executed_view_with(cmd, &heredocs(cmd))
+}
+
+/// [`executed_view`], given the command's here-documents already found.
+pub fn executed_view_with(cmd: &str, docs: &[Heredoc]) -> String {
+    let t = Chars::new(cmd);
+    let n = t.len();
+    let mut literal_body = vec![false; n];
+    let mut in_body = vec![false; n];
+    for doc in docs {
+        for &(start, end) in &doc.spans {
+            for k in t.index(start)..t.index(end) {
+                if let Some(b) = in_body.get_mut(k) {
+                    *b = true;
+                }
+                if doc.quoted
+                    && let Some(b) = literal_body.get_mut(k)
+                {
+                    *b = true;
+                }
+            }
+        }
+    }
+    let mut blank = literal_body;
+    let mut i = 0;
+    let mut in_double = false;
+    while i < n {
+        if in_body.get(i).copied().unwrap_or(false) {
+            i += 1;
+            continue;
+        }
+        if t.is(i, '\\') {
+            // An escaped character is literal: `git commit -m "the \`op read\`
+            // verb"` is not a substitution.
+            for k in i..(i + 2).min(n) {
+                if let Some(b) = blank.get_mut(k) {
+                    *b = true;
+                }
+            }
+            i += 2;
+            continue;
+        }
+        if t.is(i, '"') {
+            in_double = !in_double;
+        } else if t.is(i, '\'') && !in_double {
+            let close = (i + 1..n).find(|&k| t.is(k, '\'')).unwrap_or(n);
+            for k in i..(close + 1).min(n) {
+                if let Some(b) = blank.get_mut(k) {
+                    *b = true;
+                }
+            }
+            i = close + 1;
+            continue;
+        }
+        i += 1;
+    }
+    t.render(&blank)
+}
+
+/// The command lines inside here-document bodies handed to a program that
+/// runs them as code.
+///
+/// For a SHELL (`bash <<EOF`, `ssh host <<EOF`) that is the whole body, quoted
+/// delimiter or not, because quoting stops EXPANSION, never execution. For a
+/// language of its own (`python3 - <<'PY'`) no line is a shell command; the
+/// only shell such a body holds is a back-quoted span in a language where
+/// backticks run one (Perl, Ruby, PHP), and only those spans are returned.
+pub fn fed_bodies(docs: &[Heredoc], interpreters: &dyn Names) -> Vec<String> {
+    let mut out = Vec::new();
+    for doc in docs {
+        let heads: Vec<String> = statements(&doc.opener)
+            .into_iter()
+            .map(head_of)
+            .filter(|h| interpreters.has(h))
+            .collect();
+        if heads.is_empty() {
+            continue;
+        }
+        if !heads.iter().all(|h| is_foreign(h)) {
+            out.push(doc.body.clone());
+            continue;
+        }
+        if heads
+            .iter()
+            .any(|h| BACKTICK_RUNS_SHELL.contains(&h.as_str()))
+        {
+            let view = executed_view(&doc.body);
+            out.extend(
+                substitution_spans(&view)
+                    .into_iter()
+                    .filter(|&(_, _, backquoted)| backquoted)
+                    .map(|(a, b, _)| sub(&doc.body, a, b).to_owned()),
+            );
+        }
+    }
+    out
+}
+
+/// How many levels of nesting [`command_texts`] follows.
+///
+/// debt: `command_texts` follows at most `TEXT_DEPTH` levels of nesting and
+///       returns at most `TEXT_LIMIT` texts, so a verb nested four interpreters
+///       or substitutions deep, or buried past sixty-four other payloads, is
+///       read as its outer layers only. The deepest real spelling in the
+///       checks' adversarial corpus is three levels.
+///       Upgrade trigger: an adversarial case or a replayed session reaches a
+///       verb at depth four, or a decision logs a call whose text count hit
+///       the limit.
+pub const TEXT_DEPTH: usize = 3;
+
+/// How many texts [`command_texts`] returns at most.
+pub const TEXT_LIMIT: usize = 64;
+
+/// Every text the shell will RUN as a command line, starting from `cmd`.
+///
+/// Three extractors, applied to each other's output until nothing new
+/// appears: a substitution the shell executes, a string handed to an
+/// interpreter, and a here-document body fed to one. Once each was not enough:
+/// in `echo "$(sh -c 'op read x')"` the verb is inside the payload of the
+/// substitution's body, and in `sh -c 'echo "$(op read x)"'` inside the
+/// substitution of the payload.
+pub fn command_texts(cmd: &str, interpreters: &dyn Names) -> Vec<String> {
+    let mut out: Vec<String> = Vec::new();
+    let mut seen: HashSet<String> = HashSet::new();
+    let mut frontier: Vec<String> = vec![cmd.to_owned()];
+    for level in 0..=TEXT_DEPTH {
+        let mut next: Vec<String> = Vec::new();
+        for text in frontier {
+            if py_strip(&text).is_empty() || seen.contains(&text) || out.len() >= TEXT_LIMIT {
+                continue;
+            }
+            seen.insert(text.clone());
+            out.push(text.clone());
+            if level == TEXT_DEPTH {
+                continue;
+            }
+            let docs = heredocs(&text);
+            next.extend(
+                substitution_spans(&executed_view_with(&text, &docs))
+                    .into_iter()
+                    .map(|(a, b, _)| sub(&text, a, b).to_owned()),
+            );
+            next.extend(
+                interpreter_payloads(&text, interpreters, 1)
+                    .into_iter()
+                    .map(str::to_owned),
+            );
+            next.extend(fed_bodies(&docs, interpreters));
+        }
+        frontier = next;
+    }
+    out
+}
+
+#[cfg(test)]
+#[allow(
+    clippy::unwrap_used,
+    clippy::string_slice,
+    clippy::indexing_slicing,
+    clippy::panic
+)]
+#[path = "executed_tests.rs"]
+mod tests;

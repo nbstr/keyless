@@ -1,0 +1,83 @@
+{
+ "interpreters": {
+  "set": [
+   "bash",
+   "bun",
+   "csh",
+   "dash",
+   "deno",
+   "docker",
+   "eval",
+   "fish",
+   "just",
+   "ksh",
+   "kubectl",
+   "make",
+   "node",
+   "osascript",
+   "perl",
+   "php",
+   "python",
+   "python2",
+   "python3",
+   "ruby",
+   "sh",
+   "ssh",
+   "tcsh",
+   "zsh"
+  ]
+ },
+ "lists": {
+  "cfg": {
+   "interpreters": [
+    "bash",
+    "bun",
+    "csh",
+    "dash",
+    "deno",
+    "docker",
+    "eval",
+    "fish",
+    "just",
+    "ksh",
+    "kubectl",
+    "make",
+    "node",
+    "osascript",
+    "perl",
+    "php",
+    "python",
+    "python2",
+    "python3",
+    "ruby",
+    "sh",
+    "ssh",
+    "tcsh",
+    "zsh"
+   ],
+   "pattern_subcommands": [
+    "git grep",
+    "hg grep",
+    "jj grep"
+   ],
+   "pattern_tools": [
+    "ack",
+    "ag",
+    "awk",
+    "egrep",
+    "fgrep",
+    "grep",
+    "jq",
+    "node",
+    "perl",
+    "python",
+    "python2",
+    "python3",
+    "rg",
+    "ruby",
+    "sed",
+    "yq"
+   ]
+  }
+ }
+}
