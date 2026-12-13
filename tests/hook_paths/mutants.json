@@ -1,0 +1,322 @@
+[
+ {
+  "id": "R1-xdg-config-home-ignored",
+  "why": "An XDG base is never read, which is the #142 defect.",
+  "file": "src/paths/resolve.rs",
+  "find": "            Some(dir) if Path::new(&dir).is_absolute() => Located::new(PathBuf::from(dir), name),",
+  "replace": "            Some(dir) if false => Located::new(PathBuf::from(dir), name),",
+  "test": [
+   "--lib",
+   "--test",
+   "paths_resolved"
+  ]
+ },
+ {
+  "id": "R2-relative-xdg-accepted",
+  "why": "A relative XDG base is taken, resolving against whatever directory the reader stands in.",
+  "file": "src/paths/resolve.rs",
+  "find": "            Some(dir) if Path::new(&dir).is_absolute() => Located::new(PathBuf::from(dir), name),",
+  "replace": "            Some(dir) if true => Located::new(PathBuf::from(dir), name),",
+  "test": [
+   "--lib",
+   "--test",
+   "paths_resolved"
+  ]
+ },
+ {
+  "id": "R3-claude-config-dir-ignored",
+  "why": "Setup installs into ~/.claude while Claude Code reads CLAUDE_CONFIG_DIR, the #132 defect.",
+  "file": "src/paths/resolve.rs",
+  "find": "                (None, Some(dir)) => Located::new(PathBuf::from(dir), \"CLAUDE_CONFIG_DIR\"),",
+  "replace": "                (None, Some(_dir)) => Located::new(home.path.join(\".claude\"), &home.source),",
+  "test": [
+   "--lib",
+   "--test",
+   "paths_resolved"
+  ]
+ },
+ {
+  "id": "R4-empty-variable-is-set",
+  "why": "An empty variable names a file called nothing.",
+  "file": "src/paths/resolve.rs",
+  "find": "    value.filter(|v| !v.is_empty())",
+  "replace": "    value",
+  "test": [
+   "--lib",
+   "--test",
+   "paths_resolved"
+  ]
+ },
+ {
+  "id": "R5-home-trailing-slash-kept",
+  "why": "HOME is not trimmed, so the two languages spell home differently.",
+  "file": "src/paths/resolve.rs",
+  "find": "    while end > 0 && bytes.get(end - 1) == Some(&b'/') {",
+  "replace": "    while end > 0 && false && bytes.get(end - 1) == Some(&b'/') {",
+  "test": [
+   "--lib",
+   "--test",
+   "paths_resolved"
+  ]
+ },
+ {
+  "id": "R6-engine-reads-home-config",
+  "why": "The Rust engine reads ~/.config whatever the rule says, so `keyless disable` under XDG_CONFIG_HOME does not reach it.",
+  "file": "src/hook/env.rs",
+  "find": "        self.paths.hooks_config.path.clone()",
+  "replace": "        self.paths.home.path.join(\".config/keyless/hooks.json\")",
+  "test": [
+   "--lib",
+   "--test",
+   "paths_resolved"
+  ]
+ },
+ {
+  "id": "R7-doctor-paths-section-dropped",
+  "why": "doctor stops naming the resolved paths.",
+  "file": "src/cmd/doctor.rs",
+  "find": "        report_paths(resolved, style, out)?;\n",
+  "replace": "        if false {\n            report_paths(resolved, style, out)?;\n        }\n",
+  "test": [
+   "--lib",
+   "--test",
+   "paths_resolved"
+  ]
+ },
+ {
+  "id": "R8-claude-dir-flag-dropped",
+  "why": "--claude-dir no longer outranks the variables.",
+  "file": "src/main/switch.rs",
+  "find": "    let mut resolved = keyless::paths::Resolution::discover(scope.claude_dir.as_deref());",
+  "replace": "    let mut resolved = keyless::paths::Resolution::discover(None);",
+  "test": [
+   "--lib",
+   "--test",
+   "paths_resolved"
+  ]
+ },
+ {
+  "id": "S1-symlink-form-dropped",
+  "why": "A path that exists is no longer followed through its symlink.",
+  "file": "src/hook/secretpaths/forms.rs",
+  "find": "        forms.add(\n            pyos::realpath(&absolute, host),\n            Origin::Symlink,\n            Some(absolute),\n        );",
+  "replace": "        let _ = absolute;",
+  "test": [
+   "--test",
+   "hook_paths",
+   "--",
+   "generated",
+   "daemon"
+  ]
+ },
+ {
+  "id": "S2-glob-hidden-rule-dropped",
+  "why": "A wildcard matches dotfiles, which Python's glob does not.",
+  "file": "src/hook/pyos/glob.rs",
+  "find": "    if !hidden(pattern) {",
+  "replace": "    if false {",
+  "test": [
+   "--test",
+   "hook_paths",
+   "--",
+   "generated",
+   "daemon"
+  ]
+ },
+ {
+  "id": "S3-max-glob-one",
+  "why": "A glob stops at its first hit.",
+  "file": "src/hook/secretpaths/forms.rs",
+  "find": "const MAX_GLOB: usize = 64;",
+  "replace": "const MAX_GLOB: usize = 1;",
+  "test": [
+   "--test",
+   "hook_paths",
+   "--",
+   "generated",
+   "daemon"
+  ]
+ },
+ {
+  "id": "S4-allow-list-not-first",
+  "why": "An allowed path such as .env.example is refused by a broader protected glob.",
+  "file": "src/hook/secretpaths/mod.rs",
+  "find": "    if forms.is_empty() || is_allowed(candidate, cwd, allowed, expand_globs, host)?.is_some() {",
+  "replace": "    if forms.is_empty() {",
+  "test": [
+   "--test",
+   "hook_paths",
+   "--",
+   "generated",
+   "daemon"
+  ]
+ },
+ {
+  "id": "S5-normpath-double-slash",
+  "why": "normpath folds a leading // that CPython keeps.",
+  "file": "src/hook/pyos/path.rs",
+  "find": "        2 => \"//\",",
+  "replace": "        2 => \"/\",",
+  "test": [
+   "--test",
+   "hook_paths",
+   "--",
+   "generated",
+   "daemon"
+  ]
+ },
+ {
+  "id": "S6-fnmatch-range-end-excluded",
+  "why": "A class range stops short of its last character, so `[a-c]` no longer matches `c`.",
+  "file": "src/hook/pyos/fnmatch.rs",
+  "find": "                Member::Range(lo, hi) => (*lo..=*hi).contains(&c),",
+  "replace": "                Member::Range(lo, hi) => (*lo..*hi).contains(&c),",
+  "test": [
+   "--test",
+   "hook_paths",
+   "--",
+   "generated",
+   "daemon"
+  ]
+ },
+ {
+  "id": "S7-isspace-separators-dropped",
+  "why": "strip leaves the four ASCII separators Python strips.",
+  "file": "src/hook/pyos/mod.rs",
+  "find": "    c.is_whitespace() || ('\\u{1c}'..='\\u{1f}').contains(&c)",
+  "replace": "    c.is_whitespace()",
+  "test": [
+   "--test",
+   "hook_paths",
+   "--",
+   "generated",
+   "daemon"
+  ]
+ },
+ {
+  "id": "S8-names-ratio-dropped",
+  "why": "names are taken from a file that is not key/value shaped, a PEM key included.",
+  "file": "src/hook/secretpaths/names.rs",
+  "find": "const KV_LINE_RATIO: f64 = 0.6;",
+  "replace": "const KV_LINE_RATIO: f64 = 0.0;",
+  "test": [
+   "--test",
+   "hook_paths",
+   "--",
+   "generated",
+   "daemon"
+  ]
+ },
+ {
+  "id": "S9-universal-newlines-dropped",
+  "why": "A carriage return survives into a line, where Python's text mode turns it into a newline.",
+  "file": "src/hook/secretpaths/names.rs",
+  "find": "        if c == '\\r' {",
+  "replace": "        if false {",
+  "test": [
+   "--test",
+   "hook_paths",
+   "--",
+   "generated",
+   "daemon"
+  ]
+ },
+ {
+  "id": "S10-dotenv-suffix-rule-dropped",
+  "why": ".env.local is read by its last suffix, so dotenv files stop expanding.",
+  "file": "src/hook/targets.rs",
+  "find": "    if base.starts_with(\".env\") {",
+  "replace": "    if false {",
+  "test": [
+   "--test",
+   "hook_paths",
+   "--",
+   "generated",
+   "daemon"
+  ]
+ },
+ {
+  "id": "S11-backslash-resolvable",
+  "why": "A script path holding an escape is resolved as if the shell would read it literally.",
+  "file": "src/hook/scriptpaths.rs",
+  "find": "    path.contains(['$', '`', '*', '?', '[', '\\\\'])",
+  "replace": "    path.contains(['$', '`', '*', '?', '['])",
+  "test": [
+   "--test",
+   "hook_paths",
+   "--",
+   "generated",
+   "daemon"
+  ]
+ },
+ {
+  "id": "S12-enabled-is-presence",
+  "why": "`\"enabled\": false` puts the daemon in play.",
+  "file": "src/hook/served.rs",
+  "find": "            Some(Value::Object(daemon)) if daemon.get(\"enabled\").is_some_and(truthy) => {",
+  "replace": "            Some(Value::Object(daemon)) if daemon.get(\"enabled\").is_some() => {",
+  "test": [
+   "--test",
+   "hook_paths",
+   "--",
+   "generated",
+   "daemon"
+  ]
+ },
+ {
+  "id": "S13-deadline-ten-times",
+  "why": "A wedged daemon holds every protected read for two seconds.",
+  "file": "src/hook/served.rs",
+  "find": "pub const GUARD_DEADLINE: Duration = Duration::from_millis(200);",
+  "replace": "pub const GUARD_DEADLINE: Duration = Duration::from_millis(2000);",
+  "test": [
+   "--test",
+   "hook_paths",
+   "--",
+   "generated",
+   "daemon"
+  ]
+ },
+ {
+  "id": "S14-absolute-symlink-target",
+  "why": "An absolute symlink target is appended to the link's directory.",
+  "file": "src/hook/pyos/fs.rs",
+  "find": "        if target.starts_with('/') {\n            path = \"/\".to_owned();\n        }\n",
+  "replace": "",
+  "test": [
+   "--test",
+   "hook_paths",
+   "--",
+   "generated",
+   "daemon"
+  ]
+ },
+ {
+  "id": "S15-tilde-user-unresolved",
+  "why": "`~name` is never expanded from the password database.",
+  "file": "src/hook/pyos/path.rs",
+  "find": "        match passwd_dir(Some(name)) {",
+  "replace": "        match None::<String> {",
+  "test": [
+   "--test",
+   "hook_paths",
+   "--",
+   "generated",
+   "daemon"
+  ]
+ },
+ {
+  "id": "S16-glob-sentence-reworded",
+  "why": "The refusal for an expanded glob no longer reads as Python's.",
+  "file": "src/hook/secretpaths/sentence.rs",
+  "find": "did NOT match `{pattern}` literally",
+  "replace": "did not match `{pattern}` literally",
+  "test": [
+   "--test",
+   "hook_paths",
+   "--",
+   "generated",
+   "daemon"
+  ]
+ }
+]
