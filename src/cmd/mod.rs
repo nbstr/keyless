@@ -1,5 +1,5 @@
 //! The complete verb set: [`run`], [`discover`], [`write`],
-//! [`declare`], [`doctor`], [`init`].
+//! [`declare`], [`doctor`], [`init`], [`guide`].
 //!
 //! There is no `get`, no `read`, no `export`, no `show`, no `--reveal` and no
 //! `--print`. This is the tool's defining constraint, and it is structural
@@ -36,6 +36,9 @@
 //! registers a hook pack, and neither the receipt nor the agent instructions it
 //! installs have a field a value fits in.
 //!
+//! [`guide`] prints the agent instructions compiled into the binary. It reads
+//! no config and reaches no store, so there is no value on its path to print.
+//!
 //! [`refuse`] is the same constraint aimed at the person rather than the code.
 //! An absence teaches nobody: somebody who types `keyless get` learns only that
 //! a word was unrecognized, which is what a CLI says about a typo and about a
@@ -45,6 +48,7 @@
 pub mod declare;
 pub mod discover;
 pub mod doctor;
+pub mod guide;
 pub mod init;
 pub mod receipt;
 pub mod refuse;

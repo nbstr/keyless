@@ -34,7 +34,7 @@ mod switch;
 #[path = "main/writes.rs"]
 mod writes;
 
-use args::{Cli, Verb};
+use args::{Cli, GuideArgs, Verb};
 use switch::{confirm_or_refuse, record_switch, setup_paths, switch};
 use writes::{finish_write, warn_if_undeclared, writer_for};
 
@@ -74,8 +74,25 @@ fn listing_exit(written: io::Result<i32>) -> i32 {
     })
 }
 
+/// `keyless guide`: reads no config, reaches no store and writes no audit row.
+fn guide(args: &GuideArgs) -> i32 {
+    use keyless::cmd::guide::{Request, main};
+    let request = match &args.agent {
+        Some(agent) if args.session_start => Request::SessionStart { agent },
+        _ => Request::Text,
+    };
+    main(&request, &mut io::stdout(), &mut io::stderr())
+}
+
 fn dispatch() -> i32 {
     let cli = Cli::parse();
+
+    // `guide` is answered before any path is resolved or the config opened: it
+    // runs at the start of every agent session, and its text is a constant
+    // compiled into this binary, so nothing on disk can change or delay it.
+    if let Verb::Guide(args) = &cli.command {
+        return guide(args);
+    }
 
     let mut paths = Paths::discover();
     // Which paths a flag replaced, for `doctor`'s PATHS section.
@@ -388,19 +405,8 @@ fn dispatch() -> i32 {
             }
         }
 
-        // Reads no config, reaches no store and writes no audit row: the text
-        // is a constant compiled into this binary.
-        Verb::Guide(args) => {
-            let text = if args.session_start {
-                keyless::cmd::setup::guide_session_start()
-            } else {
-                keyless::cmd::setup::guide().to_owned()
-            };
-            match writeln!(io::stdout(), "{text}") {
-                Ok(()) => 0,
-                Err(_) => 1,
-            }
-        }
+        // Answered above, before the config is read.
+        Verb::Guide(args) => guide(&args),
 
         Verb::Disable(scope) => switch(&scope, false, &paths),
         Verb::Enable(scope) => switch(&scope, true, &paths),
