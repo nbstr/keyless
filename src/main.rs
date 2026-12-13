@@ -39,6 +39,23 @@ use switch::{confirm_or_refuse, record_switch, setup_paths, switch};
 use writes::{finish_write, warn_if_undeclared, writer_for};
 
 fn main() {
+    // First, before anything can panic: a panic anywhere but inside a check the
+    // hook engine is isolating aborts. See `keyless::panics`.
+    keyless::panics::install();
+    keyless::panics::test_panic_at("keyless");
+
+    // `hook` is answered before clap parses anything and before any config or
+    // audit log is touched: clap exits 2 on a word it does not know, and an
+    // agent reads exit 2 from a hook as a block. See `keyless::hook`.
+    let argv: Vec<std::ffi::OsString> = env::args_os().collect();
+    if let Some((verb, rest)) = argv.get(1..).and_then(<[_]>::split_first)
+        && verb == "hook"
+    {
+        let code = keyless::hook::main(rest);
+        let _ = io::stdout().flush();
+        std::process::exit(code);
+    }
+
     let code = dispatch();
     // `process::exit` skips the runtime's stdout flush, so do it here.
     let _ = io::stdout().flush();

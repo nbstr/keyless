@@ -1,0 +1,28 @@
+# The hook payload fuzz target, for cargo-fuzz.
+#
+# Its own package and its own workspace, so the crate's five dependencies stay
+# five: libfuzzer-sys is needed here and nowhere else. `tests/hook_fuzz.rs` runs
+# the same drive from a fixed seed in every `cargo test`; this is the campaign.
+[package]
+name = "keyless-fuzz"
+version = "0.0.0"
+publish = false
+edition = "2024"
+
+[package.metadata]
+cargo-fuzz = true
+
+[dependencies]
+libfuzzer-sys = "0.4"
+serde_json = "1"
+keyless = { path = ".." }
+
+[[bin]]
+name = "hook_payload"
+path = "fuzz_targets/hook_payload.rs"
+test = false
+doc = false
+bench = false
+
+[workspace]
+members = ["."]
