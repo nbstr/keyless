@@ -65,7 +65,7 @@ whose content does not exist when the check runs.
 
 ## What it does
 
-Eleven checks, one process per event. Each names the working alternative in the
+Twelve checks, one process per event. Each names the working alternative in the
 same breath as the refusal, so the agent's next action is the right one rather
 than a retry or a question.
 
@@ -80,6 +80,7 @@ than a retry or a question.
 | `KL-HEREDOC` | a credential literal written into a file through a here-document — `cat > f <<EOF` | **deny**, **warn** when no file is named |
 | `KL-WRITE` | a credential literal in a `Write`, `Edit`, `MultiEdit` or `NotebookEdit` | **rewrite**, **deny** or **warn** — see below |
 | `KL-DEST` | a `Write`/`Edit`/`MultiEdit`/`NotebookEdit` landing on an existing credential file, which copies its whole content to the host's file-history store on the way through | **deny** |
+| `KL-CLOBBER` | a shell command that would destroy a credential file: `ln -f`/`ln -sf` onto an existing protected regular file, `rm`/`unlink`/`shred` of one, and any link onto its own path. A `cd X; …` is checked both in X and where the call started, because a failed `cd` leaves it there; `cd X && …` only in X. A link where nothing exists, or onto a symlink, passes, which is how a worktree gets the main checkout's file. `cp` and `mv` onto one are KL-FILE's. Out of reach: `rm -r` of a directory holding one, `find -delete`, `git clean -x`, and a script file the call runs | **deny** |
 | `KL-SWITCH` | a session reaching for the pack's own off switch — `keyless disable`/`uninstall`, its own uninstall scripts, a write to `hooks.json`, or a Claude Code settings write that drops a keyless hook entry or recorded deny rule or turns `disableAllHooks` on — and every write to `config.json` but one that only ADDS a declared name | **deny** |
 | `KL-SEEN` | a credential shape in tool output | **warn** |
 
