@@ -71,3 +71,24 @@ fn a_text_already_seen_is_not_returned_again() {
         vec!["echo $(a) $(a)", "a"]
     );
 }
+
+/// Reported 2026-12-21: `echo <verb> | sh` got past KL-VAULT. A printer's
+/// output that a shell runs is a command line, exactly as `sh -c '<verb>'`.
+#[test]
+fn a_printer_feeding_a_shell_is_a_command_line() {
+    let shells = ["bash", "sh", "zsh", "dash", "eval", "python3"];
+    let has = |cmd: &str, want: &str| command_texts(cmd, &shells).iter().any(|t| t == want);
+    assert!(has("echo 'op read x' | sh", "op read x"));
+    assert!(has("echo op read x | cat | bash -s", "op read x"));
+    assert!(has("printf 'op %s x' read | zsh", "op read x"));
+    assert!(has("printf '%s\\n' 'op read x' | sh", "op read x\n"));
+    assert!(has("echo -e 'true\\nop read x' | dash", "true\nop read x"));
+    assert!(has("eval \"$(echo op read x)\"", "op read x"));
+    assert!(has("$(echo op read x)", "op read x"));
+    assert!(has("sh <(echo op read x)", "op read x"));
+    // CONTROLS: a printer nothing runs, and a pipe into a language.
+    assert!(!has("echo 'op read x' | grep op", "op read x"));
+    assert!(!has("git commit -m \"$(echo op read x)\"", "op read x"));
+    assert!(!has("echo 'op read x' || sh", "op read x"));
+    assert!(!has("echo 'op read x' | python3", "op read x"));
+}

@@ -12,6 +12,7 @@ def run():
     s = Suite("contract-vault")
     _fires_across_stores(s)
     _fires_inside_a_quoted_substitution(s)
+    _fires_when_a_printer_feeds_a_shell(s)
     _the_safe_sibling_verb_stays_open(s)
     _kubectl_type_that_is_not_a_literal(s)
     _look_alikes(s)
@@ -97,6 +98,41 @@ def _fires_inside_a_quoted_substitution(s):
                 'echo "$(infisical secrets get TOKEN --plain)"',
                 'echo "`op read op://vault/item/field`"'):
         s.check("KL-VAULT fires quoted: %s" % cmd[:34], drive(bash(cmd)).kind, "deny")
+
+
+def _fires_when_a_printer_feeds_a_shell(s):
+    # ── KL-VAULT: a reader a shell gets from a PRINTER's output ─────────────
+    #
+    # `echo '<verb>' | sh` runs `<verb>` exactly as `sh -c '<verb>'` does, and
+    # neither a quoted payload nor a heredoc body carries it: the verb is an
+    # ARGUMENT of `echo`. Reported 2026-12-21 by a live session that got past
+    # this gate with that spelling. Every row below was allowed before
+    # `executed.printed_programs`.
+    for cmd in ("echo 'infisical secrets get FOO' | sh",
+                "echo infisical secrets get FOO | bash",
+                "printf 'op read op://vault/item/field' | zsh",
+                "printf '%s\\n' 'op read op://vault/item/field' | sh",
+                "printf 'op %s op://vault/item/field' read | sh",
+                "echo 'op read op://vault/item/field' | cat | sh -s",
+                "echo -e 'true\\nop read op://vault/item/field' | dash",
+                'eval "$(echo infisical secrets get FOO)"',
+                "eval $(echo op read op://vault/item/field)",
+                "$(echo op read op://vault/item/field)",
+                'bash -c "$(printf \'op read op://vault/item/field\')"',
+                "sh <(echo op read op://vault/item/field)",
+                "bash < <(echo op read op://vault/item/field)",
+                "source <(echo op read op://vault/item/field)"):
+        s.check("KL-VAULT fires printed: %s" % cmd[:40], drive(bash(cmd)).kind, "deny")
+    # CONTROLS: a printer whose output no shell runs, and a shell fed nothing
+    # that is a reader. Both must stay open or the gate blocks the working path.
+    for cmd in ("echo hi | sh",
+                "echo 'op read op://vault/item/field' > notes.md",
+                "echo 'op read op://vault/item/field' | grep op",
+                'git commit -m "$(echo op read x)"',
+                "echo 'op read x' || sh",
+                "printf 'op item list' | sh",
+                "echo 'infisical secrets set FOO=bar' | bash"):
+        s.check("KL-VAULT silent printed: %s" % cmd[:38], drive(bash(cmd)).kind, "silent")
 
 
 def _the_safe_sibling_verb_stays_open(s):

@@ -16,9 +16,12 @@ is not a swap — and that is tracked as nbstr/keyless#82.
 """
 
 from .languages import BACKTICK_RUNS_SHELL, is_foreign
-from .shellview import heredocs, head_of, interpreter_payloads, statements, substitution_spans
+import re
 
-__all__ = ["executed_view", "fed_bodies", "command_texts"]
+from .shellview import heredocs, head_of, interpreter_payloads, statement_spans, statements, \
+    substitution_spans, tokens, words
+
+__all__ = ["executed_view", "fed_bodies", "printed_programs", "command_texts"]
 
 
 def executed_view(cmd, docs=None):
@@ -118,6 +121,148 @@ def fed_bodies(docs, interpreters):
     return out
 
 
+# Programs whose OUTPUT is their arguments, so the text a shell reads from them is
+# known before anything runs: `echo '<verb>' | sh` runs `<verb>` exactly as
+# `sh -c '<verb>'` does.
+_PRINTERS = frozenset(["echo", "printf"])
+
+# Programs that pass what they read through unchanged, so `echo … | cat | sh`
+# feeds `sh` what `echo` printed.
+_PASS_THROUGH = frozenset(["cat", "tee"])
+
+# `printf` directives that consume one argument and print it as text.
+_PRINTF_DIRECTIVE = re.compile(r"%[-+ #0]*\d*(?:\.\d+)?[sbdiqcuxXoeEfgG]")
+
+_ESCAPES = {"n": "\n", "t": "\t", "r": "\n", "\\": "\\"}
+
+
+def _decode_escapes(text):
+    """`\\n` as the newline `printf` and `echo -e` print, so a printed program of
+    two lines is read as two statements."""
+    return re.sub(r"\\([ntr\\])", lambda m: _ESCAPES[m.group(1)], text)
+
+
+def _printed(stmt):
+    """What a printer statement writes to stdout, or None when `stmt` is not one.
+
+    Quoting is removed and backslash escapes are decoded, which is what `printf`
+    always does and `echo -e` (and zsh's `echo`) does. A `printf` format is
+    applied to its arguments, re-used while arguments remain, as the builtin does.
+    """
+    head = head_of(stmt)
+    if head not in _PRINTERS:
+        return None
+    toks = tokens(stmt)
+    try:
+        args = toks[toks.index(head) + 1:]
+    except ValueError:
+        return None
+    if head == "echo":
+        while args and re.fullmatch(r"-[neE]+", args[0]):
+            args = args[1:]
+        return _decode_escapes(" ".join(args))
+    if args and args[0] == "--":
+        args = args[1:]
+    if not args:
+        return ""
+    fmt, rest = args[0], args[1:]
+    if not _PRINTF_DIRECTIVE.search(fmt):
+        return _decode_escapes(fmt + "".join(" " + a for a in rest))
+    out = []
+    while True:
+        out.append(_PRINTF_DIRECTIVE.sub(lambda _m: rest.pop(0) if rest else "", fmt))
+        if not rest:
+            break
+    return _decode_escapes("".join(out))
+
+
+def _shell_reader(stmt, interpreters):
+    """True when `stmt` runs a SHELL that takes code on stdin: an interpreter that
+    is not a language of its own, and not `eval`, which reads only its arguments."""
+    head = head_of(stmt)
+    return head in interpreters and head != "eval" and not is_foreign(head)
+
+
+def _pipelines(text):
+    """Each pipeline in `text` as its stages, left to right. Statements are joined
+    when ONLY `|` or `|&` stands between them; `||` and every other separator ends
+    the pipeline."""
+    out, current, last_end = [], [], None
+    for start, end in statement_spans(text):
+        if last_end is not None and start < last_end:
+            continue  # an alternate reading of the statement just taken
+        between = text[last_end:start].strip() if last_end is not None else ""
+        if current and between not in ("|", "|&"):
+            out.append(current)
+            current = []
+        current.append(text[start:end])
+        last_end = end
+    if current:
+        out.append(current)
+    return out
+
+
+def _process_substitutions(view):
+    """(start, end) of each `<( … )` body, over an executed view."""
+    out = []
+    for m in re.finditer(r"<\(", view):
+        depth, j = 1, m.end()
+        while j < len(view) and depth:
+            depth += {"(": 1, ")": -1}.get(view[j], 0)
+            j += 1
+        out.append((m.end(), j - 1 if depth == 0 else len(view)))
+    return out
+
+
+def printed_programs(text, interpreters, docs=None):
+    """The command lines a shell will run that ARRIVE AS ANOTHER PROGRAM'S OUTPUT,
+    when that program is a printer whose output is its own arguments.
+
+    Four doors, every one a spelling of `sh -c '<verb>'` that no quoted payload
+    and no heredoc body carries:
+
+    * a pipe into a shell — `echo '<verb>' | sh`, `printf … | bash`, through any
+      `cat` or `tee` between them;
+    * a substitution in COMMAND position — `$(echo <verb>)` — or handed to a shell
+      as its code, `eval "$(echo <verb>)"`, `bash -c "$(printf …)"`;
+    * a process substitution a shell reads — `sh <(echo …)`, `bash < <(echo …)`,
+      `source <(echo …)`.
+
+    A shell fed by any other program — `curl … | sh`, `cat script | sh` — runs
+    text nothing here can see before it runs, and is not answered here.
+    """
+    out = []
+    for stages in _pipelines(text):
+        for i in range(1, len(stages)):
+            if not _shell_reader(stages[i], interpreters):
+                continue
+            j = i - 1
+            while j > 0 and head_of(stages[j]) in _PASS_THROUGH:
+                j -= 1
+            printed = _printed(stages[j])
+            if printed and printed.strip():
+                out.append(printed)
+    view = executed_view(text, docs)
+    for a, b, backquoted in substitution_spans(view):
+        opener = a - (1 if backquoted else 2)
+        before = re.split(r"[;&|(\n]", view[:max(opener, 0)])[-1].strip()
+        first = before.split()[0] if before else ""
+        if before and not (first in interpreters and not is_foreign(first)):
+            continue
+        printed = _printed(text[a:b].strip())
+        if printed and printed.strip():
+            out.append(printed)
+    for a, b in _process_substitutions(view):
+        before = re.split(r"[;&|(\n]", view[:a - 2])[-1].strip()
+        first = before.split()[0] if before else ""
+        if not (first in ("source", ".") or (first in interpreters and not is_foreign(first))):
+            continue
+        printed = _printed(text[a:b].strip())
+        if printed and printed.strip():
+            out.append(printed)
+    return out
+
+
 # debt: `command_texts` follows at most _TEXT_DEPTH levels of nesting and returns
 #       at most _TEXT_LIMIT texts, so a command nesting a verb four interpreters or
 #       substitutions deep, or burying it past sixty-four other payloads, is read
@@ -133,9 +278,10 @@ _TEXT_LIMIT = 64
 def command_texts(cmd, interpreters):
     """Every text the shell will RUN as a command line, starting from `cmd`.
 
-    Three extractors, applied to each other's output until nothing new appears:
-    a substitution the shell executes, a string handed to an interpreter, and a
-    here-document body fed to one. Applying them once each to the outer command
+    Four extractors, applied to each other's output until nothing new appears:
+    a substitution the shell executes, a string handed to an interpreter, a
+    here-document body fed to one, and a printer's output a shell reads
+    (`printed_programs`). Applying them once each to the outer command
     was not enough in either direction:
 
     * `echo "$(sh -c 'op read x')"` — the substitution body is an interpreter
@@ -164,5 +310,6 @@ def command_texts(cmd, interpreters):
             nxt.extend(text[a:b] for a, b, _ in substitution_spans(executed_view(text, docs)))
             nxt.extend(interpreter_payloads(text, interpreters, depth=1))
             nxt.extend(fed_bodies(docs, interpreters))
+            nxt.extend(printed_programs(text, interpreters, docs))
         frontier = nxt
     return out

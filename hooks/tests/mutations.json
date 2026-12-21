@@ -2553,5 +2553,40 @@
   "file": "keyless_hooks/seal.py",
   "find": "    view = stripped(text)\n    arithmetic",
   "replace": "    view = text\n    arithmetic"
+ },
+ {
+  "id": "M293-printed-pipe-not-read",
+  "why": "A printer piped into a shell stops being read: `echo '<verb>' | sh` is allowed again.",
+  "file": "keyless_hooks/executed.py",
+  "find": "            if not _shell_reader(stages[i], interpreters):\n                continue\n            j = i - 1",
+  "replace": "            if True:\n                continue\n            j = i - 1"
+ },
+ {
+  "id": "M294-printed-substitution-not-read",
+  "why": "A printer's substitution in command position or handed to a shell stops being read: `eval \"$(echo <verb>)\"` is allowed again.",
+  "file": "keyless_hooks/executed.py",
+  "find": "        if before and not (first in interpreters and not is_foreign(first)):\n            continue",
+  "replace": "        if True:\n            continue"
+ },
+ {
+  "id": "M295-printed-process-substitution-not-read",
+  "why": "A printer's process substitution a shell reads stops being read: `sh <(echo <verb>)` is allowed again.",
+  "file": "keyless_hooks/executed.py",
+  "find": "        if not (first in (\"source\", \".\") or (first in interpreters and not is_foreign(first))):\n            continue",
+  "replace": "        if True:\n            continue"
+ },
+ {
+  "id": "M296-printed-programs-not-scanned",
+  "why": "command_texts stops following printed programs at all.",
+  "file": "keyless_hooks/executed.py",
+  "find": "            nxt.extend(printed_programs(text, interpreters, docs))\n",
+  "replace": ""
+ },
+ {
+  "id": "M297-printf-format-not-applied",
+  "why": "A printf format is no longer applied to its arguments: `printf 'op %s x' read | sh` is allowed again.",
+  "file": "keyless_hooks/executed.py",
+  "find": "        out.append(_PRINTF_DIRECTIVE.sub(lambda _m: rest.pop(0) if rest else \"\", fmt))",
+  "replace": "        out.append(fmt); rest.clear()"
  }
 ]
