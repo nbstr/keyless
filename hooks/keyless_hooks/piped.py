@@ -23,9 +23,12 @@ The consumer may be the shell itself, or `keyless run … -- <shell>`; in the
 second case the program runs under that run's seal, if it has one.
 """
 
+import re
+
+from .executed import executed_view
 from .scripts import SHELLS, _shell_operand
 from .seal import keyless_run_tail
-from .shellview import head_of, statement_spans, statements, stripped, unquote, words
+from .shellview import head_of, heredocs, statement_spans, statements, stripped, substitution_spans, unquote, words
 
 __all__ = ["piped_programs"]
 
@@ -43,11 +46,13 @@ def piped_programs(text):
     `payload` the producer statement as written. `sealed` is True when the
     shell is the child of a sealed `keyless run`.
     """
-    if not text or "|" not in text:
+    if not text:
         return []
+    out = [(LITERAL, program, False) for program in _substituted_programs(text)]
+    if "|" not in text:
+        return out
     view = stripped(text)
     spans = statement_spans(text)
-    out = []
     for idx in range(1, len(spans)):
         prev_start, prev_end = spans[idx - 1]
         between = view[prev_end:spans[idx][0]]
@@ -67,6 +72,45 @@ def piped_programs(text):
         else:
             out.extend((LITERAL, program, sealed) for program in programs)
     return out
+
+
+# Where a substitution's OUTPUT is run as code: the command word itself, or the
+# code a shell is handed — `eval "$(…)"`, `sh -c "$(…)"`, `source <(…)`.
+_RUNS_ITS_ARGUMENT = frozenset(["eval", "source", "."]) | SHELLS
+
+
+def _substituted_programs(text):
+    """The programs a literal printer hands a shell through a substitution:
+    `$(echo '<cmd>')` as a command, `eval "$(echo …)"`, `bash -c "$(printf …)"`,
+    and `sh <(echo …)`, `bash < <(echo …)`, `source <(echo …)`.
+
+    Only a LITERAL producer counts. A substitution that builds its output at
+    run time is how `eval "$(brew shellenv)"` and `$(which python3) x.py` are
+    written every day, and refusing those would block the working path; the
+    pipe form's UNDECIDABLE answer stays the pipe's."""
+    view = executed_view(text, heredocs(text))
+    out = []
+    for a, b, backquoted in substitution_spans(view):
+        if _runs_output(view, a - (1 if backquoted else 2), command_word=True):
+            out.extend(_literal_programs(text[a:b].strip(), head_of(text[a:b].strip())) or [])
+    for m in re.finditer(r"<\(", view):
+        depth, j = 1, m.end()
+        while j < len(view) and depth:
+            depth += {"(": 1, ")": -1}.get(view[j], 0)
+            j += 1
+        body = text[m.end():j - 1 if depth == 0 else len(view)].strip()
+        if _runs_output(view, m.start(), command_word=False):
+            out.extend(_literal_programs(body, head_of(body)) or [])
+    return out
+
+
+def _runs_output(view, at, command_word):
+    """True when what stands at `at` is run as code: the statement's first word
+    (`command_word`), or an argument of `eval`, `source` or a shell."""
+    before = re.split(r"[;&|(\n]", view[:max(at, 0)])[-1].strip()
+    if not before:
+        return command_word
+    return before.split()[0] in _RUNS_ITS_ARGUMENT
 
 
 def _reads_stdin(stmt):

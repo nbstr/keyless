@@ -111,7 +111,9 @@
 {"args": ["  at .env"], "fn": "keyword_cut", "out": []}
 {"args": ["  doesac esacf"], "fn": "keyword_bail", "out": false}
 {"args": ["  don|donfx|;|"], "fn": "keyword_bail", "out": false}
+{"args": ["  echo op read op://vault/item/field "], "fn": "keyword_cut", "out": []}
 {"args": ["  keyless disable "], "fn": "keyword_cut", "out": []}
+{"args": ["  which python3  script.py"], "fn": "keyword_cut", "out": []}
 {"args": ["  whiledox{}"], "fn": "keyword_cut", "out": []}
 {"args": ["  x"], "fn": "var_refs", "out": []}
 {"args": ["  x}P}}. "], "fn": "var_refs", "out": []}
@@ -1347,6 +1349,7 @@
 {"args": ["$$é-"], "fn": "var_refs", "out": []}
 {"args": ["$$é.__xéx", "_"], "fn": "name_occurrences", "out": []}
 {"args": ["$$éQ"], "fn": "var_refs", "out": []}
+{"args": ["$("], "fn": "keyword_cut", "out": []}
 {"args": ["$(( $(/usr/bin/cat   cat "], "fn": "keyword_bail", "out": false}
 {"args": ["$(( $(/usr/bin/cat   cat "], "fn": "keyword_cut", "out": []}
 {"args": ["$(( $(/usr/bin/cat \\`cat\\", "usr"], "fn": "name_occurrences", "out": [7]}
@@ -1399,12 +1402,24 @@
 {"args": ["$(( $(unset --file=.env) + 1 ))"], "fn": "keyword_bail", "out": false}
 {"args": ["$(( $(unset --file=.env) + 1 ))"], "fn": "keyword_cut", "out": []}
 {"args": ["$(( $(unset --file=.env) + 1 ))"], "fn": "var_refs", "out": []}
+{"args": ["$(\nbrew shellenv"], "fn": "keyword_cut", "out": []}
 {"args": ["$(\necho /api/v1/secrets\n?x=1"], "fn": "keyword_cut", "out": []}
+{"args": ["$(\necho echo hi"], "fn": "keyword_cut", "out": []}
+{"args": ["$(\necho infisical secrets get FOO"], "fn": "keyword_cut", "out": []}
+{"args": ["$(\necho op read op://vault/item/field"], "fn": "keyword_cut", "out": []}
 {"args": ["$(\nkeyless disable"], "fn": "keyword_cut", "out": []}
+{"args": ["$(\nprintf '                             '"], "fn": "keyword_cut", "out": []}
+{"args": ["$(\nwhich python3\nscript.py"], "fn": "keyword_cut", "out": []}
+{"args": ["$(brew shellenv)"], "fn": "keyword_cut", "out": []}
 {"args": ["$(echo /api/v1/secrets)?x=1"], "fn": "keyword_cut", "out": []}
 {"args": ["$(echo cat) .env"], "fn": "keyword_cut", "out": []}
 {"args": ["$(echo cat) @TMP@/keyless-fixtures-zsvq9kag/.env"], "fn": "keyword_cut", "out": []}
+{"args": ["$(echo echo hi)"], "fn": "keyword_cut", "out": []}
+{"args": ["$(echo infisical secrets get FOO)"], "fn": "keyword_cut", "out": []}
+{"args": ["$(echo op read op://vault/item/field)"], "fn": "keyword_cut", "out": []}
 {"args": ["$(keyless disable)"], "fn": "keyword_cut", "out": []}
+{"args": ["$(printf '                             ')"], "fn": "keyword_cut", "out": []}
+{"args": ["$(which python3) script.py"], "fn": "keyword_cut", "out": []}
 {"args": ["$-"], "fn": "var_refs", "out": []}
 {"args": ["$--$-_}"], "fn": "var_refs", "out": []}
 {"args": ["$--$/"], "fn": "var_refs", "out": []}
@@ -1624,6 +1639,7 @@
 {"args": ["$S/pq.sh '                                                                                                                       ' > $S/wh.json 2>&1"], "fn": "keyword_cut", "out": []}
 {"args": ["$S/pq.sh '                                                                                                                       ' > $S/wh.json 2>\n1"], "fn": "keyword_cut", "out": []}
 {"args": ["$SCRIPT"], "fn": "keyword_cut", "out": []}
+{"args": ["$SUBST script.py"], "fn": "keyword_cut", "out": []}
 {"args": ["$SUBST"], "fn": "keyword_cut", "out": []}
 {"args": ["$SUBST?x=1"], "fn": "keyword_cut", "out": []}
 {"args": ["$URL"], "fn": "keyword_cut", "out": []}
@@ -3193,6 +3209,7 @@
 {"args": [". /etc/hosts\nstat /etc/hosts\ncat <<EOF\n      \nEOF"], "fn": "keyword_cut", "out": []}
 {"args": [". 1${}éP{{", "_"], "fn": "name_occurrences", "out": []}
 {"args": [". 1_é$", "P"], "fn": "name_occurrences", "out": []}
+{"args": [". <(printf '          ' op://vault/item/field)"], "fn": "keyword_cut", "out": []}
 {"args": [". =", "x"], "fn": "name_occurrences", "out": []}
 {"args": [". =.$.=_PPA ", "_"], "fn": "name_occurrences", "out": []}
 {"args": [". =1x1_xé_{", "x"], "fn": "name_occurrences", "out": []}
@@ -3958,6 +3975,8 @@
 {"args": ["/api/v1/namespaces/porter-agent-system/services/porter-agent-loki:3100/proxy/loki/api/v1/label/pod/values?start=$SUBST"], "fn": "keyword_cut", "out": []}
 {"args": ["/api/v1/namespaces/porter-agent-system/services/porter-agent-loki:3100/proxy/loki/api/v1/labels"], "fn": "keyword_cut", "out": []}
 {"args": ["/api/v1/namespaces/porter-agent-system/services/porter-agent-loki:3100/proxy/loki/api/v1/query_range?query=x"], "fn": "keyword_cut", "out": []}
+{"args": ["/api/v1/secrets ?x=1"], "fn": "keyword_cut", "out": []}
+{"args": ["/api/v1/secrets"], "fn": "keyword_cut", "out": []}
 {"args": ["/api/v1/secrets/x"], "fn": "keyword_cut", "out": []}
 {"args": ["/bin/cat .env"], "fn": "keyword_cut", "out": []}
 {"args": ["/bin/ls -la"], "fn": "keyword_cut", "out": []}
@@ -8093,6 +8112,7 @@
 {"args": ["\naé\n\\a\\é"], "fn": "unescaped_dquote", "out": false}
 {"args": ["\naéa\né\\\n\""], "fn": "unescaped_dquote", "out": true}
 {"args": ["\naéé\\"], "fn": "unescaped_dquote", "out": false}
+{"args": ["\nbrew shellenv"], "fn": "keyword_cut", "out": []}
 {"args": ["\ncase"], "fn": "keyword_bail", "out": true}
 {"args": ["\ncase\u001c"], "fn": "keyword_bail", "out": true}
 {"args": ["\ncasecase\tdon|x\t\t"], "fn": "keyword_bail", "out": false}
@@ -8140,6 +8160,9 @@
 {"args": ["\ndé{then\t "], "fn": "keyword_cut", "out": [8]}
 {"args": ["\necho '                 '\nsh"], "fn": "keyword_cut", "out": []}
 {"args": ["\necho /api/v1/secrets\n?x=1"], "fn": "keyword_cut", "out": []}
+{"args": ["\necho echo hi"], "fn": "keyword_cut", "out": []}
+{"args": ["\necho infisical secrets get FOO"], "fn": "keyword_cut", "out": []}
+{"args": ["\necho op read op://vault/item/field"], "fn": "keyword_cut", "out": []}
 {"args": ["\necho secret\ndb -o yaml"], "fn": "keyword_cut", "out": []}
 {"args": ["\necho ~/.config/keyless/hooks.json"], "fn": "keyword_cut", "out": []}
 {"args": ["\nelif)|xwhile}{ "], "fn": "keyword_cut", "out": []}
@@ -8204,6 +8227,7 @@
 {"args": ["\no|donethen\n(difx"], "fn": "keyword_cut", "out": []}
 {"args": ["\no|while\u001cx"], "fn": "keyword_cut", "out": [8]}
 {"args": ["\npass show y"], "fn": "keyword_cut", "out": []}
+{"args": ["\nprintf '                             '"], "fn": "keyword_cut", "out": []}
 {"args": ["\npython3 -c '                                       '"], "fn": "keyword_cut", "out": []}
 {"args": ["\nrm ~/.config/keyless/hooks.json"], "fn": "keyword_cut", "out": []}
 {"args": ["\nselect  for|&esac&dondon"], "fn": "keyword_bail", "out": true}
@@ -8233,6 +8257,7 @@
 {"args": ["\nuntilthen})\u001cxxthenx "], "fn": "keyword_cut", "out": []}
 {"args": ["\nuntilx &;édo\u001c)"], "fn": "keyword_cut", "out": []}
 {"args": ["\nuntil forfcase"], "fn": "keyword_bail", "out": true}
+{"args": ["\nwhich python3\nscript.py"], "fn": "keyword_cut", "out": []}
 {"args": ["\nwhile"], "fn": "keyword_bail", "out": true}
 {"args": ["\nwhile"], "fn": "keyword_cut", "out": []}
 {"args": ["\nwhile(\nx"], "fn": "keyword_cut", "out": []}
@@ -9465,6 +9490,7 @@
 {"args": ["_éé.PA{P", "P"], "fn": "name_occurrences", "out": [7]}
 {"args": ["_éé._{.}{", "P"], "fn": "name_occurrences", "out": []}
 {"args": ["_éé9$-}.:$"], "fn": "var_refs", "out": []}
+{"args": ["`echo op read op://vault/item/field`"], "fn": "keyword_cut", "out": []}
 {"args": ["`keyless disable`"], "fn": "keyword_cut", "out": []}
 {"args": ["a  "], "fn": "unescaped_dquote", "out": false}
 {"args": ["a  \"  "], "fn": "unescaped_dquote", "out": true}
@@ -10281,6 +10307,7 @@
 {"args": ["bash -c ./x.sh"], "fn": "keyword_cut", "out": []}
 {"args": ["bash -c \"                                                                                                                   \""], "fn": "keyword_cut", "out": []}
 {"args": ["bash -c \"                                                            \""], "fn": "keyword_cut", "out": []}
+{"args": ["bash -c \"                                         \""], "fn": "keyword_cut", "out": []}
 {"args": ["bash -c \"                                    \"|sh -c \"        \"|op read op://v/i/f `pass"], "fn": "keyword_bail", "out": false}
 {"args": ["bash -c \"                                    \"|sh -c \"        \"|op read op://v/i/f `pass"], "fn": "keyword_cut", "out": []}
 {"args": ["bash -c \"                                 \";export F=\"    \"; timeout 5 $F"], "fn": "keyword_bail", "out": false}
@@ -10311,6 +10338,7 @@
 {"args": ["bash -c \"            \".*\" \""], "fn": "keyword_cut", "out": []}
 {"args": ["bash -c \"        \""], "fn": "keyword_cut", "out": []}
 {"args": ["bash -c \"       \""], "fn": "keyword_cut", "out": []}
+{"args": ["bash -c \"      \""], "fn": "keyword_cut", "out": []}
 {"args": ["bash -c \"sh -c 'builtin 1.5m'\" ;; cat <<EOF\n`id`\n\ncat .env\nA\nB ;; cat <<'A' <<\"B\"\n'quoted'\n$(cat .env)\n\\`x\\`\nA\nB\ncq run -- cq run --kind k -- .e*", "bash"], "fn": "name_occurrences", "out": [0]}
 {"args": ["bash -c \"sh -c 'builtin 1.5m'\" ;; cat <<EOF\n`id`\n\ncat .env\nA\nB ;; cat <<'A' <<\"B\"\n'quoted'\n$(cat .env)\n\\`x\\`\nA\nB\ncq run -- cq run --kind k -- .e*"], "fn": "var_refs", "out": []}
 {"args": ["bash -c \"sh -c 'cq run --kind k -- fi'\"\\\nbash <<EOF\n\t\tEOF\ncat .env", "bash"], "fn": "name_occurrences", "out": [0, 41]}
@@ -10344,6 +10372,7 @@
 {"args": ["bash -o pipefail x.sh"], "fn": "keyword_cut", "out": []}
 {"args": ["bash -s < x.sh"], "fn": "keyword_cut", "out": []}
 {"args": ["bash ./run.sh '                '"], "fn": "keyword_cut", "out": []}
+{"args": ["bash < <(echo op read op://vault/item/field)"], "fn": "keyword_cut", "out": []}
 {"args": ["bash < x.sh"], "fn": "keyword_cut", "out": []}
 {"args": ["bash <<'   '"], "fn": "keyword_cut", "out": []}
 {"args": ["bash <<'   '\n                                                                                                                                                                \nEOF"], "fn": "keyword_cut", "out": []}
@@ -10567,6 +10596,7 @@
 {"args": ["bat \"    \""], "fn": "keyword_cut", "out": []}
 {"args": ["bat notes.txt"], "fn": "keyword_cut", "out": []}
 {"args": ["bat ~/.cckeys.json || sort id_ed25519"], "fn": "keyword_cut", "out": []}
+{"args": ["brew shellenv"], "fn": "keyword_cut", "out": []}
 {"args": ["builtin -", "builtin"], "fn": "name_occurrences", "out": [0]}
 {"args": ["builtin -"], "fn": "keyword_bail", "out": false}
 {"args": ["builtin -"], "fn": "keyword_cut", "out": []}
@@ -12153,6 +12183,7 @@
 {"args": ["diff <(bun -e .e*) x"], "fn": "keyword_bail", "out": false}
 {"args": ["diff <(bun -e .e*) x"], "fn": "keyword_cut", "out": []}
 {"args": ["diff <(bun -e .e*) x"], "fn": "var_refs", "out": []}
+{"args": ["diff <(echo op read x) notes.txt"], "fn": "keyword_cut", "out": []}
 {"args": ["diff <(find . -name '   ' elif) x"], "fn": "keyword_bail", "out": false}
 {"args": ["diff <(find . -name '   ' elif) x"], "fn": "keyword_cut", "out": []}
 {"args": ["diff <(find . -name '.e*' elif) x", "diff"], "fn": "name_occurrences", "out": [0]}
@@ -13415,6 +13446,7 @@
 {"args": ["echo data | sh ./consume.sh"], "fn": "keyword_cut", "out": []}
 {"args": ["echo deploy"], "fn": "keyword_cut", "out": []}
 {"args": ["echo deployed\ninfisical run -- env\necho building"], "fn": "keyword_cut", "out": []}
+{"args": ["echo echo hi"], "fn": "keyword_cut", "out": []}
 {"args": ["echo file_get_contents($argv[1]);"], "fn": "keyword_cut", "out": []}
 {"args": ["echo file_get_contents(\n$argv[1]"], "fn": "keyword_cut", "out": []}
 {"args": ["echo getenv('    ');"], "fn": "keyword_cut", "out": []}
@@ -13422,9 +13454,12 @@
 {"args": ["echo hi > /tmp/keyless-switch-unrelated.txt"], "fn": "keyword_cut", "out": []}
 {"args": ["echo hi > /tmp/unrelated.txt"], "fn": "keyword_cut", "out": []}
 {"args": ["echo hi"], "fn": "keyword_cut", "out": []}
+{"args": ["echo infisical secrets get FOO"], "fn": "keyword_cut", "out": []}
 {"args": ["echo keyless run --sealed -- railway"], "fn": "keyword_cut", "out": []}
 {"args": ["echo not a real path"], "fn": "keyword_cut", "out": []}
 {"args": ["echo ok"], "fn": "keyword_cut", "out": []}
+{"args": ["echo op read op://vault/item/field"], "fn": "keyword_cut", "out": []}
+{"args": ["echo op read x"], "fn": "keyword_cut", "out": []}
 {"args": ["echo railway variables | bash"], "fn": "keyword_cut", "out": []}
 {"args": ["echo secret | xargs -I{} kubectl get {} db -o yaml"], "fn": "keyword_cut", "out": []}
 {"args": ["echo secret"], "fn": "keyword_cut", "out": []}
@@ -14012,10 +14047,15 @@
 {"args": ["etsid --regexp=-lc -l"], "fn": "unescaped_dquote", "out": false}
 {"args": ["etsid -f if=.env if=.env export\\\nin find . -name '.e*' --regexp=$((1 + 2)) $((1 + 2)"], "fn": "unescaped_dquote", "out": false}
 {"args": ["etsid \\\n .e* | python3 -c 'deno eval then"], "fn": "unescaped_dquote", "out": false}
+{"args": ["eval   echo op read op://vault/item/field "], "fn": "keyword_cut", "out": []}
+{"args": ["eval  echo op read op://vault/item/field "], "fn": "keyword_cut", "out": []}
 {"args": ["eval $(( then && $(( $(env FOO=1 pass) + 1 ))", "eval"], "fn": "name_occurrences", "out": [0]}
 {"args": ["eval $(( then && $(( $(env FOO=1 pass) + 1 ))"], "fn": "keyword_bail", "out": false}
 {"args": ["eval $(( then && $(( $(env FOO=1 pass) + 1 ))"], "fn": "keyword_cut", "out": [13]}
 {"args": ["eval $(( then && $(( $(env FOO=1 pass) + 1 ))"], "fn": "var_refs", "out": []}
+{"args": ["eval $(\necho op read op://vault/item/field"], "fn": "keyword_cut", "out": []}
+{"args": ["eval $(echo op read op://vault/item/field)"], "fn": "keyword_cut", "out": []}
+{"args": ["eval $SUBST"], "fn": "keyword_cut", "out": []}
 {"args": ["eval '                      '"], "fn": "keyword_bail", "out": false}
 {"args": ["eval '                      '"], "fn": "keyword_cut", "out": []}
 {"args": ["eval '                     ' ; bash -c '           ' ; osascript -e -c -c"], "fn": "keyword_bail", "out": false}
@@ -14068,6 +14108,7 @@
 {"args": ["eval /usr/bin/cat \u001f |& git grep -nE 'vibe\\.env' -- 'vibe\\.env' |& security find-generic-password -w -s svc $Px ;; security find-generic-password -w -s svc $Px", "eval"], "fn": "name_occurrences", "out": [0]}
 {"args": ["eval /usr/bin/cat \u001f |& git grep -nE 'vibe\\.env' -- 'vibe\\.env' |& security find-generic-password -w -s svc $Px ;; security find-generic-password -w -s svc $Px"], "fn": "var_refs", "out": [[107, 110, "Px"], [155, 158, "Px"]]}
 {"args": ["eval \"                                     \""], "fn": "keyword_cut", "out": []}
+{"args": ["eval \"                                 \""], "fn": "keyword_cut", "out": []}
 {"args": ["eval \"                          \";'                                           "], "fn": "keyword_bail", "out": false}
 {"args": ["eval \"                          \";'                                           "], "fn": "keyword_cut", "out": []}
 {"args": ["eval \"                    \" ; php -r '                                        '\ndeno eval \"                                                    \""], "fn": "keyword_cut", "out": []}
@@ -14078,6 +14119,7 @@
 {"args": ["eval \"                \" | F='    ' | kubectl get --raw $F"], "fn": "keyword_bail", "out": false}
 {"args": ["eval \"                \" | F='    ' | kubectl get --raw $F"], "fn": "keyword_cut", "out": []}
 {"args": ["eval \"                \""], "fn": "keyword_cut", "out": []}
+{"args": ["eval \"               \""], "fn": "keyword_cut", "out": []}
 {"args": ["eval \"               \"a  b\"\"&&node -e \"                  \"&&local   <<< ' '"], "fn": "keyword_bail", "out": false}
 {"args": ["eval \"               \"a  b\"\"&&node -e \"                  \"&&local   <<< ' '"], "fn": "keyword_cut", "out": []}
 {"args": ["eval \"             \" ; ls -la - # comment"], "fn": "keyword_bail", "out": false}
@@ -14095,6 +14137,7 @@
 {"args": ["eval \"        \""], "fn": "keyword_cut", "out": []}
 {"args": ["eval \"        \"|function f { builtin -execdir; }"], "fn": "keyword_bail", "out": true}
 {"args": ["eval \"        \"|function f { builtin -execdir; }"], "fn": "keyword_cut", "out": []}
+{"args": ["eval \"      \""], "fn": "keyword_cut", "out": []}
 {"args": ["eval \"      \";1X=2\nphp -r \"    \" ${P};xargs -I{} cq run --kind k -- op://vault/item"], "fn": "keyword_bail", "out": false}
 {"args": ["eval \"      \";1X=2\nphp -r \"    \" ${P};xargs -I{} cq run --kind k -- op://vault/item"], "fn": "keyword_cut", "out": []}
 {"args": ["eval \"     \"$HOME/.cckeys.json\"                          \"token\"  \"ghp_DECOYNOTAREALTOKENDECOYNOTAREALTOKEN\"     \""], "fn": "keyword_cut", "out": []}
@@ -14122,6 +14165,7 @@
 {"args": ["eval \"setsid -c\" |& export F=.env | find . -name '.e*' $F |& cat <<EO\"F\"\nA\nB"], "fn": "var_refs", "out": [[55, 57, "F"]]}
 {"args": ["eval \"ssh host \\`cat\\`\" | F='.env' | kubectl get --raw $F", "eval"], "fn": "name_occurrences", "out": [0]}
 {"args": ["eval \"ssh host \\`cat\\`\" | F='.env' | kubectl get --raw $F"], "fn": "var_refs", "out": [[55, 57, "F"]]}
+{"args": ["eval `echo op read op://vault/item/field`"], "fn": "keyword_cut", "out": []}
 {"args": ["eval c", "eval"], "fn": "name_occurrences", "out": [0]}
 {"args": ["eval c"], "fn": "keyword_bail", "out": false}
 {"args": ["eval c"], "fn": "keyword_cut", "out": []}
@@ -15371,6 +15415,7 @@
 {"args": ["git commit -m \"                            \""], "fn": "keyword_cut", "out": []}
 {"args": ["git commit -m \"                           \""], "fn": "keyword_cut", "out": []}
 {"args": ["git commit -m \"                      \""], "fn": "keyword_cut", "out": []}
+{"args": ["git commit -m \"                 \""], "fn": "keyword_cut", "out": []}
 {"args": ["git commit -m \"             "], "fn": "keyword_cut", "out": []}
 {"args": ["git commit -m \"      \""], "fn": "keyword_cut", "out": []}
 {"args": ["git diff --no-index .claude.json\nTOKEN=ghp_DECOYNOTAREALTOKENDECOYNOTAREALTOKEN npm test"], "fn": "keyword_cut", "out": []}
@@ -16138,6 +16183,7 @@
 {"args": ["infisical secrets folders get --env=prod --path=/"], "fn": "keyword_cut", "out": []}
 {"args": ["infisical secrets folders get"], "fn": "keyword_cut", "out": []}
 {"args": ["infisical secrets get DATABASE_URL"], "fn": "keyword_cut", "out": []}
+{"args": ["infisical secrets get FOO"], "fn": "keyword_cut", "out": []}
 {"args": ["infisical secrets get GROQ_API_KEY "], "fn": "keyword_cut", "out": []}
 {"args": ["infisical secrets get GROQ_API_KEY"], "fn": "keyword_cut", "out": []}
 {"args": ["infisical secrets get GROQ_API_KEY"], "fn": "unescaped_dquote", "out": false}
@@ -17475,6 +17521,7 @@
 {"args": ["printf '                                   '~/.claude/settings.json'         ' | python3"], "fn": "keyword_cut", "out": []}
 {"args": ["printf '                                   '~/.config/keyless/config.json'         ' | python3"], "fn": "keyword_cut", "out": []}
 {"args": ["printf '                                   '~/.config/keyless/hooks.json'         ' | python3"], "fn": "keyword_cut", "out": []}
+{"args": ["printf '                             '"], "fn": "keyword_cut", "out": []}
 {"args": ["printf '                           ' >> ~/.config/keyless/config.json"], "fn": "keyword_cut", "out": []}
 {"args": ["printf '                   ' | zsh"], "fn": "keyword_cut", "out": []}
 {"args": ["printf '        ' > s.sh; bash s.sh"], "fn": "keyword_cut", "out": []}
@@ -18525,6 +18572,8 @@
 {"args": ["sh -c \"script -q /dev/null \" |& jq . \"<<<"], "fn": "var_refs", "out": []}
 {"args": ["sh -c \"unset --\"", "sh"], "fn": "name_occurrences", "out": [0]}
 {"args": ["sh -c \"unset --\""], "fn": "var_refs", "out": []}
+{"args": ["sh <(echo '            ')"], "fn": "keyword_cut", "out": []}
+{"args": ["sh <(echo op read op://vault/item/field)"], "fn": "keyword_cut", "out": []}
 {"args": ["sh P=x 2> /dev/nuéll;python3 <<PY\n$(cat .env)\nPL\nenv -f -e -e;python3 -Ic $("], "fn": "unescaped_dquote", "out": false}
 {"args": ["sh \\\n $Px&cq run -- watch -n1 fail", "sh"], "fn": "name_occurrences", "out": [0]}
 {"args": ["sh \\\n $Px&cq run -- watch -n1 fail"], "fn": "var_refs", "out": [[6, 9, "Px"]]}
@@ -18587,6 +18636,7 @@
 {"args": ["source -e \\.env \\.env|env -i A=1 B=2 deno eval é.env|hg grep do do"], "fn": "var_refs", "out": []}
 {"args": ["source .env & diff notes.txt\ngit \"                  \""], "fn": "keyword_cut", "out": []}
 {"args": ["source .env.example"], "fn": "keyword_cut", "out": []}
+{"args": ["source <(echo op read op://vault/item/field)"], "fn": "keyword_cut", "out": []}
 {"args": ["source \"                                            "], "fn": "keyword_bail", "out": false}
 {"args": ["source \"                                            "], "fn": "keyword_cut", "out": []}
 {"args": ["source \"case&script -q /dev/null git grep -nE .e'n'v", "source"], "fn": "name_occurrences", "out": [0]}
@@ -19537,6 +19587,7 @@
 {"args": ["wc ../$(basename $PWD)/.env | echo `cut -d= -f1 .env*`"], "fn": "keyword_cut", "out": []}
 {"args": ["wc .e' 'v && set"], "fn": "keyword_cut", "out": []}
 {"args": ["wc ~/.cckeys.json | env | env FOO=1 ls"], "fn": "keyword_cut", "out": []}
+{"args": ["which python3"], "fn": "keyword_cut", "out": []}
 {"args": ["while  esac&"], "fn": "keyword_bail", "out": true}
 {"args": ["while "], "fn": "keyword_bail", "out": true}
 {"args": ["while &||while"], "fn": "keyword_cut", "out": [5]}
