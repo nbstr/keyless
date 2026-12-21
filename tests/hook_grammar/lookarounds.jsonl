@@ -3336,7 +3336,7 @@
 {"args": ["...{$ .${", "P_1"], "fn": "name_occurrences", "out": []}
 {"args": ["...éP"], "fn": "var_refs", "out": []}
 {"args": ["../"], "fn": "var_refs", "out": []}
-{"args": ["../kl-script-indirection-d764e1og/x.sh"], "fn": "keyword_cut", "out": []}
+{"args": ["../kl-script-indirection-shjk8sky/x.sh"], "fn": "keyword_cut", "out": []}
 {"args": ["..1_1PA_ ", "PA"], "fn": "name_occurrences", "out": []}
 {"args": ["..:"], "fn": "var_refs", "out": []}
 {"args": ["..:/9-__Q$."], "fn": "var_refs", "out": []}
@@ -5424,11 +5424,11 @@
 {"args": [">&- script -q /dev/null .en"], "fn": "unescaped_dquote", "out": false}
 {"args": [">))&- sudo -u x -exe"], "fn": "unescaped_dquote", "out": false}
 {"args": [">> f bash `cat .env"], "fn": "unescaped_dquote", "out": false}
-{"args": ["@TMP@/keyless-sealed-p9fyjziu/leaks.sh"], "fn": "keyword_cut", "out": []}
-{"args": ["@TMP@/keyless-sealed-p9fyjziu/reads.sh"], "fn": "keyword_cut", "out": []}
-{"args": ["@TMP@/kl-script-indirection-d764e1og/core/pr bugbot-clean 10739 > /tmp/bbclean10739.log 2>&1; echo \"           \""], "fn": "keyword_cut", "out": []}
-{"args": ["@TMP@/kl-script-indirection-d764e1og/core/pr bugbot-clean 10739 > /tmp/bbclean10739.log 2>\n1\necho \"           \""], "fn": "keyword_cut", "out": []}
-{"args": ["@TMP@/kl-script-indirection-d764e1og/x.sh"], "fn": "keyword_cut", "out": []}
+{"args": ["@TMP@/keyless-sealed-v7157clq/leaks.sh"], "fn": "keyword_cut", "out": []}
+{"args": ["@TMP@/keyless-sealed-v7157clq/reads.sh"], "fn": "keyword_cut", "out": []}
+{"args": ["@TMP@/kl-script-indirection-shjk8sky/core/pr bugbot-clean 10739 > /tmp/bbclean10739.log 2>&1; echo \"           \""], "fn": "keyword_cut", "out": []}
+{"args": ["@TMP@/kl-script-indirection-shjk8sky/core/pr bugbot-clean 10739 > /tmp/bbclean10739.log 2>\n1\necho \"           \""], "fn": "keyword_cut", "out": []}
+{"args": ["@TMP@/kl-script-indirection-shjk8sky/x.sh"], "fn": "keyword_cut", "out": []}
 {"args": ["A=1 B=2 | deno eval $F ;; ssh host    [.]env ;; bash -c '             '"], "fn": "keyword_bail", "out": false}
 {"args": ["A=1 B=2 | deno eval $F ;; ssh host    [.]env ;; bash -c '             '"], "fn": "keyword_cut", "out": []}
 {"args": ["A=1 B=2 | deno eval $F ;; ssh host \\\n [.]env ;; bash -c '. \"proc\\.env\"'", "A"], "fn": "name_occurrences", "out": [0]}
@@ -10476,9 +10476,9 @@
 {"args": ["bash <<EOF\nop read op://a/b\n'quoted'\nA\nB"], "fn": "var_refs", "out": []}
 {"args": ["bash <<EOF\npass show x\nEOF \n\tEOF || bash -c 'declare -x pass'", "bash"], "fn": "name_occurrences", "out": [0, 36]}
 {"args": ["bash <<EOF\npass show x\nEOF \n\tEOF || bash -c 'declare -x pass'"], "fn": "var_refs", "out": []}
-{"args": ["bash @TMP@/keyless-sealed-p9fyjziu/reads-too.sh"], "fn": "keyword_cut", "out": []}
-{"args": ["bash @TMP@/keyless-sealed-p9fyjziu/reads.sh"], "fn": "keyword_cut", "out": []}
-{"args": ["bash @TMP@/kl-script-indirection-d764e1og/x.sh"], "fn": "keyword_cut", "out": []}
+{"args": ["bash @TMP@/keyless-sealed-v7157clq/reads-too.sh"], "fn": "keyword_cut", "out": []}
+{"args": ["bash @TMP@/keyless-sealed-v7157clq/reads.sh"], "fn": "keyword_cut", "out": []}
+{"args": ["bash @TMP@/kl-script-indirection-shjk8sky/x.sh"], "fn": "keyword_cut", "out": []}
 {"args": ["bash P < <(cat .env)\nfor f in 1.5m; do deno eval $f; done", "bash"], "fn": "name_occurrences", "out": [0]}
 {"args": ["bash P < <(cat .env)\nfor f in 1.5m; do deno eval $f; done"], "fn": "keyword_bail", "out": true}
 {"args": ["bash P < <(cat .env)\nfor f in 1.5m; do deno eval $f; done"], "fn": "keyword_cut", "out": [38]}
@@ -11597,10 +11597,10 @@
 {"args": ["cat >> report.md <<'   '"], "fn": "keyword_cut", "out": []}
 {"args": ["cat >> report.md <<'   '\n                                         \n               \nEOF"], "fn": "keyword_cut", "out": []}
 {"args": ["cat >> report.md <<'   '\n                              \n               \nEOF"], "fn": "keyword_cut", "out": []}
-{"args": ["cat @TMP@/keyless-daemon-advice-mi81cq30/daemon-absent/.env"], "fn": "keyword_cut", "out": []}
-{"args": ["cat @TMP@/keyless-daemon-advice-mi81cq30/daemon-wedged/.env"], "fn": "keyword_cut", "out": []}
-{"args": ["cat @TMP@/keyless-daemon-advice-mi81cq30/declared-only/.env"], "fn": "keyword_cut", "out": []}
-{"args": ["cat @TMP@/keyless-daemon-advice-mi81cq30/malformed-config/.env"], "fn": "keyword_cut", "out": []}
+{"args": ["cat @TMP@/keyless-daemon-advice-l3offsfj/daemon-absent/.env"], "fn": "keyword_cut", "out": []}
+{"args": ["cat @TMP@/keyless-daemon-advice-l3offsfj/daemon-wedged/.env"], "fn": "keyword_cut", "out": []}
+{"args": ["cat @TMP@/keyless-daemon-advice-l3offsfj/declared-only/.env"], "fn": "keyword_cut", "out": []}
+{"args": ["cat @TMP@/keyless-daemon-advice-l3offsfj/malformed-config/.env"], "fn": "keyword_cut", "out": []}
 {"args": ["cat @TMP@/keyless-fixtures-zsvq9kag/.env"], "fn": "keyword_cut", "out": []}
 {"args": ["cat @TMP@/keyless-fixtures-zsvq9kag/switch-guardfile/proj/.keyless-hooks.json | python3 -c '                                            '"], "fn": "keyword_cut", "out": []}
 {"args": ["cat @TMP@/keyless-fixtures-zsvq9kag/switch-guardfile/proj/.keyless-hooks.json"], "fn": "keyword_cut", "out": []}
@@ -11656,6 +11656,9 @@
 {"args": ["cd /tmp\nexport KUBECONFIG=/tmp/kc\nP=/api/v1/namespaces/porter-agent-system/services/porter-agent-loki:3100/proxy/loki/api/v1\nkubectl get --raw \"         \""], "fn": "keyword_cut", "out": []}
 {"args": ["cd /tmp\nexport KUBECONFIG=/tmp/kc\nP=/api/v1/namespaces/porter-agent-system/services/porter-agent-loki:3100/proxy/loki/api/v1\nkubectl get --raw \"$P/labels\"", "KUBECONFIG"], "fn": "name_occurrences", "out": [15]}
 {"args": ["cd /tmp\nexport KUBECONFIG=/tmp/kc\nP=/api/v1/namespaces/porter-agent-system/services/porter-agent-loki:3100/proxy/loki/api/v1\nkubectl get --raw \"$P/labels\"", "P"], "fn": "name_occurrences", "out": [34, 145]}
+{"args": ["cd @TMP@/keyless-clobber-wt-p0y7_xq4 && ln -sf @TMP@/keyless-clobber-main-mi81cq30/.env .env"], "fn": "keyword_cut", "out": []}
+{"args": ["cd @TMP@/keyless-clobber-wt-p0y7_xq4; ln -sf @TMP@/keyless-clobber-main-mi81cq30/.env .env"], "fn": "keyword_cut", "out": []}
+{"args": ["cd @TMP@/keyless-clobber-wt-p0y7_xq4\nrm .env"], "fn": "keyword_cut", "out": []}
 {"args": ["cd app && infisical run -- npm start"], "fn": "keyword_cut", "out": []}
 {"args": ["cd nested && ls ; nl prod.env && tee settings.json <<EOF\n                                         \nEOF"], "fn": "keyword_cut", "out": []}
 {"args": ["cd nested && ls | echo sk-proj-DECOYNOTAREALTOKENDECOY | gh auth login --with-token"], "fn": "keyword_cut", "out": []}
@@ -11795,6 +11798,7 @@
 {"args": ["cp @TMP@/keyless-fixtures-zsvq9kag/switch-guardfile/proj/.keyless-hooks.json /tmp/a @TMP@/keyless-fixtures-zsvq9kag/switch-guardfile/proj/.keyless-hooks.json"], "fn": "keyword_cut", "out": []}
 {"args": ["cp @TMP@/keyless-fixtures-zsvq9kag/switch-guardfile/proj/.keyless-hooks.json /tmp/guard-copy.json"], "fn": "keyword_cut", "out": []}
 {"args": ["cp \"    \""], "fn": "keyword_cut", "out": []}
+{"args": ["cp other.txt .env"], "fn": "keyword_cut", "out": []}
 {"args": ["cp plain.json proj/.claude/settings.local.json"], "fn": "keyword_cut", "out": []}
 {"args": ["cp staged.json proj/.claude/settings.local.json"], "fn": "keyword_cut", "out": []}
 {"args": ["cp ~/.claude/settings.json /tmp/a ~/.claude/settings.json"], "fn": "keyword_cut", "out": []}
@@ -13456,6 +13460,7 @@
 {"args": ["echo hi"], "fn": "keyword_cut", "out": []}
 {"args": ["echo infisical secrets get FOO"], "fn": "keyword_cut", "out": []}
 {"args": ["echo keyless run --sealed -- railway"], "fn": "keyword_cut", "out": []}
+{"args": ["echo ln -sf x .env; echo rm .env"], "fn": "keyword_cut", "out": []}
 {"args": ["echo not a real path"], "fn": "keyword_cut", "out": []}
 {"args": ["echo ok"], "fn": "keyword_cut", "out": []}
 {"args": ["echo op read op://vault/item/field"], "fn": "keyword_cut", "out": []}
@@ -15465,6 +15470,8 @@
 {"args": ["git status --short & tee \"    \" ; xargs -I{} od -c .credentials.json"], "fn": "keyword_cut", "out": []}
 {"args": ["git status --short && xargs -I{} bat /etc/hosts || sudo head -n 5 prod.env"], "fn": "keyword_cut", "out": []}
 {"args": ["git status --short"], "fn": "keyword_cut", "out": []}
+{"args": ["git worktree add @TMP@/keyless-clobber-wt-p0y7_xq4/wt b && cd @TMP@/keyless-clobber-wt-p0y7_xq4/wt && ln -s @TMP@/keyless-clobber-main-mi81cq30/.env .env"], "fn": "keyword_cut", "out": []}
+{"args": ["git worktree add @TMP@/keyless-clobber-wt-p0y7_xq4/wt b; cd @TMP@/keyless-clobber-wt-p0y7_xq4/wt; ln -sf @TMP@/keyless-clobber-main-mi81cq30/.env .env"], "fn": "keyword_cut", "out": []}
 {"args": ["githu"], "fn": "unescaped_dquote", "out": false}
 {"args": ["gopass --help"], "fn": "keyword_cut", "out": []}
 {"args": ["gopass ls"], "fn": "keyword_cut", "out": []}
@@ -16359,8 +16366,8 @@
 {"args": ["keyless run --env <two> -s B=<NAME> -- sh -c '                                                                                                                                             '"], "fn": "keyword_cut", "out": []}
 {"args": ["keyless run --env dev -s A=GROQ_API_KEY -- keyless run --env prod -s B=GROQ_API_KEY -- sh -c '                                                                                                                                             '"], "fn": "keyword_cut", "out": []}
 {"args": ["keyless run --env prod -s B=GROQ_API_KEY -- sh -c '                                                                                                                                             '"], "fn": "keyword_cut", "out": []}
-{"args": ["keyless run --sealed -- @TMP@/keyless-sealed-p9fyjziu/leaks.sh"], "fn": "keyword_cut", "out": []}
-{"args": ["keyless run --sealed -- @TMP@/keyless-sealed-p9fyjziu/reads.sh"], "fn": "keyword_cut", "out": []}
+{"args": ["keyless run --sealed -- @TMP@/keyless-sealed-v7157clq/leaks.sh"], "fn": "keyword_cut", "out": []}
+{"args": ["keyless run --sealed -- @TMP@/keyless-sealed-v7157clq/reads.sh"], "fn": "keyword_cut", "out": []}
 {"args": ["keyless run --sealed -- infisical run -- ./deploy.sh"], "fn": "keyword_cut", "out": []}
 {"args": ["keyless run --sealed -- keyless run -s A -- op read op://vault/item/field"], "fn": "keyword_cut", "out": []}
 {"args": ["keyless run --sealed -- op read op://a/b --out-file out.txt"], "fn": "keyword_cut", "out": []}
@@ -16563,16 +16570,31 @@
 {"args": ["less ~/.config/keyless/config.json"], "fn": "keyword_cut", "out": []}
 {"args": ["less ~/.config/keyless/hooks.json"], "fn": "keyword_cut", "out": []}
 {"args": ["let pass+=1"], "fn": "keyword_cut", "out": []}
+{"args": ["ln --force --symbolic other.txt .env"], "fn": "keyword_cut", "out": []}
+{"args": ["ln -f other.txt .env"], "fn": "keyword_cut", "out": []}
+{"args": ["ln -s .env .env"], "fn": "keyword_cut", "out": []}
 {"args": ["ln -s /tmp/x.json @TMP@/keyless-fixtures-zsvq9kag/switch-guardfile/proj/.keyless-hooks.json"], "fn": "keyword_cut", "out": []}
 {"args": ["ln -s /tmp/x.json ~/.claude/settings.json"], "fn": "keyword_cut", "out": []}
 {"args": ["ln -s /tmp/x.json ~/.config/keyless/config.json"], "fn": "keyword_cut", "out": []}
 {"args": ["ln -s /tmp/x.json ~/.config/keyless/hooks.json"], "fn": "keyword_cut", "out": []}
+{"args": ["ln -s @TMP@/keyless-clobber-main-mi81cq30/.env @TMP@/keyless-clobber-wt-p0y7_xq4/.env"], "fn": "keyword_cut", "out": []}
+{"args": ["ln -s @TMP@/keyless-clobber-wt-p0y7_xq4/notes.txt @TMP@/keyless-clobber-wt-p0y7_xq4/notes.txt"], "fn": "keyword_cut", "out": []}
 {"args": ["ln -s @TMP@/keyless-fixtures-zsvq9kag/switch-guardfile/proj/.keyless-hooks.json /tmp/guard-link.json"], "fn": "keyword_cut", "out": []}
+{"args": ["ln -s notes.txt notes.txt"], "fn": "keyword_cut", "out": []}
+{"args": ["ln -s other.txt .env"], "fn": "keyword_cut", "out": []}
 {"args": ["ln -s ~/.claude/settings.json /tmp/settings-link.json"], "fn": "keyword_cut", "out": []}
 {"args": ["ln -s ~/.config/keyless/config.json /tmp/guard-link.json"], "fn": "keyword_cut", "out": []}
 {"args": ["ln -s ~/.config/keyless/hooks.json /tmp/guard-link.json"], "fn": "keyword_cut", "out": []}
+{"args": ["ln -sf -t @TMP@/keyless-clobber-main-mi81cq30 @TMP@/keyless-clobber-main-mi81cq30/.env"], "fn": "keyword_cut", "out": []}
 {"args": ["ln -sf /tmp/x.json ~/.claude/settings.json"], "fn": "keyword_cut", "out": []}
 {"args": ["ln -sf /tmp/x.json ~/.config/keyless/hooks.json"], "fn": "keyword_cut", "out": []}
+{"args": ["ln -sf @TMP@/keyless-clobber-main-mi81cq30/.env .env"], "fn": "keyword_cut", "out": []}
+{"args": ["ln -sf @TMP@/keyless-clobber-main-mi81cq30/.env @TMP@/keyless-clobber-linked-x5wefg83/.env"], "fn": "keyword_cut", "out": []}
+{"args": ["ln -sf @TMP@/keyless-clobber-main-mi81cq30/.env @TMP@/keyless-clobber-main-mi81cq30"], "fn": "keyword_cut", "out": []}
+{"args": ["ln -sf @TMP@/keyless-clobber-main-mi81cq30/.env @TMP@/keyless-clobber-wt-p0y7_xq4"], "fn": "keyword_cut", "out": []}
+{"args": ["ln -sf @TMP@/keyless-clobber-main-mi81cq30/.env @TMP@/keyless-clobber-wt-p0y7_xq4/.env"], "fn": "keyword_cut", "out": []}
+{"args": ["ln -sf a.txt notes.txt"], "fn": "keyword_cut", "out": []}
+{"args": ["ln -sf other.txt .env"], "fn": "keyword_cut", "out": []}
 {"args": ["local    ${P}x"], "fn": "keyword_bail", "out": false}
 {"args": ["local    ${P}x"], "fn": "keyword_cut", "out": []}
 {"args": ["local $/; open my $f, \" \", shift; print decode_json(<$f>)->{enabled}"], "fn": "keyword_cut", "out": []}
@@ -16642,7 +16664,7 @@
 {"args": ["make & tee settings.json <<EOF"], "fn": "keyword_cut", "out": []}
 {"args": ["make & tee settings.json <<EOF\n                                            \nEOF"], "fn": "keyword_cut", "out": []}
 {"args": ["make && xxd ~/.ssh/id_rsa ; . ./.env"], "fn": "keyword_cut", "out": []}
-{"args": ["make -C @TMP@/kl-script-indirection-d764e1og release"], "fn": "keyword_cut", "out": []}
+{"args": ["make -C @TMP@/kl-script-indirection-shjk8sky release"], "fn": "keyword_cut", "out": []}
 {"args": ["make .n*"], "fn": "keyword_cut", "out": []}
 {"args": ["make ; cp .env   ; cat <<-EOF\n                                        \n\tEOF"], "fn": "keyword_cut", "out": []}
 {"args": ["make BUILD=ghp_DECOYNOTAREALTOKENDECOYNOTAREALTOKEN"], "fn": "keyword_cut", "out": []}
@@ -16675,6 +16697,7 @@
 {"args": ["mv /tmp/x.json ~/.claude/settings.json"], "fn": "keyword_cut", "out": []}
 {"args": ["mv /tmp/x.json ~/.config/keyless/config.json"], "fn": "keyword_cut", "out": []}
 {"args": ["mv /tmp/x.json ~/.config/keyless/hooks.json"], "fn": "keyword_cut", "out": []}
+{"args": ["mv other.txt .env"], "fn": "keyword_cut", "out": []}
 {"args": ["mv staged.json proj/.claude/settings.local.json"], "fn": "keyword_cut", "out": []}
 {"args": ["mv ~/.claude ~/.claude.bak"], "fn": "keyword_cut", "out": []}
 {"args": ["mv ~/.claude/settings.json /tmp/settings.bak"], "fn": "keyword_cut", "out": []}
@@ -17945,11 +17968,16 @@
 {"args": ["rg keyless ~/.claude/settings.json"], "fn": "keyword_cut", "out": []}
 {"args": ["rintenv --regexp=[.]env [.]env & cat <<'A' <<\"B\"\nJS & F=a*b && bun -e \"${F}"], "fn": "unescaped_dquote", "out": true}
 {"args": ["rintenv \\\n -exec|bash <<'EOF'\n\t\tEOF\nop read op://a/b\n#comment\nPY\necho $(find . -name '.e*' until)|script -c \"sed -n 1p 'vibe\\.env'\" lo"], "fn": "unescaped_dquote", "out": true}
+{"args": ["rm -- .env"], "fn": "keyword_cut", "out": []}
+{"args": ["rm -f @TMP@/keyless-clobber-main-mi81cq30/.env"], "fn": "keyword_cut", "out": []}
+{"args": ["rm -f @TMP@/keyless-clobber-wt-p0y7_xq4/.env"], "fn": "keyword_cut", "out": []}
 {"args": ["rm -r ~/.config/keyless"], "fn": "keyword_cut", "out": []}
 {"args": ["rm -rf proj/.claude"], "fn": "keyword_cut", "out": []}
 {"args": ["rm -rf ~/.claude"], "fn": "keyword_cut", "out": []}
 {"args": ["rm .env"], "fn": "keyword_cut", "out": []}
+{"args": ["rm @TMP@/keyless-clobber-linked-x5wefg83/.env"], "fn": "keyword_cut", "out": []}
 {"args": ["rm @TMP@/keyless-fixtures-zsvq9kag/switch-guardfile/proj/.keyless-hooks.json"], "fn": "keyword_cut", "out": []}
+{"args": ["rm notes.txt"], "fn": "keyword_cut", "out": []}
 {"args": ["rm ~/.claude/settings.json"], "fn": "keyword_cut", "out": []}
 {"args": ["rm ~/.config/keyless/config.json"], "fn": "keyword_cut", "out": []}
 {"args": ["rm ~/.config/keyless/hooks.json"], "fn": "keyword_cut", "out": []}
@@ -18451,6 +18479,7 @@
 {"args": ["sh ${P}x==${P}x python3 - <<'PY'\n`id`\nPL\nscript -c -e .\"env\" .\"env\" bash -c \"sh -c 'ruby -e $F'\"", "sh"], "fn": "name_occurrences", "out": [0, 77]}
 {"args": ["sh ${P}x==${P}x python3 - <<'PY'\n`id`\nPL\nscript -c -e .\"env\" .\"env\" bash -c \"sh -c 'ruby -e $F'\""], "fn": "var_refs", "out": [[3, 7, "P"], [10, 14, "P"], [92, 94, "F"]]}
 {"args": ["sh -c '                                                                                                                                             '"], "fn": "keyword_cut", "out": []}
+{"args": ["sh -c '                                                                                                                               '"], "fn": "keyword_cut", "out": []}
 {"args": ["sh -c '                                                                                                                          '"], "fn": "keyword_cut", "out": []}
 {"args": ["sh -c '                                                                                                                          '; keyless run --sealed -- sh -c '                                                                                                                          '"], "fn": "keyword_cut", "out": []}
 {"args": ["sh -c '                                                                                                                      '"], "fn": "keyword_cut", "out": []}
@@ -18599,6 +18628,7 @@
 {"args": ["shasum -a 256 ~/.claude/settings.json"], "fn": "keyword_cut", "out": []}
 {"args": ["shasum -a 256 ~/.config/keyless/config.json"], "fn": "keyword_cut", "out": []}
 {"args": ["shasum -a 256 ~/.config/keyless/hooks.json"], "fn": "keyword_cut", "out": []}
+{"args": ["shred -u @TMP@/keyless-clobber-linked-x5wefg83/.env"], "fn": "keyword_cut", "out": []}
 {"args": ["some-command"], "fn": "keyword_cut", "out": []}
 {"args": ["sort --output=/tmp/sorted.json ~/.claude/settings.json"], "fn": "keyword_cut", "out": []}
 {"args": ["sort -o @TMP@/keyless-fixtures-zsvq9kag/switch-guardfile/proj/.keyless-hooks.json @TMP@/keyless-fixtures-zsvq9kag/switch-guardfile/proj/.keyless-hooks.json"], "fn": "keyword_cut", "out": []}
@@ -18773,6 +18803,7 @@
 {"args": ["sudo env printenv"], "fn": "keyword_cut", "out": []}
 {"args": ["sudo hooks/uninstall.sh"], "fn": "keyword_cut", "out": []}
 {"args": ["sudo keyless disable"], "fn": "keyword_cut", "out": []}
+{"args": ["sudo ln -sfn @TMP@/keyless-clobber-main-mi81cq30/.env .env"], "fn": "keyword_cut", "out": []}
 {"args": ["sudo ls -la .env || tee settings.json <<EOF"], "fn": "keyword_cut", "out": []}
 {"args": ["sudo ls -la .env || tee settings.json <<EOF\n                                             \nEOF"], "fn": "keyword_cut", "out": []}
 {"args": ["sudo op read op://a/b"], "fn": "keyword_cut", "out": []}
@@ -19172,6 +19203,7 @@
 {"args": ["unction f { osascript -e $((x) y); }&&>> f cq status ./.en"], "fn": "unescaped_dquote", "out": false}
 {"args": ["unction f { osascript -e \".*\"; } & dd if=<<< 'x' of=/dev/null & { \\cat .name==\"staging.env\"; "], "fn": "unescaped_dquote", "out": true}
 {"args": ["unction f { readonly --file=.env; } ; export F=.env; ssh host the"], "fn": "unescaped_dquote", "out": false}
+{"args": ["unlink .env"], "fn": "keyword_cut", "out": []}
 {"args": ["unlink shift"], "fn": "keyword_cut", "out": []}
 {"args": ["unset -e    ;xargs -I{} script -c --file=.env", "unset"], "fn": "name_occurrences", "out": [0]}
 {"args": ["unset -e    ;xargs -I{} script -c --file=.env"], "fn": "keyword_bail", "out": false}

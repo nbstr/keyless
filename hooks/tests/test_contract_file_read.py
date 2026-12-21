@@ -122,11 +122,15 @@ def _silent_when_the_act_is_elsewhere(s):
                 "cat README.md",
                 "ls -la .env",
                 "stat .env",
-                "rm .env",
                 "touch .env",
                 "test -f .env && echo yes",
                 "keyless run -s DATABASE_URL -- psql"):
         s.check("KL-FILE silent: %s" % cmd, drive(bash(cmd)).kind, "silent")
+    # `rm` reads nothing, so KL-FILE has no opinion on it. Removing a real
+    # credential file is KL-CLOBBER's refusal, and the message says whose.
+    v = drive(bash("rm .env"))
+    s.check("KL-FILE does not read-refuse rm", "[KL-FILE]" in v.message, False)
+    s.check_in("rm .env is KL-CLOBBER's", "[KL-CLOBBER]", v.message)
 
 
 def _look_alikes(s):

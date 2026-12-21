@@ -16,6 +16,7 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 
 import harness  # noqa: E402
 import test_act_not_word  # noqa: E402
+import test_clobber  # noqa: E402
 import test_adversarial  # noqa: E402
 import test_contract  # noqa: E402
 import test_contract_dest  # noqa: E402
@@ -61,6 +62,7 @@ import test_switch_settings_programs  # noqa: E402
 # visible per layer rather than per file.
 MIN_CHECKS = {
     "test_act_not_word": 40,
+    "test_clobber": 30,
     "test_contract": 8,
     "test_contract_dest": 36,
     "test_contract_env": 27,
@@ -127,7 +129,7 @@ def main():
               test_mutate, test_mutate_ledger,
               test_no_value_reaches_a_transcript, test_script_indirection,
               test_sealed_run, test_piped_shell,
-              test_act_not_word, test_paths,
+              test_act_not_word, test_paths, test_clobber,
               test_latency.CONTROLS]
     if not fast:
         layers.append(test_latency)

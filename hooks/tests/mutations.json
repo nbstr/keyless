@@ -2651,5 +2651,68 @@
   "file": "keyless_hooks/piped.py",
   "find": "        if _runs_output(view, a - (1 if backquoted else 2), command_word=True):\n",
   "replace": "        if True:\n"
+ },
+ {
+  "id": "MCLOB1-clobber-unregistered",
+  "why": "The wiring: the registry row is the only way KL-CLOBBER runs. Without it `ln -sf` onto a real credential file destroys it again (#164): `clobber fires: the incident, ln -sf onto itself in place` must red.",
+  "file": "keyless_hooks/registry.py",
+  "find": "        (\"KL-CLOBBER\", \"PreToolUse\", BLOCK,  clobber.run),\n",
+  "replace": ""
+ },
+ {
+  "id": "MCLOB2-force-never-replaces",
+  "why": "A forced link replaces what is at its destination. Ignoring `-f` lets `ln -sf other <env file>` destroy the file: `clobber fires: ln -sf onto a real file from elsewhere` must red.",
+  "file": "keyless_hooks/checks/clobber.py",
+  "find": "            if force and _real_file(dest):\n",
+  "replace": "            if False and _real_file(dest):\n"
+ },
+ {
+  "id": "MCLOB3-self-link-unseen",
+  "why": "A link onto its own path is the incident's shape and never makes sense. Not testing for it lets it through where nothing protected is replaced: `clobber fires: a self-link where nothing exists` must red.",
+  "file": "keyless_hooks/checks/clobber.py",
+  "find": "            if points_at_itself(src, dest, symbolic, cwd):\n",
+  "replace": "            if False:\n"
+ },
+ {
+  "id": "MCLOB4-a-symlink-read-as-the-file",
+  "why": "A link or a removal at a SYMLINK replaces the symlink and leaves the file it points at alone; the worktree flow re-links over its own symlinks. Following it refuses that: `clobber silent: ln -sf onto an existing symlink` must red.",
+  "file": "keyless_hooks/checks/clobber.py",
+  "find": "        return os.path.isfile(path) and not os.path.islink(path)\n",
+  "replace": "        return os.path.isfile(path)\n"
+ },
+ {
+  "id": "MCLOB5-a-failed-cd-trusted",
+  "why": "After `cd X; next`, a failed cd leaves `next` running where the call started, which is how the file was lost. Trusting the cd checks only X: `clobber fires: after cd X; the cd can fail` must red.",
+  "file": "keyless_hooks/checks/clobber.py",
+  "find": "    return _unique(targets + cwds)\n",
+  "replace": "    return _unique(targets)\n"
+ },
+ {
+  "id": "MCLOB6-and-joined-cd-distrusted",
+  "why": "After `cd X && next`, next runs in X or not at all. Checking the starting directory too refuses the safe worktree flow: `clobber silent: cd X && ln -sf where X has nothing` must red.",
+  "file": "keyless_hooks/checks/clobber.py",
+  "find": "    if and_joined:\n        return _unique(targets)\n",
+  "replace": "    if False:\n        return _unique(targets)\n"
+ },
+ {
+  "id": "MCLOB7-removal-follows-the-link",
+  "why": "`rm link` removes the link. Judging the file behind it refuses an ordinary cleanup: `clobber silent: rm of a symlink` must red.",
+  "file": "keyless_hooks/checks/clobber.py",
+  "find": "    return [path]\n",
+  "replace": "    return [os.path.realpath(path)]\n"
+ },
+ {
+  "id": "MCLOB8-target-directory-ignored",
+  "why": "`ln -t DIR SRC` links into DIR. Ignoring -t reads the link as landing in the working directory: `clobber fires: ln -t DIR` must red.",
+  "file": "keyless_hooks/ln_operands.py",
+  "find": "    if target_dir is not None:\n",
+  "replace": "    if False:\n"
+ },
+ {
+  "id": "MCLOB9-a-directory-destination-read-as-the-link",
+  "why": "`ln SRC DIR` makes DIR/basename(SRC). Reading DIR as the link's own path misses the file it would replace: `clobber fires: a link into the directory that holds it` must red.",
+  "file": "keyless_hooks/ln_operands.py",
+  "find": "    into_dir = len(srcs) > 1 or (os.path.isdir(dest)\n",
+  "replace": "    into_dir = len(srcs) > 1 or (False\n"
  }
 ]

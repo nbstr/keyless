@@ -13,7 +13,7 @@ $ cd hooks && ./install.sh
 ```
 
 It refuses a vault CLI's print verb across 16 stores, refuses a shell command
-that reads a credential file, and **rewrites rather than refuses wherever a
+that reads a credential file or would destroy one (`ln -sf` onto it, `rm`), and **rewrites rather than refuses wherever a
 rewrite exists**: a `Read` of a `.env` is redirected to a names-only view, a
 bare `env` is masked with its pipeline intact, and a credential literal in a
 file being written becomes `${NAME}` while the write proceeds — where the value
