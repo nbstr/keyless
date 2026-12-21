@@ -2553,5 +2553,68 @@
   "file": "keyless_hooks/seal.py",
   "find": "    view = stripped(text)\n    arithmetic",
   "replace": "    view = text\n    arithmetic"
+ },
+ {
+  "id": "MPIPE1-piped-programs-unread",
+  "why": "The wiring: `piped_programs` is the only place a program piped into a shell becomes a text. Unhooking it reopens `echo '<verb>' | sh` (#163): `piped fires: echo into sh` must red.",
+  "file": "keyless_hooks/vaultscan.py",
+  "find": "            for kind, program, seals in piped_programs(text):\n",
+  "replace": "            for kind, program, seals in []:\n"
+ },
+ {
+  "id": "MPIPE2-undecidable-pipe-not-refused",
+  "why": "A program built at run time and piped into a shell is never refused, so `curl … | sh` runs a print verb nothing read. `piped undecidable refuses: a download` must red.",
+  "file": "keyless_hooks/checks/vendor_runner.py",
+  "find": "    blind = undecidable_pipes(payload, cfg)\n",
+  "replace": "    blind = []\n"
+ },
+ {
+  "id": "MPIPE3-undecidable-pipe-refused-in-a-seal",
+  "why": "Inside a seal nothing the piped shell prints reaches the transcript, so refusing there blocks the remedy the refusal names. `piped lifts: a download into a sealed shell` must red.",
+  "file": "keyless_hooks/vaultscan.py",
+  "find": "                elif not (sealed or seals) and blind is not None:\n",
+  "replace": "                elif blind is not None:\n"
+ },
+ {
+  "id": "MPIPE4-an-expanding-echo-read-as-literal",
+  "why": "`echo \"$CMD\"` prints what $CMD holds at run time; reading its text as the program clears a pipe nothing can read. `piped undecidable refuses: an expanded echo` must red.",
+  "file": "keyless_hooks/piped.py",
+  "find": "    if any(_expands(tok) for tok in args):\n        return None\n",
+  "replace": "    if False:\n        return None\n"
+ },
+ {
+  "id": "MPIPE5-keyless-consumer-not-followed",
+  "why": "`… | keyless run -s A -- sh` is a shell reading a pipe, one level down. Not following the run's child lets an unsealed run hide the piped verb: `piped fires: into an unsealed keyless run` must red.",
+  "file": "keyless_hooks/piped.py",
+  "find": "    if head == \"keyless\":\n        tail, sealed = keyless_run_tail(stmt)\n",
+  "replace": "    if False:\n        tail, sealed = keyless_run_tail(stmt)\n"
+ },
+ {
+  "id": "MPIPE6-or-read-as-a-pipe",
+  "why": "`a || sh` runs sh on the session's stdin, not on a's output. Reading `||` as a pipe refuses it as undecidable: `piped silent: or, not a pipe` must red.",
+  "file": "keyless_hooks/piped.py",
+  "find": "        if between.count(\"|\") != 1 or \"||\" in between or \"|&\" in between:\n",
+  "replace": "        if \"|\" not in between:\n"
+ },
+ {
+  "id": "MPIPE7-cat-of-a-file-is-undecidable",
+  "why": "`cat F | sh` runs F, which `scripts.py` reads as a script. Treating it as an unreadable producer refuses an ordinary script run: `piped silent: cat of a file is a script` must red.",
+  "file": "keyless_hooks/piped.py",
+  "find": "        if head == \"cat\" and _has_operand(producer):\n            continue\n",
+  "replace": "        if False:\n            continue\n"
+ },
+ {
+  "id": "M162-separator-glued-to-the-target",
+  "why": "The redirect target ends at a shell metacharacter. Reading to whitespace glues the separator on, and `>/dev/null 2>&1;` reads as a write onto a file named `1;` (#162): `sealed lifts: >/dev/null 2>&1 then ;` must red.",
+  "file": "keyless_hooks/seal.py",
+  "find": "        elif c.isspace() or c in _WORD_END:\n",
+  "replace": "        elif c.isspace():\n"
+ },
+ {
+  "id": "MVERB-redirect-read-as-a-subcommand",
+  "why": "A redirect is not a subcommand word. Reading it as one makes the path `variables 2>/dev/null`, which no end-anchored row matches, and the table prints: `KL-VAULT fires past a redirect: railway variables 2>/dev/null` must red.",
+  "file": "keyless_hooks/vaultscan.py",
+  "find": "        if _REDIRECT_TOKEN.match(tok):\n            # `2>/dev/null`",
+  "replace": "        if False:\n            # `2>/dev/null`"
  }
 ]

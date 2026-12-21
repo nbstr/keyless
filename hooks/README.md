@@ -73,7 +73,7 @@ than a retry or a question.
 |---|---|---|
 | `KL-FILE` | a file whose content is a credential — `.env`, `~/.aws/credentials`, `~/.ssh/id_*`, `.npmrc`, `.claude.json`, … | **rewrite** on `Read`, **deny** on `Bash`/`Grep` |
 | `KL-VAULT` | a vault CLI verb that prints plaintext, across 16 stores — typed, or inside a script file the call runs — anywhere but inside `keyless run --sealed` | **deny** |
-| `KL-RUNNER` | a vendor runner — `infisical run`, `op run`, `pass-cli run`, `doppler run`, `railway run` — which hands the store's values to a child whose output nothing filters; also inside any script FILE the call runs (`bash x.sh`, `./x.sh`, `source`, `bash < x.sh`, a `make` target, an `npm run` script, nested to three files), and a script the call cannot be cleared on: larger than 256 KiB, or written by the same call that runs it. A runner inside `keyless run --sealed` is allowed | **deny** |
+| `KL-RUNNER` | a vendor runner — `infisical run`, `op run`, `pass-cli run`, `doppler run`, `railway run` — which hands the store's values to a child whose output nothing filters; also inside any script FILE the call runs (`bash x.sh`, `./x.sh`, `source`, `bash < x.sh`, a `make` target, an `npm run` script, nested to three files), and a script the call cannot be cleared on: larger than 256 KiB, or written by the same call that runs it; and a shell reading its program from a pipe whose producer builds it at run time (`curl … \| sh`, `echo "$CMD" \| bash`). A literal piped program (`echo '<cmd>' \| sh`) is read like a `-c` string. A runner, or such a pipe, inside `keyless run --sealed` is allowed | **deny** |
 | `KL-ENV` | an environment dump — `env`, `printenv`, `set`, `export -p`, and the whole-environment object reaching a printer or serialiser inside an interpreter | **rewrite** when bare, **deny** when it captures |
 | `KL-ENVVAR` | a credential-named variable being echoed | **warn** |
 | `KL-ASSIGN` | a credential literal typed into a shell assignment — `export X=…`, `X=… cmd` | **deny** |
@@ -471,8 +471,10 @@ three:
 - **A way out to a file.** A redirect onto a file (`>`, `>>`, `>|`, `&>`,
   `>&file`, `<>`) or `tee` onto one, anywhere the sealed command runs. The
   refusal names the target and says to check the effect by exit code instead
-  (`… | grep -q`). `/dev/null`, the seal's own streams, `2>&1`, and a redirect on
-  the `keyless` statement itself, which redirects keyless's fixed line, are fine.
+  (`… | grep -q`). `/dev/null`, the seal's own streams, a descriptor duplication
+  (`2>&1`, `>&2`, `1>&-`), and a redirect on the `keyless` statement itself, which
+  redirects keyless's fixed line, are fine. A target ends where the shell ends it,
+  so `>/dev/null 2>&1; next` is two duplications and a separator, never a file.
 
 The fourth element is a second condition on the RAW arguments, for a subcommand
 that prints metadata or a value depending on one flag — `security

@@ -21,7 +21,8 @@ refused too: the hook reads before the call, so it cannot see what will run.
 
 import re
 
-from ..vaultscan import located_acts, per_config, seal_note, unread_scripts
+from ..vaultscan import (located_acts, per_config, seal_note, undecidable_pipes,
+                         unread_scripts)
 
 
 CHECK = "KL-RUNNER"
@@ -73,6 +74,13 @@ def run(payload, cfg):
     if unread:
         path, _reason = unread[0]
         return ("deny", _written_message(path), {"written": path})
+    blind = undecidable_pipes(payload, cfg)
+    if blind:
+        producer, origin = blind[0]
+        extra = {"piped": True}
+        if origin:
+            extra["script"] = origin
+        return ("deny", _piped_message(producer, origin), extra)
     return None
 
 
@@ -140,3 +148,26 @@ def _written_message(path):
         "any other script. A script that needs a secret runs under keyless:\n"
         "    keyless run -s <NAME> -- <the command that needs it>"
         % (CHECK, path))
+
+
+def _piped_message(producer, origin=None):
+    # The producer's first word only. Its arguments are what the shell will
+    # run, and a literal among them may be a value: echoing them back would put
+    # it in the transcript this check guards.
+    words = producer.split()
+    shown = words[0] if words else "the command"
+    where = (" It is in %s, which this command runs." % origin) if origin else ""
+    return (
+        "[%s] A shell here reads its program from a pipe, and the program comes "
+        "from `%s …`, which builds it when it runs. This gate reads every command "
+        "a call runs, to refuse a store's print verb or runner — `railway "
+        "variables`, `op read`, `infisical run` — that would print a value into "
+        "this transcript, and it cannot read a program that does not exist yet.%s "
+        "Refused.\n\n"
+        "Write the commands into the call itself, or into a script file and run "
+        "that, and they are read like any other. If the piped program must run as "
+        "it is, run the shell sealed — none of its output reaches you, and its exit "
+        "code does:\n"
+        "    %s | keyless run --sealed -- sh\n\n"
+        "%s"
+        % (CHECK, shown, where, shown + " …", RECIPES))

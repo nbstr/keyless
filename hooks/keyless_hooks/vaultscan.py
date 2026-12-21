@@ -23,13 +23,14 @@ from .bindings import literal_bindings, resolve
 from .executed import command_texts
 from .kubectl import (HEADS as KUBECTL_HEADS, kubectl_args, kubectl_path,
                       opaque_substitutions)
+from .piped import LITERAL, piped_programs
 from .scripts import Reading, scripts_in
 from .seal import breach, keyless_run_tail
-from .shellview import (expand_local_assignments, head_of, rest_after_head,
+from .shellview import (_REDIRECT_TOKEN, expand_local_assignments, head_of, rest_after_head,
                         statement_spans, statements, tokens, unquote, words)
 
 __all__ = ["is_help", "verb_path", "per_config", "acts", "located_acts",
-           "unread_scripts", "seal_note"]
+           "unread_scripts", "seal_note", "undecidable_pipes"]
 
 
 _HELP_FLAGS = frozenset(["--help", "-h", "-?", "help"])
@@ -80,6 +81,12 @@ def verb_path(rest):
     """
     out = []
     for tok in _tokens(rest):
+        if _REDIRECT_TOKEN.match(tok):
+            # `2>/dev/null`, `>out.txt`, `2>&1`: a redirect the shell removes
+            # from the argv, never a subcommand. Read as one it made the path
+            # `variables 2>/dev/null`, which no end-anchored row matches, so a
+            # bare `railway variables 2>/dev/null` printed the table unrefused.
+            break
         if tok.startswith("-"):
             if "=" in tok:
                 continue
@@ -137,7 +144,7 @@ def _alias_bodies(stmt):
     return out
 
 
-def _texts(cmd, cfg, cwd=None, reading=None):
+def _texts(cmd, cfg, cwd=None, reading=None, blind=None):
     """[(text, origin, sealed)] — every command line this tool call runs.
 
     `origin` is None for a text inside the call itself and the PATH of the
@@ -155,6 +162,10 @@ def _texts(cmd, cfg, cwd=None, reading=None):
     the same text run both inside a seal and outside one has to be marked
     unsealed: `keyless run --sealed -- ./x.sh; bash ./x.sh` runs `x.sh` where
     its output reaches this transcript.
+
+    A program piped into a shell's stdin is a text too (`piped.py`): read when
+    the producer is a literal, and collected in `blind` as (producer, origin)
+    when it is not and the shell runs unsealed.
     """
     out = []
     seen = set()
@@ -173,6 +184,11 @@ def _texts(cmd, cfg, cwd=None, reading=None):
                     pending[sealed or seals].append((tail, origin, where, depth))
                 for body in _alias_bodies(stmt):
                     pending[sealed].append((body, origin, where, depth))
+            for kind, program, seals in piped_programs(text):
+                if kind == LITERAL:
+                    pending[sealed or seals].append((program, origin, where, depth))
+                elif not (sealed or seals) and blind is not None:
+                    blind.append((program, origin))
             # The call's OWN literal variables only. Substituted into a script —
             # hundreds of lines reusing one name for unrelated values — a value
             # carrying a quote unbalances the text, and prose inside a later
@@ -230,11 +246,12 @@ def _scan(payload, cfg):
         return _SCAN["acts"], _SCAN["reading"]
     found = []
     reading = Reading()
+    blind = []
     note = ""
     if payload.event == "PreToolUse" and payload.tool == "Bash":
         cmd = payload.command
         if cmd and cmd.strip():
-            texts = _texts(cmd, cfg, payload.cwd or None, reading)
+            texts = _texts(cmd, cfg, payload.cwd or None, reading, blind)
             functions = _defined_functions(texts)
             sealed_acts = []
             for text, origin, sealed in texts:
@@ -246,8 +263,16 @@ def _scan(payload, cfg):
                 if note:
                     found.extend(sealed_acts)
     _SCAN.clear()
-    _SCAN.update(payload=payload, cfg=cfg, acts=found, reading=reading, note=note)
+    _SCAN.update(payload=payload, cfg=cfg, acts=found, reading=reading, note=note,
+                 blind=blind)
     return found, reading
+
+
+def undecidable_pipes(payload, cfg):
+    """[(producer, origin)] — every shell this call runs unsealed whose program
+    arrives on a pipe from something other than a literal (`piped.py`)."""
+    _scan(payload, cfg)
+    return list(_SCAN.get("blind", ()))
 
 
 def seal_note(payload, cfg):

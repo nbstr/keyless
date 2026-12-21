@@ -171,15 +171,49 @@ def escapes(text):
     return out
 
 
+# The characters that end an unquoted shell word as well as whitespace does:
+# `2>&1;` is the descriptor `1` and then a separator, never a file named `1;`.
+_WORD_END = frozenset(";&|()<>")
+
+
 def _operand(text, at):
-    """The raw word starting at or after `at`, unquoted, or None at the end."""
-    spans = words(text[at:])
-    if not spans:
+    """The redirect target starting at or after `at`, quotes removed, or None
+    when the line ends first.
+
+    The word ends where the SHELL ends it: at unquoted whitespace, or at an
+    unquoted metacharacter — `;`, `&`, `|`, `(`, `)`, `<`, `>`. Reading it as a
+    whitespace-delimited word glued the separator onto the target, so
+    `>/dev/null 2>&1;` was read as a write onto a file named `1;`.
+    """
+    n = len(text)
+    i = at
+    while i < n and text[i] in " \t":
+        i += 1
+    if i >= n or text[i] == "\n":
         return None
-    start, end = spans[0]
-    if start > 0 and text[at:at + start].strip() == "" and "\n" in text[at:at + start]:
-        return None
-    return unquote(text[at + start:at + end])
+    out = []
+    quote = None
+    while i < n:
+        c = text[i]
+        if quote:
+            if c == quote:
+                quote = None
+            elif c == "\\" and quote == '"' and i + 1 < n:
+                i += 1
+                out.append(text[i])
+            else:
+                out.append(c)
+        elif c in ("'", '"'):
+            quote = c
+        elif c == "\\" and i + 1 < n:
+            i += 1
+            out.append(text[i])
+        elif c.isspace() or c in _WORD_END:
+            break
+        else:
+            out.append(c)
+        i += 1
+    return "".join(out) or None
 
 
 def _tee_targets(text, view):
