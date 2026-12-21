@@ -41,6 +41,7 @@ import test_no_value_reaches_a_transcript  # noqa: E402
 import test_paths  # noqa: E402
 import test_publication  # noqa: E402
 import test_script_indirection  # noqa: E402
+import test_sealed_run  # noqa: E402
 import test_shell_grammar  # noqa: E402
 import test_switch  # noqa: E402
 import test_switch_declarations  # noqa: E402
@@ -93,6 +94,7 @@ MIN_CHECKS = {
     "test_paths": 150,
     "test_publication": 30,
     "test_script_indirection": 50,
+    "test_sealed_run": 45,
     "test_shell_grammar": 40,
     "test_switch": 40,
     "test_switch_declarations": 90,
@@ -122,6 +124,7 @@ def main():
               test_switch_settings, test_switch_settings_programs,
               test_mutate, test_mutate_ledger,
               test_no_value_reaches_a_transcript, test_script_indirection,
+              test_sealed_run,
               test_act_not_word, test_paths,
               test_latency.CONTROLS]
     if not fast:

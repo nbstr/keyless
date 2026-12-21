@@ -815,8 +815,8 @@
   "id": "M112-keyless-run-child-unread",
   "why": "Stops reading the command `keyless run … --` hands its child, so `keyless run -s X -- <runner or print verb>` walks past both gates through the spawn they recommend.",
   "file": "keyless_hooks/vaultscan.py",
-  "find": "                tail = _keyless_run_tail(stmt)\n",
-  "replace": "                tail = \"\"\n"
+  "find": "                tail, seals = keyless_run_tail(stmt)\n",
+  "replace": "                tail, seals = \"\", False\n"
  },
  {
   "id": "M113-refusal-alternative-guard-removed",
@@ -2476,5 +2476,82 @@
   "file": "keyless_hooks/checks/env_dump.py",
   "find": "        if start in values:\n            continue\n",
   "replace": ""
+ },
+ {
+  "id": "MSEAL1-a-seal-never-lifts",
+  "why": "The lift itself: every act is kept whether or not it sits in a seal, so a sealed Railway write is refused like a bare one and `sealed lifts: set a Railway variable from a keyless name` must red.",
+  "file": "keyless_hooks/vaultscan.py",
+  "find": "                    (sealed_acts if sealed else found).append(act + (origin,))\n",
+  "replace": "                    found.append(act + (origin,))\n"
+ },
+ {
+  "id": "MSEAL2-a-broken-seal-still-lifts",
+  "why": "A seal whose command redirects to a file keeps lifting the gate, so `> out.txt` and a read in the next call walk the value out. `sealed with a way out refuses: > file` must red.",
+  "file": "keyless_hooks/vaultscan.py",
+  "find": "                if note:\n                    found.extend(sealed_acts)\n",
+  "replace": "                if False:\n                    found.extend(sealed_acts)\n"
+ },
+ {
+  "id": "MSEAL3-sealed-texts-read-first",
+  "why": "Reading sealed texts before unsealed ones marks a text run both ways as sealed, because each text and script is read once per call. `sealed still refuses: the same text sealed, then unsealed` must red.",
+  "file": "keyless_hooks/vaultscan.py",
+  "find": "        sealed = not pending[False]\n",
+  "replace": "        sealed = bool(pending[True])\n"
+ },
+ {
+  "id": "MSEAL4-a-seal-is-not-inherited",
+  "why": "A text reached from a sealed one is read as unsealed when its own statement carries no seal, so a nested `keyless run` without `--sealed` inside a seal is refused although its output lands in the seal. `sealed lifts: an unsealed keyless run inside the seal` must red.",
+  "file": "keyless_hooks/vaultscan.py",
+  "find": "                    pending[sealed or seals].append((tail, origin, where, depth))\n",
+  "replace": "                    pending[seals].append((tail, origin, where, depth))\n"
+ },
+ {
+  "id": "MSEAL5-the-flag-read-before-the-verb",
+  "why": "`--sealed` counted wherever it appears among keyless's options, including before `run`, where the binary refuses it as an unknown global flag. `sealed is not forged: before the run verb` must red.",
+  "file": "keyless_hooks/seal.py",
+  "find": "            if seen_run and tok == _SEAL_FLAG:\n",
+  "replace": "            if tok == _SEAL_FLAG:\n"
+ },
+ {
+  "id": "MSEAL6-a-shadowed-keyless-still-seals",
+  "why": "A function or alias named `keyless` decides what `keyless run --sealed` runs, so a seal in that call is no seal. `sealed is not forged: a function named keyless` must red.",
+  "file": "keyless_hooks/seal.py",
+  "find": "    if any(shadows_keyless(text) for text, _origin, _sealed in texts):\n",
+  "replace": "    if False:\n"
+ },
+ {
+  "id": "MSEAL7-tee-is-no-way-out",
+  "why": "`tee` writes its input to every file it names, so a sealed `| tee out.txt` is the same way out as `> out.txt`. `sealed with a way out refuses: tee` must red.",
+  "file": "keyless_hooks/seal.py",
+  "find": "    out.extend(_tee_targets(text, view))\n",
+  "replace": "    pass\n"
+ },
+ {
+  "id": "MSEAL8-a-descriptor-dup-read-as-a-file",
+  "why": "`2>&1` and `>&2` move output between the sealed streams; reading the descriptor as a file name breaks every seal that merges its streams. `sealed lifts: descriptor duplication only` must red.",
+  "file": "keyless_hooks/seal.py",
+  "find": "        if op.endswith(\">&\") and _DESCRIPTOR.fullmatch(target):\n            continue\n",
+  "replace": "        if False:\n            continue\n"
+ },
+ {
+  "id": "MSEAL9-keyless-own-redirect-read-as-the-childs",
+  "why": "A redirect on the `keyless run --sealed` statement redirects keyless's fixed line, never the child's withheld output. Keeping it in the sealed tail refuses a harmless `> line.txt`: `sealed lifts: a redirect that belongs to keyless, not the child` must red.",
+  "file": "keyless_hooks/seal.py",
+  "find": "    if not sealed:\n        return rest[spans[0][0]:].strip()\n",
+  "replace": "    if True:\n        return rest[spans[0][0]:].strip()\n"
+ },
+ {
+  "id": "MSEAL10-the-flag-value-read-as-a-flag",
+  "why": "`-s --sealed` hands `--sealed` to `-s` as its value; reading it as the flag forges a seal by text. `sealed is not forged: the operand of -s` must red.",
+  "file": "keyless_hooks/seal.py",
+  "find": "        if takes_value:\n            takes_value = False\n            continue\n        redirect",
+  "replace": "        if takes_value and tok != _SEAL_FLAG:\n            takes_value = False\n            continue\n        redirect"
+ },
+ {
+  "id": "MSEAL11-quotes-read-as-redirects",
+  "why": "The breach scan reads the raw text instead of the quote-blanked view, so `echo \"a > b\"` inside a seal reads as a redirect onto `b`. `sealed lifts: a quoted greater-than is not a redirect` must red.",
+  "file": "keyless_hooks/seal.py",
+  "find": "    view = stripped(text)\n    arithmetic",
+  "replace": "    view = text\n    arithmetic"
  }
 ]

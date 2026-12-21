@@ -21,7 +21,7 @@ refused too: the hook reads before the call, so it cannot see what will run.
 
 import re
 
-from ..vaultscan import located_acts, per_config, unread_scripts
+from ..vaultscan import located_acts, per_config, seal_note, unread_scripts
 
 
 CHECK = "KL-RUNNER"
@@ -67,7 +67,8 @@ def run(payload, cfg):
             extra = {"binary": head, "pattern": pattern}
             if origin:
                 extra["script"] = origin
-            return ("deny", _runner_message(head, origin), extra)
+            return ("deny", _runner_message(head, origin, seal_note(payload, cfg)),
+                    extra)
     unread = unread_scripts(payload, cfg)
     if unread:
         path, _reason = unread[0]
@@ -93,12 +94,19 @@ RECIPES = (
     "-- sh -c 'if [ -z \"$A\" ] || [ -z \"$B\" ]; then echo \"unset: A=${A:+set} "
     "B=${B:+set}\"; elif [ \"$A\" = \"$B\" ]; then echo identical; else echo "
     "different; fi'\n\n"
+    "To run a command whose output may carry a value keyless never saw — a print "
+    "verb that is also the only way to write one, or a store's own runner — run it "
+    "sealed. Its stdout and stderr are withheld from you, not redacted: you get "
+    "its exit code and a byte count, and nothing it printed:\n"
+    "    keyless run --sealed -s V=<NAME> -- sh -c '<the command, reading \"$V\">'\n"
+    "Check what it did by its exit code, inside the seal:\n"
+    "    keyless run --sealed -- sh -c '<the command that lists> | grep -q <pattern>'\n\n"
     "`keyless items` lists the names keyless can resolve. A name it cannot resolve "
     "is not reachable from this session by another route: declaring it is for "
     "the person running the session.")
 
 
-def _runner_message(binary, origin=None):
+def _runner_message(binary, origin=None, note=""):
     where = ""
     if origin:
         where = ("It is in %s, which this command runs — a runner inside a "
@@ -109,10 +117,15 @@ def _runner_message(binary, origin=None):
         "transcript. Whatever the command prints lands here in plaintext — a "
         "debug line, an error that quotes its config, or a presence check spelled "
         "`${VAR:-unset}`, which prints the value whenever it is set. Refused.\n\n"
-        "%s%s\n\n"
+        "%s%s%s\n\n"
         "The person running this session can change the rule in "
         "~/.config/keyless/hooks.json, which is not writable from inside a session."
-        % (CHECK, binary, where, RECIPES))
+        % (CHECK, binary, where, noted(note), RECIPES))
+
+
+def noted(note):
+    """The reason a seal in this call did not lift the gate, as its own paragraph."""
+    return (note + "\n\n") if note else ""
 
 
 def _written_message(path):
