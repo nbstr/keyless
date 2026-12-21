@@ -97,7 +97,19 @@ def _lifts(s, root):
             ("a quoted greater-than is not a redirect",
              "keyless run --sealed -- sh -c '%s; echo \"a > b\"'" % OP),
             ("arithmetic is not a redirect",
-             "keyless run --sealed -- sh -c '%s; (( 2 > 1 ))'" % OP)):
+             "keyless run --sealed -- sh -c '%s; (( 2 > 1 ))'" % OP),
+            # A duplication names a descriptor, and the separator after it is
+            # the shell's, never part of a file name (#162).
+            (">/dev/null 2>&1 then ;",
+             "keyless run --sealed -- sh -c '%s >/dev/null 2>&1; echo done'" % OP),
+            ("2>&1 then &&",
+             "keyless run --sealed -- sh -c '%s 2>&1&& echo done'" % OP),
+            (">&2 then |", "keyless run --sealed -- sh -c '%s >&2| cat'" % OP),
+            ("1>&- then ;", "keyless run --sealed -- sh -c '%s 1>&-; echo done'" % OP),
+            ("&>/dev/null then ;",
+             "keyless run --sealed -- sh -c '%s &>/dev/null; echo done'" % OP),
+            (">/dev/null then &",
+             "keyless run --sealed -- sh -c '%s >/dev/null& wait'" % OP)):
         s.check("sealed lifts: " + label, drive(bash(cmd, cwd=root)).kind, "silent")
 
 
@@ -156,6 +168,9 @@ def _does_not_lift_while_the_seal_has_a_way_out(s, root):
             (">&file", "keyless run --sealed -- sh -c '%s >&out.txt'" % OP),
             (">| file", "keyless run --sealed -- sh -c '%s >|out.txt'" % OP),
             ("2> file", "keyless run --sealed -- sh -c '%s 2>err.txt'" % OP),
+            ("2> file then ;", "keyless run --sealed -- sh -c '%s 2>out; echo done'" % OP),
+            (">&file then ;", "keyless run --sealed -- sh -c '%s >&out.txt;echo done'" % OP),
+            ("> file then |", "keyless run --sealed -- sh -c '%s >out.txt| cat'" % OP),
             ("a quoted target", "keyless run --sealed -- sh -c '%s > \"out file\"'" % OP),
             ("a variable target", "keyless run --sealed -- sh -c '%s > $OUT'" % OP),
             ("tee", "keyless run --sealed -- sh -c '%s | tee out.txt'" % OP),
@@ -181,6 +196,8 @@ def _the_refusal_says_what_broke_the_seal(s, root):
     s.check_in("broken seal: says why a file is a way out",
                "a file this session could read in its next call", v.message)
     s.check_in("broken seal: says what to do instead", "grep -q", v.message)
+    v = drive(bash("keyless run --sealed -- sh -c '%s 2>out; echo done'" % OP, cwd=root))
+    s.check_in("broken seal: the target stops at the separator", "`out`", v.message)
 
     leaks = os.path.join(root, "leaks.sh")
     v = drive(bash("keyless run --sealed -- " + leaks, cwd=root))

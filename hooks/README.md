@@ -471,8 +471,10 @@ three:
 - **A way out to a file.** A redirect onto a file (`>`, `>>`, `>|`, `&>`,
   `>&file`, `<>`) or `tee` onto one, anywhere the sealed command runs. The
   refusal names the target and says to check the effect by exit code instead
-  (`… | grep -q`). `/dev/null`, the seal's own streams, `2>&1`, and a redirect on
-  the `keyless` statement itself, which redirects keyless's fixed line, are fine.
+  (`… | grep -q`). `/dev/null`, the seal's own streams, a descriptor duplication
+  (`2>&1`, `>&2`, `1>&-`), and a redirect on the `keyless` statement itself, which
+  redirects keyless's fixed line, are fine. A target ends where the shell ends it,
+  so `>/dev/null 2>&1; next` is two duplications and a separator, never a file.
 
 The fourth element is a second condition on the RAW arguments, for a subcommand
 that prints metadata or a value depending on one flag — `security

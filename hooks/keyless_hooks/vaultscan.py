@@ -25,7 +25,7 @@ from .kubectl import (HEADS as KUBECTL_HEADS, kubectl_args, kubectl_path,
                       opaque_substitutions)
 from .scripts import Reading, scripts_in
 from .seal import breach, keyless_run_tail
-from .shellview import (expand_local_assignments, head_of, rest_after_head,
+from .shellview import (_REDIRECT_TOKEN, expand_local_assignments, head_of, rest_after_head,
                         statement_spans, statements, tokens, unquote, words)
 
 __all__ = ["is_help", "verb_path", "per_config", "acts", "located_acts",
@@ -80,6 +80,12 @@ def verb_path(rest):
     """
     out = []
     for tok in _tokens(rest):
+        if _REDIRECT_TOKEN.match(tok):
+            # `2>/dev/null`, `>out.txt`, `2>&1`: a redirect the shell removes
+            # from the argv, never a subcommand. Read as one it made the path
+            # `variables 2>/dev/null`, which no end-anchored row matches, so a
+            # bare `railway variables 2>/dev/null` printed the table unrefused.
+            break
         if tok.startswith("-"):
             if "=" in tok:
                 continue

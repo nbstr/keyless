@@ -12824,6 +12824,7 @@
 {"args": ["doppler run -- node app.js"], "fn": "keyword_cut", "out": []}
 {"args": ["doppler run -- npm start"], "fn": "keyword_cut", "out": []}
 {"args": ["doppler secrets --help"], "fn": "keyword_cut", "out": []}
+{"args": ["doppler secrets >/dev/stderr"], "fn": "keyword_cut", "out": []}
 {"args": ["doppler secrets delete FOO"], "fn": "keyword_cut", "out": []}
 {"args": ["doppler secrets download --no-file ; node -e '                        '"], "fn": "keyword_cut", "out": []}
 {"args": ["doppler secrets download --no-file | cut .env   || cat <<'   ' > config.env\n                                            \nEOF"], "fn": "keyword_cut", "out": []}
@@ -15473,6 +15474,7 @@
 {"args": ["head ../$(basename $PWD)/.env && source nested/*/.env"], "fn": "keyword_cut", "out": []}
 {"args": ["head ../$(basename $PWD)/.env"], "fn": "keyword_cut", "out": []}
 {"args": ["hello"], "fn": "keyword_cut", "out": []}
+{"args": ["heroku config &>/dev/null"], "fn": "keyword_cut", "out": []}
 {"args": ["heroku config"], "fn": "keyword_cut", "out": []}
 {"args": ["heroku config:edit"], "fn": "keyword_cut", "out": []}
 {"args": ["heroku config:get DATABASE_URL"], "fn": "keyword_cut", "out": []}
@@ -16098,6 +16100,7 @@
 {"args": ["infisical secrets --env=prod folders get"], "fn": "keyword_cut", "out": []}
 {"args": ["infisical secrets --help"], "fn": "keyword_cut", "out": []}
 {"args": ["infisical secrets -h"], "fn": "keyword_cut", "out": []}
+{"args": ["infisical secrets 2>&1"], "fn": "keyword_cut", "out": []}
 {"args": ["infisical secrets agent-proxy"], "fn": "keyword_cut", "out": []}
 {"args": ["infisical secrets folders --help"], "fn": "keyword_cut", "out": []}
 {"args": ["infisical secrets folders create /new"], "fn": "keyword_cut", "out": []}
@@ -16295,9 +16298,13 @@
 {"args": ["keyless run --sealed -- sh -c '                                                             '"], "fn": "keyword_cut", "out": []}
 {"args": ["keyless run --sealed -- sh -c '                                                           '"], "fn": "keyword_cut", "out": []}
 {"args": ["keyless run --sealed -- sh -c '                                                         '"], "fn": "keyword_cut", "out": []}
+{"args": ["keyless run --sealed -- sh -c '                                                        '"], "fn": "keyword_cut", "out": []}
 {"args": ["keyless run --sealed -- sh -c '                                                       '"], "fn": "keyword_cut", "out": []}
+{"args": ["keyless run --sealed -- sh -c '                                                    '"], "fn": "keyword_cut", "out": []}
 {"args": ["keyless run --sealed -- sh -c '                                                 '"], "fn": "keyword_cut", "out": []}
 {"args": ["keyless run --sealed -- sh -c '                                                '"], "fn": "keyword_cut", "out": []}
+{"args": ["keyless run --sealed -- sh -c '                                              '"], "fn": "keyword_cut", "out": []}
+{"args": ["keyless run --sealed -- sh -c '                                             '"], "fn": "keyword_cut", "out": []}
 {"args": ["keyless run --sealed -- sh -c '                                            '"], "fn": "keyword_cut", "out": []}
 {"args": ["keyless run --sealed -- sh -c '                                           '"], "fn": "keyword_cut", "out": []}
 {"args": ["keyless run --sealed -- sh -c '                                          '"], "fn": "keyword_cut", "out": []}
@@ -16949,6 +16956,7 @@
 {"args": ["op item get Login --reveal\nls .env  "], "fn": "keyword_cut", "out": []}
 {"args": ["op item get github --fields label=token"], "fn": "keyword_cut", "out": []}
 {"args": ["op item list --vault company --format json --include-archive"], "fn": "keyword_cut", "out": []}
+{"args": ["op item list >items.txt"], "fn": "keyword_cut", "out": []}
 {"args": ["op item list"], "fn": "keyword_cut", "out": []}
 {"args": ["op item template get Password"], "fn": "keyword_cut", "out": []}
 {"args": ["op read op://a/b --out-file out.txt"], "fn": "keyword_cut", "out": []}
@@ -16966,18 +16974,27 @@
 {"args": ["op read op://vault/i/f"], "fn": "keyword_cut", "out": []}
 {"args": ["op read op://vault/item/field & tee settings.json <<EOF"], "fn": "keyword_cut", "out": []}
 {"args": ["op read op://vault/item/field & tee settings.json <<EOF\n                                         \nEOF"], "fn": "keyword_cut", "out": []}
+{"args": ["op read op://vault/item/field &>/dev/null; echo done"], "fn": "keyword_cut", "out": []}
 {"args": ["op read op://vault/item/field &>out.txt"], "fn": "keyword_cut", "out": []}
 {"args": ["op read op://vault/item/field --sealed"], "fn": "keyword_cut", "out": []}
+{"args": ["op read op://vault/item/field 1>&-; echo done"], "fn": "keyword_cut", "out": []}
 {"args": ["op read op://vault/item/field 2>&1 >/dev/null >&2"], "fn": "keyword_cut", "out": []}
+{"args": ["op read op://vault/item/field 2>&1&& echo done"], "fn": "keyword_cut", "out": []}
 {"args": ["op read op://vault/item/field 2>err.txt"], "fn": "keyword_cut", "out": []}
+{"args": ["op read op://vault/item/field 2>out; echo done"], "fn": "keyword_cut", "out": []}
 {"args": ["op read op://vault/item/field > $OUT"], "fn": "keyword_cut", "out": []}
 {"args": ["op read op://vault/item/field > /dev/stderr | tee /dev/null"], "fn": "keyword_cut", "out": []}
 {"args": ["op read op://vault/item/field > /tmp/out.txt"], "fn": "keyword_cut", "out": []}
 {"args": ["op read op://vault/item/field > >(cat > out.txt)"], "fn": "keyword_cut", "out": []}
 {"args": ["op read op://vault/item/field > \"        \""], "fn": "keyword_cut", "out": []}
 {"args": ["op read op://vault/item/field > out.txt"], "fn": "keyword_cut", "out": []}
+{"args": ["op read op://vault/item/field >&2| cat"], "fn": "keyword_cut", "out": []}
 {"args": ["op read op://vault/item/field >&out.txt"], "fn": "keyword_cut", "out": []}
+{"args": ["op read op://vault/item/field >&out.txt;echo done"], "fn": "keyword_cut", "out": []}
+{"args": ["op read op://vault/item/field >/dev/null 2>&1; echo done"], "fn": "keyword_cut", "out": []}
+{"args": ["op read op://vault/item/field >/dev/null& wait"], "fn": "keyword_cut", "out": []}
 {"args": ["op read op://vault/item/field >> out.txt"], "fn": "keyword_cut", "out": []}
+{"args": ["op read op://vault/item/field >out.txt| cat"], "fn": "keyword_cut", "out": []}
 {"args": ["op read op://vault/item/field >|out.txt"], "fn": "keyword_cut", "out": []}
 {"args": ["op read op://vault/item/field | /usr/bin/tee -a out.txt"], "fn": "keyword_cut", "out": []}
 {"args": ["op read op://vault/item/field | diff .env"], "fn": "keyword_cut", "out": []}
@@ -17797,11 +17814,16 @@
 {"args": ["q status \"{} ; cat -e done don"], "fn": "unescaped_dquote", "out": true}
 {"args": ["railway logs"], "fn": "keyword_cut", "out": []}
 {"args": ["railway run -- npm start"], "fn": "keyword_cut", "out": []}
+{"args": ["railway status 2>/dev/null"], "fn": "keyword_cut", "out": []}
 {"args": ["railway status"], "fn": "keyword_cut", "out": []}
 {"args": ["railway variables --help"], "fn": "keyword_cut", "out": []}
 {"args": ["railway variables --service api --kv | grep -q \"            \""], "fn": "keyword_cut", "out": []}
 {"args": ["railway variables --service api --set \"                 \""], "fn": "keyword_cut", "out": []}
 {"args": ["railway variables --service api --set \"             \""], "fn": "keyword_cut", "out": []}
+{"args": ["railway variables 2>&1"], "fn": "keyword_cut", "out": []}
+{"args": ["railway variables 2>/dev/null"], "fn": "keyword_cut", "out": []}
+{"args": ["railway variables > out.txt"], "fn": "keyword_cut", "out": []}
+{"args": ["railway variables >out.txt"], "fn": "keyword_cut", "out": []}
 {"args": ["railway variables"], "fn": "keyword_cut", "out": []}
 {"args": ["read    & read   "], "fn": "keyword_bail", "out": false}
 {"args": ["read    & read   "], "fn": "keyword_cut", "out": []}
@@ -18344,11 +18366,14 @@
 {"args": ["sh -c '                                                             '"], "fn": "keyword_cut", "out": []}
 {"args": ["sh -c '                                                           '"], "fn": "keyword_cut", "out": []}
 {"args": ["sh -c '                                                         '"], "fn": "keyword_cut", "out": []}
+{"args": ["sh -c '                                                        '"], "fn": "keyword_cut", "out": []}
 {"args": ["sh -c '                                                       '"], "fn": "keyword_cut", "out": []}
 {"args": ["sh -c '                                                     '"], "fn": "keyword_cut", "out": []}
 {"args": ["sh -c '                                                    '"], "fn": "keyword_cut", "out": []}
 {"args": ["sh -c '                                                 '"], "fn": "keyword_cut", "out": []}
 {"args": ["sh -c '                                                '"], "fn": "keyword_cut", "out": []}
+{"args": ["sh -c '                                              '"], "fn": "keyword_cut", "out": []}
+{"args": ["sh -c '                                             '"], "fn": "keyword_cut", "out": []}
 {"args": ["sh -c '                                            '"], "fn": "keyword_cut", "out": []}
 {"args": ["sh -c '                                           '"], "fn": "keyword_cut", "out": []}
 {"args": ["sh -c '                                          '"], "fn": "keyword_cut", "out": []}

@@ -2553,5 +2553,19 @@
   "file": "keyless_hooks/seal.py",
   "find": "    view = stripped(text)\n    arithmetic",
   "replace": "    view = text\n    arithmetic"
+ },
+ {
+  "id": "M162-separator-glued-to-the-target",
+  "why": "The redirect target ends at a shell metacharacter. Reading to whitespace glues the separator on, and `>/dev/null 2>&1;` reads as a write onto a file named `1;` (#162): `sealed lifts: >/dev/null 2>&1 then ;` must red.",
+  "file": "keyless_hooks/seal.py",
+  "find": "        elif c.isspace() or c in _WORD_END:\n",
+  "replace": "        elif c.isspace():\n"
+ },
+ {
+  "id": "MVERB-redirect-read-as-a-subcommand",
+  "why": "A redirect is not a subcommand word. Reading it as one makes the path `variables 2>/dev/null`, which no end-anchored row matches, and the table prints: `KL-VAULT fires past a redirect: railway variables 2>/dev/null` must red.",
+  "file": "keyless_hooks/vaultscan.py",
+  "find": "        if _REDIRECT_TOKEN.match(tok):\n            # `2>/dev/null`",
+  "replace": "        if False:\n            # `2>/dev/null`"
  }
 ]
