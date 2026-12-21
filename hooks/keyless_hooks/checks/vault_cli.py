@@ -37,8 +37,8 @@ switched off. `--help`, a bare `-h`, and a leading `help` word clear every row.
 import re
 
 from ..shellview import head_of, rest_after_head, statements
-from ..vaultscan import acts, is_help, per_config, verb_path  # noqa: F401  (is_help: public API)
-from .vendor_runner import RECIPES, runner_hit
+from ..vaultscan import acts, is_help, per_config, seal_note, verb_path  # noqa: F401  (is_help: public API)
+from .vendor_runner import RECIPES, noted, runner_hit
 
 
 CHECK = "KL-VAULT"
@@ -83,7 +83,8 @@ def run(payload, cfg):
             if frx is not None and not frx.search(rest):
                 # The metadata-only spelling of the same subcommand.
                 continue
-            return ("deny", _message(head, path, _safe_alternative(alternative, cfg)),
+            return ("deny", _message(head, path, _safe_alternative(alternative, cfg),
+                                     seal_note(payload, cfg)),
                     {"binary": head, "pattern": pattern})
     return None
 
@@ -102,7 +103,7 @@ def _safe_alternative(alternative, cfg):
     return alternative.strip()
 
 
-def _message(binary, path, alternative):
+def _message(binary, path, alternative, note=""):
     # The first two words of the verb path, and never the raw arguments. One row
     # in the table takes a secret as a POSITIONAL argument — `pass-cli totp
     # generate <base32-secret>` — so echoing what the user typed would put the
@@ -117,9 +118,10 @@ def _message(binary, path, alternative):
         "[%s] `%s %s` prints a plaintext credential to stdout, which puts it in "
         "this transcript, in the scrollback, and in any log that captures tool "
         "output. Refused.\n\n"
-        "%s%s\n\n"
+        "%s%s%s\n\n"
         "There is no flag on this gate and no spelling of the print verb that "
-        "passes, and the store's own runner is refused too. The person running "
-        "this session can change the rule in ~/.config/keyless/hooks.json, which "
-        "is not writable from inside a session."
-        % (CHECK, binary, shown, extra, RECIPES))
+        "passes where its output can reach this transcript, and the store's own "
+        "runner is refused the same way; inside `keyless run --sealed` both run. "
+        "The person running this session can change the rule in "
+        "~/.config/keyless/hooks.json, which is not writable from inside a session."
+        % (CHECK, binary, shown, noted(note), extra, RECIPES))

@@ -312,6 +312,18 @@ pub(crate) struct RunArgs {
     #[arg(long)]
     pub(crate) require: bool,
 
+    /// Withhold the command's stdout and stderr from you entirely.
+    ///
+    /// Not redacted: withheld. Every byte the command writes is counted and
+    /// dropped, and what you get is one line on stderr — the exit code and how
+    /// many bytes each stream carried — and the command's exit code. Use it for
+    /// a command that may print a value keyless never saw, such as a vendor CLI
+    /// that sets a variable and prints the table. Check what it did by its exit
+    /// code: `grep -q`, `test`. The command starts with no terminal and only
+    /// its three standard streams; stdin is passed through.
+    #[arg(long)]
+    pub(crate) sealed: bool,
+
     /// Infisical environment for names in this run that declare none.
     ///
     /// Infisical requires one on every call and `keyless` defaults none, so a

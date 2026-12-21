@@ -36,6 +36,30 @@ the never-block default off for every command beneath it, including the ones
 that rely on it, and a reader of the command line could no longer see which
 behaviour a command gets.
 
+**`--sealed` withholds the command's output.** Its stdout and stderr never
+reach you, not even masked: every byte is counted and dropped, and you get one
+line on stderr and the command's own exit code.
+
+```console
+$ keyless run --sealed -s V=DEPLOY_KEY -- sh -c 'railway variables --service api --set "DEPLOY_KEY=$V"'
+keyless: sealed — exit 0; withheld 2310 bytes of stdout and 0 bytes of stderr
+$ keyless run --sealed -- sh -c 'railway variables --service api --kv | grep -q "^DEPLOY_KEY="'; echo $?
+keyless: sealed — exit 0; withheld 0 bytes of stdout and 0 bytes of stderr
+0
+```
+
+The command starts in a session of its own, with no controlling terminal, so
+`/dev/tty` fails and a prompt fails instead of hanging, and with every
+descriptor above stderr that `keyless` inherited closed. stdin is passed
+through, so a value can arrive on a pipe. Everything else about the run is
+unchanged, `--require` included, and its audit row carries `"sealed":true`. A
+process the command leaves running is waited on for two seconds, as with
+masking, and the line then ends `; a process the child started still holds its
+output open`. Because the command is in its own session, a `Ctrl-C` to
+`keyless`'s process group ends `keyless` and not the command. Its output is
+withheld either way. The hook pack's vault gates allow a print verb inside a
+sealed run; see [ADR-0007](../adr/0007-a-sealed-run-withholds-its-output.md).
+
 A refused run exits **64** without starting the command, and prints why for
 each refused name, with the nearest names the daemon serves or the fields the
 item behind the name does have. One refused name refuses the whole run, so the

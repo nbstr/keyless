@@ -155,6 +155,7 @@ pub struct Event {
     identities: Vec<String>,
     source: Option<String>,
     age_ms: Option<u64>,
+    sealed: bool,
 }
 
 impl Event {
@@ -202,6 +203,7 @@ impl Event {
             identities: Vec::new(),
             source: None,
             age_ms: None,
+            sealed: false,
         }
     }
 
@@ -295,6 +297,15 @@ impl Event {
         self
     }
 
+    /// Record that the child's output was withheld from the caller: a sealed
+    /// run. Skipped when false, like every field added since schema version 1,
+    /// so a relayed run's row is byte-for-byte what it was.
+    #[must_use]
+    pub fn with_sealed(mut self, sealed: bool) -> Self {
+        self.sealed = sealed;
+        self
+    }
+
     /// Override the recorded working directory. Used by tests.
     #[must_use]
     pub fn with_cwd(mut self, cwd: String) -> Self {
@@ -326,6 +337,8 @@ struct Row<'a> {
     source: Option<&'a str>,
     #[serde(skip_serializing_if = "Option::is_none")]
     age_ms: Option<u64>,
+    #[serde(skip_serializing_if = "std::ops::Not::not")]
+    sealed: bool,
     #[serde(skip_serializing_if = "Option::is_none")]
     peer_uid: Option<u32>,
     #[serde(skip_serializing_if = "Option::is_none")]
@@ -774,6 +787,7 @@ fn render(
         identities: &event.identities,
         source: event.source.as_deref(),
         age_ms: event.age_ms,
+        sealed: event.sealed,
         peer_uid: event.peer.as_ref().map(|p| p.uid),
         peer_pid: event.peer.as_ref().map(|p| p.pid),
         peer_generation: event.peer.as_ref().map(|p| p.generation),

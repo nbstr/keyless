@@ -9,6 +9,12 @@ the call with its own literal variables substituted (`X=<vault>; $X …`), and t
 text of every script FILE it runs (`scripts.py`), followed to a bound. The help exemption and the verb-path rule
 live here for the same reason: a gate that disagreed with its sibling about what
 `--help` means would refuse a manual page one of them had already cleared.
+
+Every text is also marked SEALED or not: inside `keyless run --sealed … --`, or
+reached from a text that is. An act in a sealed text cannot print into this
+transcript, so `acts` and `located_acts` leave it out — unless the call's seals
+do not count (`seal.py` says when), in which case it is kept, and `seal_note`
+says why the seal did not lift it.
 """
 
 import re
@@ -18,11 +24,12 @@ from .executed import command_texts
 from .kubectl import (HEADS as KUBECTL_HEADS, kubectl_args, kubectl_path,
                       opaque_substitutions)
 from .scripts import Reading, scripts_in
+from .seal import breach, keyless_run_tail
 from .shellview import (expand_local_assignments, head_of, rest_after_head,
                         statement_spans, statements, tokens, unquote, words)
 
 __all__ = ["is_help", "verb_path", "per_config", "acts", "located_acts",
-           "unread_scripts"]
+           "unread_scripts", "seal_note"]
 
 
 _HELP_FLAGS = frozenset(["--help", "-h", "-?", "help"])
@@ -105,45 +112,6 @@ def per_config(cache, cfg, build):
 _DELEGATION_LIMIT = 64
 
 
-# `keyless` options that take a separate operand, globally or on `run`. A word
-# after one of these is its value, never the child command.
-_KEYLESS_VALUED = frozenset(["-s", "--secret", "--config", "--audit", "--env"])
-
-
-def _keyless_run_tail(stmt):
-    """The command `keyless run … [--] <cmd>` hands its child, or "".
-
-    `keyless run -s X -- infisical run -- sh -c '…'` masks X and nothing the
-    inner runner injects, and `keyless run -s X -- <print verb>` prints a value
-    keyless never saw. Both are the act this module refuses, reached through the
-    one spawn the refusal recommends — so the child command is read as a command
-    line of its own rather than as arguments to `keyless`.
-    """
-    if head_of(stmt) != "keyless":
-        return ""
-    rest = rest_after_head(stmt)
-    seen_run = False
-    takes_value = False
-    for start, end in words(rest):
-        tok = rest[start:end]
-        if takes_value:
-            takes_value = False
-            continue
-        if tok == "--":
-            return rest[end:].strip() if seen_run else ""
-        if tok.startswith("-"):
-            takes_value = tok in _KEYLESS_VALUED
-            continue
-        if not seen_run:
-            if tok != "run":
-                # A different keyless verb; nothing it runs is a child command.
-                return ""
-            seen_run = True
-            continue
-        return rest[start:].strip()
-    return ""
-
-
 # How many script FILES deep `_texts` follows: a script run by the call is depth
 # one, a script that script runs is depth two. `scripts.py` carries the debt.
 _SCRIPT_DEPTH = 3
@@ -170,30 +138,41 @@ def _alias_bodies(stmt):
 
 
 def _texts(cmd, cfg, cwd=None, reading=None):
-    """[(text, origin)] — every command line this tool call runs.
+    """[(text, origin, sealed)] — every command line this tool call runs.
 
     `origin` is None for a text inside the call itself and the PATH of the
     script file for a text read out of one, so a refusal can say where the act
     it refuses actually sits. Script files are read only when `reading` is
     given; its `unread` collects the ones the shell would run and this could not
     read as they will run.
+
+    `sealed` is True for a text inside a sealed run's command, and for every
+    text reached from one — its interpreter strings, its scripts, a nested
+    `keyless run` without the seal, whose output lands in the outer seal.
+
+    Every unsealed text is read before any sealed one. A text and a script are
+    each read once per call, so the first reading decides how it is marked, and
+    the same text run both inside a seal and outside one has to be marked
+    unsealed: `keyless run --sealed -- ./x.sh; bash ./x.sh` runs `x.sh` where
+    its output reaches this transcript.
     """
     out = []
     seen = set()
-    pending = [(cmd, None, cwd, 0)]
-    while pending and len(out) < _DELEGATION_LIMIT:
-        top, origin, where, depth = pending.pop(0)
+    pending = {False: [(cmd, None, cwd, 0)], True: []}
+    while (pending[False] or pending[True]) and len(out) < _DELEGATION_LIMIT:
+        sealed = not pending[False]
+        top, origin, where, depth = pending[sealed].pop(0)
         for text in command_texts(top, cfg.interpreters):
             if text in seen:
                 continue
             seen.add(text)
-            out.append((text, origin))
+            out.append((text, origin, sealed))
             for stmt in statements(text):
-                tail = _keyless_run_tail(stmt)
+                tail, seals = keyless_run_tail(stmt)
                 if tail:
-                    pending.append((tail, origin, where, depth))
+                    pending[sealed or seals].append((tail, origin, where, depth))
                 for body in _alias_bodies(stmt):
-                    pending.append((body, origin, where, depth))
+                    pending[sealed].append((body, origin, where, depth))
             # The call's OWN literal variables only. Substituted into a script —
             # hundreds of lines reusing one name for unrelated values — a value
             # carrying a quote unbalances the text, and prose inside a later
@@ -201,12 +180,12 @@ def _texts(cmd, cfg, cwd=None, reading=None):
             # read as the `pass` vault verb.
             expanded = expand_local_assignments(text) if origin is None else text
             if expanded != text:
-                pending.append((expanded, origin, where, depth))
+                pending[sealed].append((expanded, origin, where, depth))
             if reading is not None and depth < _SCRIPT_DEPTH:
                 for body, path, at in scripts_in(text, where, reading,
                                                  outer=origin is None,
                                                  origin=origin):
-                    pending.append((body, path, at, depth + 1))
+                    pending[sealed].append((body, path, at, depth + 1))
     return out
 
 
@@ -220,7 +199,7 @@ _FUNCTION_DEF = re.compile(
 
 def _defined_functions(texts):
     out = set()
-    for text, origin in texts:
+    for text, origin, _sealed in texts:
         if origin is None:
             continue
         for m in _FUNCTION_DEF.finditer(text):
@@ -251,18 +230,32 @@ def _scan(payload, cfg):
         return _SCAN["acts"], _SCAN["reading"]
     found = []
     reading = Reading()
+    note = ""
     if payload.event == "PreToolUse" and payload.tool == "Bash":
         cmd = payload.command
         if cmd and cmd.strip():
             texts = _texts(cmd, cfg, payload.cwd or None, reading)
             functions = _defined_functions(texts)
-            for text, origin in texts:
+            sealed_acts = []
+            for text, origin, sealed in texts:
                 skip = functions if origin is not None else frozenset()
                 for act in _text_acts(text, skip):
-                    found.append(act + (origin,))
+                    (sealed_acts if sealed else found).append(act + (origin,))
+            if sealed_acts:
+                note = breach(texts)
+                if note:
+                    found.extend(sealed_acts)
     _SCAN.clear()
-    _SCAN.update(payload=payload, cfg=cfg, acts=found, reading=reading)
+    _SCAN.update(payload=payload, cfg=cfg, acts=found, reading=reading, note=note)
     return found, reading
+
+
+def seal_note(payload, cfg):
+    """Why a sealed act in this call was not lifted, or "" — read by both gates
+    after they refuse, so a refusal of an act the caller believed sealed says
+    what broke the seal."""
+    _scan(payload, cfg)
+    return _SCAN.get("note", "")
 
 
 def located_acts(payload, cfg):

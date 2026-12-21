@@ -75,6 +75,10 @@ _Avoid_: partial run, soft failure
 A `keyless run --require`, which refuses wherever an ordinary run would degrade, so its child starts with every value it named or not at all.
 _Avoid_: strict run, fail-closed mode
 
+**Sealed run**:
+A `keyless run --sealed`, whose child's stdout and stderr are withheld from the caller: counted and dropped, never relayed. The caller gets one fixed-shape line and the child's exit code. KL-VAULT and KL-RUNNER allow a print verb or a runner inside one, and only while nothing it runs sends output to a file. See ADR-0007.
+_Avoid_: quiet run, silent mode, redacted run (redaction is what masking does to a relayed run)
+
 **Canary**:
 A scheduled `keyless run` of a junk item, whose only purpose is to show the path from caller to store works end to end.
 _Avoid_: probe (that is a deliberate miss someone types), health check
