@@ -2616,5 +2616,40 @@
   "file": "keyless_hooks/vaultscan.py",
   "find": "        if _REDIRECT_TOKEN.match(tok):\n            # `2>/dev/null`",
   "replace": "        if False:\n            # `2>/dev/null`"
+ },
+ {
+  "id": "M293-substitutions-not-read",
+  "why": "A literal printer's substitution stops being read: `eval \"$(echo <verb>)\"` is allowed again.",
+  "file": "keyless_hooks/piped.py",
+  "find": "    out = [(LITERAL, program, False) for program in _substituted_programs(text)]\n",
+  "replace": "    out = []\n"
+ },
+ {
+  "id": "M294-command-word-not-run",
+  "why": "A substitution as the command word stops counting as code: `$(echo <verb>)` is allowed again.",
+  "file": "keyless_hooks/piped.py",
+  "find": "    if not before:\n        return command_word\n",
+  "replace": "    if not before:\n        return False\n"
+ },
+ {
+  "id": "M295-eval-argument-not-run",
+  "why": "An argument of eval/source/a shell stops counting as code: `eval \"$(echo <verb>)\"` and `sh <(echo <verb>)` are allowed again.",
+  "file": "keyless_hooks/piped.py",
+  "find": "    return before.split()[0] in _RUNS_ITS_ARGUMENT\n",
+  "replace": "    return False\n"
+ },
+ {
+  "id": "M296-process-substitution-not-read",
+  "why": "A process substitution a shell reads stops being read: `sh <(echo <verb>)` is allowed again.",
+  "file": "keyless_hooks/piped.py",
+  "find": "        if _runs_output(view, m.start(), command_word=False):\n",
+  "replace": "        if False:\n"
+ },
+ {
+  "id": "M297-any-substitution-runs",
+  "why": "Every substitution counts as run: `git commit -m \"$(echo <verb>)\"` is refused.",
+  "file": "keyless_hooks/piped.py",
+  "find": "        if _runs_output(view, a - (1 if backquoted else 2), command_word=True):\n",
+  "replace": "        if True:\n"
  }
 ]
