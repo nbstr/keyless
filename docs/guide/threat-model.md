@@ -77,6 +77,19 @@ visible:
   argument to another process. Masking filters a stream; it does not confine a
   process.
 
+## A sealed run withholds instead of filtering
+
+`keyless run --sealed` does not filter the child's output. It withholds all of
+it, so a value keyless never saw (a vendor CLI's variable table, a key piped
+in) does not reach you either. The child has no terminal and no inherited
+descriptor beyond its three streams, so the only routes left are the ones the
+child opens itself. That is the same limit as above: a sealed child that writes
+the value to a file and a later command that reads the file move it out of the
+seal. The hook pack refuses the shell's own way of doing that inside a seal (a
+redirect onto a file, `tee`), because that is the accident-shaped spelling. A
+program's own output flag, `cp` or a network call is deliberate, and is not
+confined. See [ADR-0007](../adr/0007-a-sealed-run-withholds-its-output.md).
+
 Masking costs a little output latency, and only where it must. The writer holds
 back a byte only while that byte could still turn out to be the start of a
 secret; anything that cannot begin one is released the moment it arrives. So a
