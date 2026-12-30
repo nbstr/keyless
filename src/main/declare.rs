@@ -67,15 +67,16 @@ fn finish(verb: &str, name: &str, outcome: io::Result<Outcome>, paths: &Paths) -
         outcome.was.as_deref().unwrap_or("-"),
         outcome.now.as_deref().unwrap_or("-")
     );
+    let masker = keyless::mask::Masker::new();
     let event = keyless::audit::Event::new(
         verb,
         state,
         vec![name.to_owned()],
         &std::env::args().collect::<Vec<_>>(),
-        &keyless::mask::Masker::new(),
+        &masker,
     )
     .with_decision(outcome.decision)
-    .with_reason(&reason)
+    .with_reason(&reason, &masker)
     .with_exit_code(outcome.exit_code);
     if let Err(error) = AuditLog::new(paths.audit.clone()).append(&event) {
         eprintln!("{NAME}: warning: {error}");

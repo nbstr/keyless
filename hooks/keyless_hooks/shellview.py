@@ -17,19 +17,20 @@ text. A check reading one view sees a harmless `bash` invocation; a check readin
 the other sees `.env` with no idea what touches it. It takes both.
 """
 
+import bisect
 import re
 
 from .arithmetic import arithmetic_end as _arithmetic_end
 from .heredoc_lex import HEREDOC_OPEN, Heredoc, heredocs
-from .languages import runs_inline_code
+from .languages import FOREIGN, runs_inline_code
 from .wrappers import (AMBIGUOUS, FLAG, GRAMMAR, OPTIONAL, STRING, UNKNOWN, VALUE,
                        WRAPPERS)
 
 __all__ = [
     "strip_quoted", "strip_heredocs", "heredocs", "Heredoc", "stripped",
-    "statement_spans", "statements", "head_of", "head_or_wrapper", "words",
+    "statement_spans", "statement_before", "statements", "head_of", "head_or_wrapper", "words",
     "candidate_operands", "file_operands", "file_operands_spanned",
-    "expand_local_assignments",
+    "expand_local_assignments", "expansion",
     "interpreter_payloads", "rest_after_head", "first_positional",
     "positional_span", "delegated_head", "delegated_heads", "head_readings",
     "option_values", "wrapper_command_strings", "Reading", "HEREDOC_OPEN",
@@ -264,15 +265,66 @@ def _alternate_spans(cmd, start, end):
     on the reading where the unknown option took `x` as its value. The second
     becomes the statement `op read …`, a suffix of the first, so every check that
     walks statements judges it with no check having to know readings exist.
+
+    So does `perl -e 'exec @ARGV' op read …`: the script runs the words after it,
+    and they are the statement `op read …` (`argv_exec.py`). That command is read
+    by the same rules again, however many such scripts are stacked. One in the
+    middle of a stack ends where its command begins, because the command is a
+    statement already: spelling the rest of the line once per level would make
+    every check quadratic in the depth.
     """
     text = strip_heredocs(cmd[start:end])
-    readings = _head_walk(text).readings
-    primary = readings[0].start
+    walk = _head_walk(text)
+    runners = "argv" in text or "ARGV" in text
+    toks = [text[a:b] for a, b in walk.spans] if runners else []
     out = []
-    for r in readings[1:]:
-        if r.name and r.start != primary and (start + r.start, end) not in out:
-            out.append((start + r.start, end))
-    return out
+    seen = set()
+    pending = [(0, walk)]
+    while pending:
+        index, walk = pending.pop()
+        primary = walk.readings[0].start
+        for r in walk.readings:
+            if r.name and r.start != primary and r.start not in seen:
+                seen.add(r.start)
+                out.append((start + r.start, end))
+            for k in _argv_commands(walk.spans, toks, r) if runners else ():
+                at = walk.spans[k][0]
+                if at in seen:
+                    continue
+                seen.add(at)
+                inner = _head_walk(text, k, walk.spans)
+                nested = [j for x in inner.readings
+                          for j in _argv_commands(walk.spans, toks, x)]
+                stop = start + walk.spans[min(nested) - 1][1] if nested else end
+                out.append((start + at, stop))
+                if nested or len(inner.readings) > 1:
+                    pending.append((k, inner))
+    return sorted(out)
+
+
+def _argv_commands(spans, toks, reading):
+    """Word indexes where a command that an interpreter's inline script runs from
+    its own arguments may begin. A number is a script's own argument, the seconds
+    of `alarm shift`, and never a command."""
+    if reading.name not in FOREIGN:
+        return []
+    # Imported at its use: its patterns cost a millisecond to compile, and nearly
+    # no call has a script that names its argv.
+    from .argv_exec import command_starts
+    first = bisect.bisect_left(spans, (reading.end, reading.end))
+    return [first + k for k in command_starts(reading.name, toks[first:])
+            if not _WRAPPER_ARG.match(toks[first + k])]
+
+
+def statement_before(spans, idx):
+    """The index of the last statement written before the one `spans[idx]` belongs
+    to, or -1. Other readings of a statement lie inside it, so the one before a
+    pipe is not always `idx - 1`."""
+    outer, past = 0, -1
+    for k in range(idx + 1):
+        if spans[k][0] >= past:
+            outer, past = k, spans[k][1]
+    return outer - 1
 
 
 def statements(cmd):
@@ -462,9 +514,9 @@ class _Walk(object):
 
     __slots__ = ("stmt", "spans", "readings", "seen", "stack", "strings", "values")
 
-    def __init__(self, stmt):
+    def __init__(self, stmt, spans=None):
         self.stmt = stmt
-        self.spans = list(words(stmt))
+        self.spans = list(words(stmt)) if spans is None else spans
         self.readings = []
         self.seen = set()
         self.stack = []
@@ -478,7 +530,7 @@ class _Walk(object):
 _START = (0, None, False, 0, None, ("", -1), -1, -1)
 
 
-def _head_walk(stmt):
+def _head_walk(stmt, index=0, spans=None):
     """Every reading of the statement's head, the primary one first.
 
     The primary reading takes each option the way the old walk did: a known
@@ -491,10 +543,11 @@ def _head_walk(stmt):
     nobody types, a missing one is a bypass.
 
     States are deduplicated, so the readings stay linear in the statement's
-    length however many ambiguous options it carries.
+    length however many ambiguous options it carries. `index` is the word the walk
+    starts at, for a command inside `stmt`, whose words are `spans`.
     """
-    walk = _Walk(stmt)
-    walk.stack.append(_START)
+    walk = _Walk(stmt, spans)
+    walk.stack.append((index,) + _START[1:])
     while walk.stack:
         state = walk.stack.pop()
         if state in walk.seen:
@@ -681,11 +734,16 @@ def option_values(stmt):
 
 def wrapper_command_strings(stmt):
     """The command lines a statement hands a wrapper as a STRING — `script -c`,
-    `su -c`, `runuser -c`, `flock -c`, `env -S`, and `watch`'s joined words."""
+    `su -c`, `runuser -c`, `flock -c`, `env -S`, and `watch`'s joined words. Of
+    nested `watch`es the outermost joins the rest, and its string holds them."""
     if not stmt or not stmt.strip():
         return []
     out = []
-    for start, end, joined in _head_walk(stmt).strings:
+    whole = False
+    for start, end, joined in sorted(_head_walk(stmt).strings):
+        if joined and whole:
+            continue
+        whole = whole or joined
         text = stmt[start:end]
         out.append(" ".join(tokens(text)) if joined else unquote(text))
     return out
@@ -1107,6 +1165,11 @@ _SIMPLE_ASSIGN = re.compile(
     r"^([A-Za-z_][A-Za-z0-9_]*)=(\"[^\"$`]*\"|'[^']*'|[A-Za-z0-9_.~/@+-]*)$")
 _VAR_REF = re.compile(r"\$\{([A-Za-z_][A-Za-z0-9_]*)\}|\$([A-Za-z_][A-Za-z0-9_]*)")
 
+# An expansion stops substituting once it has added this much to its input.
+# `F='$F$F'; echo $F` doubles at every pass, and a hook that times out lets the
+# call through.
+_MAX_GROWTH = 1 << 16
+
 
 def expand_local_assignments(cmd, limit=64):
     """Substitute variables assigned by literals EARLIER IN THE SAME command.
@@ -1119,19 +1182,46 @@ def expand_local_assignments(cmd, limit=64):
     because expansion is best-effort: a variable set in an earlier tool call is
     not visible here and never will be.
     """
+    return "\n".join(_expanded(cmd, limit)[1::2]) if cmd and "$" in cmd else cmd
+
+
+def expansion(cmd):
+    """`cmd` with the same variables substituted IN PLACE, every separator and
+    delimiter kept, or None when it grew past `_MAX_GROWTH`. A `$( … )` stays the
+    substitution it is, which one line per statement does not keep."""
     if not cmd or "$" not in cmd:
         return cmd
+    out = "".join(_expanded(cmd, None))
+    return out if len(out) <= len(cmd) + _MAX_GROWTH else None
+
+
+def _expanded(cmd, limit):
+    """[between, statement, between, … statement, rest], the statements expanded.
+    At most `limit` names are followed."""
     env = {}
+    room = [_MAX_GROWTH]
+
+    def value(m):
+        found = env.get(m.group(1) or m.group(2))
+        if found is None or room[0] < 0:
+            return m.group(0)
+        room[0] -= len(found)
+        return found
+
     out = []
-    for stmt in statements(cmd):
-        text = stmt
-        for name in _VAR_REF.finditer(stmt):
-            key = name.group(1) or name.group(2)
-            if key in env:
-                text = text.replace(name.group(0), env[key])
-        out.append(text)
+    past = 0
+    for a, b in statement_spans(cmd):
+        if a < past:
+            # Another reading of the statement just written out. Written again,
+            # it would be a new line, and each expansion of the result longer.
+            continue
+        out.append(cmd[past:a])
+        past = b
+        stmt = cmd[a:b]
+        out.append(_VAR_REF.sub(value, stmt) if env else stmt)
         for start, end in words(stmt):
             m = _SIMPLE_ASSIGN.match(stmt[start:end])
-            if m and len(env) < limit:
+            if m and (limit is None or len(env) < limit):
                 env[m.group(1)] = unquote(m.group(2))
-    return "\n".join(out)
+    out.append(cmd[past:])
+    return out

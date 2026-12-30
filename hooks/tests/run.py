@@ -16,6 +16,7 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 
 import harness  # noqa: E402
 import test_act_not_word  # noqa: E402
+import test_clobber  # noqa: E402
 import test_adversarial  # noqa: E402
 import test_contract  # noqa: E402
 import test_contract_dest  # noqa: E402
@@ -32,15 +33,18 @@ import test_false_positive_file  # noqa: E402
 import test_false_positive_vault  # noqa: E402
 import test_false_positive_write  # noqa: E402
 import test_fingerprint  # noqa: E402
+import test_foreign_commands  # noqa: E402
 import test_guard_grammar  # noqa: E402
 import test_install  # noqa: E402
 import test_latency  # noqa: E402
 import test_mutate  # noqa: E402
 import test_mutate_ledger  # noqa: E402
 import test_no_value_reaches_a_transcript  # noqa: E402
+import test_piped_shell  # noqa: E402
 import test_paths  # noqa: E402
 import test_publication  # noqa: E402
 import test_script_indirection  # noqa: E402
+import test_sealed_run  # noqa: E402
 import test_shell_grammar  # noqa: E402
 import test_switch  # noqa: E402
 import test_switch_declarations  # noqa: E402
@@ -59,6 +63,7 @@ import test_switch_settings_programs  # noqa: E402
 # visible per layer rather than per file.
 MIN_CHECKS = {
     "test_act_not_word": 40,
+    "test_clobber": 30,
     "test_contract": 8,
     "test_contract_dest": 36,
     "test_contract_env": 27,
@@ -81,6 +86,7 @@ MIN_CHECKS = {
     "test_false_positive_assign": 20,
     "test_false_positive_write": 38,
     "test_failopen": 60,
+    "test_foreign_commands": 90,
     "test_guard_grammar": 100,
     "test_adversarial": 60,
     "test_daemon_advice": 15,
@@ -91,8 +97,10 @@ MIN_CHECKS = {
     "test_mutate_ledger": 8,
     "test_no_value_reaches_a_transcript": 50,
     "test_paths": 150,
+    "test_piped_shell": 30,
     "test_publication": 30,
     "test_script_indirection": 50,
+    "test_sealed_run": 45,
     "test_shell_grammar": 40,
     "test_switch": 40,
     "test_switch_declarations": 90,
@@ -115,6 +123,7 @@ def main():
               test_false_positive_write,
               test_failopen,
               test_adversarial, test_shell_grammar, test_guard_grammar,
+              test_foreign_commands,
               test_daemon_advice,
               test_install, test_publication, test_switch,
               test_switch_declarations,
@@ -122,7 +131,8 @@ def main():
               test_switch_settings, test_switch_settings_programs,
               test_mutate, test_mutate_ledger,
               test_no_value_reaches_a_transcript, test_script_indirection,
-              test_act_not_word, test_paths,
+              test_sealed_run, test_piped_shell,
+              test_act_not_word, test_paths, test_clobber,
               test_latency.CONTROLS]
     if not fast:
         layers.append(test_latency)

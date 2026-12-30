@@ -19,6 +19,11 @@ cases = [
 why = """Master's `env_dump.py` (#150, fix for nbstr/keyless#145) reads `env`'s options through the wrapper walk's `option_values` and `_env_keeps_dumping`, so `env -u NAME` and `env --frobnicate NAME` stay bare dumps and are rewritten. The Rust shell grammar has no `option_values` yet; the #145 follow-up lane ports it, and with it KL-ENV's option reading. Until then the port reads `NAME` as an argument and stays silent. Remove this entry with that port: the harness fails on it the moment both engines agree."""
 
 [[difference]]
+facets = ["rows", "stdout"]
+cases = ["battery/test_foreign_commands.run#92018e6e196a"]
+why = """`perl -e 'alarm 5; exec @ARGV' env` runs `env`, and Python reads the words after such a script as a statement of their own (nbstr/keyless#85), so KL-ENV rewrites the dump. The Rust shell grammar does not read a script's argv yet and stays silent. Remove this entry with that port: the harness fails on it the moment both engines agree."""
+
+[[difference]]
 facets = ["stdout", "rows"]
 cases = [
     "battery/test_guard_grammar.run#8f35691d90d3",

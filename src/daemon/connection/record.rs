@@ -63,6 +63,10 @@ impl Connection {
     ) {
         let masker = match secret {
             Some(secret) => Masker::from_secrets([(request.name.as_str(), secret)]),
+            // A lookup that failed has no value of its own to mask with, but
+            // its reason is a vendor's sentence, and this daemon holds other
+            // values that sentence must not carry into a log the session reads.
+            None if served.is_some() => self.resolver.masker(),
             None => Masker::new(),
         };
 
@@ -86,7 +90,7 @@ impl Connection {
             .with_decision(decision.word);
 
         if let Some(reason) = decision.reason {
-            event = event.with_reason(reason);
+            event = event.with_reason(reason, &masker);
         }
 
         if let Some(served) = served {

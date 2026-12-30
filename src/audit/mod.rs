@@ -53,6 +53,9 @@
 pub mod anchor;
 #[cfg(test)]
 mod append_tests;
+mod failure;
+#[cfg(test)]
+mod failure_tests;
 pub mod sha256;
 mod torn;
 #[cfg(test)]
@@ -70,6 +73,8 @@ use crate::error::AuditError;
 use crate::mask::Masker;
 use crate::mask::encodings::hex_lower;
 use crate::time;
+
+pub use failure::Failure;
 
 /// Hard ceiling on one serialized row, chosen to stay under macOS's 4096-byte
 /// `PIPE_BUF` so the append remains a single atomic write.
@@ -146,6 +151,7 @@ pub struct Event {
     cwd: String,
     names: Vec<String>,
     unresolved: Vec<String>,
+    failures: Vec<Failure>,
     argv: Vec<String>,
     argv_truncated: bool,
     exit_code: Option<i32>,
@@ -155,6 +161,7 @@ pub struct Event {
     identities: Vec<String>,
     source: Option<String>,
     age_ms: Option<u64>,
+    sealed: bool,
 }
 
 impl Event {
@@ -193,6 +200,7 @@ impl Event {
                 .unwrap_or_else(|_| String::from("?")),
             names,
             unresolved: Vec::new(),
+            failures: Vec::new(),
             argv: masked,
             argv_truncated: truncated,
             exit_code: None,
@@ -202,6 +210,7 @@ impl Event {
             identities: Vec::new(),
             source: None,
             age_ms: None,
+            sealed: false,
         }
     }
 
@@ -244,13 +253,14 @@ impl Event {
     }
 
     /// Record the free-text detail behind a decision — which kernel call
-    /// failed and with what OS error, which two facts disagreed, or which
-    /// generation a recycled pid carried. `decision` stays a fixed word an
-    /// operator can grep for; this is the sentence that says why *this* row
-    /// earned it.
+    /// failed and with what OS error, which two facts disagreed, which
+    /// generation a recycled pid carried, or what a store said when it failed.
+    /// `decision` stays a fixed word an operator can grep for; this is the
+    /// sentence that says why *this* row earned it.
     #[must_use]
-    pub fn with_reason(mut self, reason: &str) -> Self {
-        let (clipped, _) = clip(reason, MAX_REASON_CHARS);
+    pub fn with_reason(mut self, reason: &str, masker: &Masker) -> Self {
+        // Masked before it is clipped, for [`Failure`]'s reason.
+        let (clipped, _) = clip(&masker.mask_str(reason), MAX_REASON_CHARS);
         self.reason = Some(clipped);
         self
     }
@@ -288,10 +298,33 @@ impl Event {
         self
     }
 
+    /// Record why each name in `unresolved` did not arrive.
+    ///
+    /// The reasons are a vendor's words as often as this crate's, so they are
+    /// masked here rather than trusted to hold no value.
+    #[must_use]
+    pub fn with_failures(mut self, mut failures: Vec<Failure>, masker: &Masker) -> Self {
+        failures.truncate(MAX_NAMES);
+        self.failures = failures
+            .into_iter()
+            .map(|failure| failure.masked(masker))
+            .collect();
+        self
+    }
+
     /// Record the child's exit code.
     #[must_use]
     pub fn with_exit_code(mut self, code: i32) -> Self {
         self.exit_code = Some(code);
+        self
+    }
+
+    /// Record that the child's output was withheld from the caller: a sealed
+    /// run. Skipped when false, like every field added since schema version 1,
+    /// so a relayed run's row is byte-for-byte what it was.
+    #[must_use]
+    pub fn with_sealed(mut self, sealed: bool) -> Self {
+        self.sealed = sealed;
         self
     }
 
@@ -313,6 +346,8 @@ struct Row<'a> {
     cwd: &'a str,
     names: &'a [String],
     unresolved: &'a [String],
+    #[serde(skip_serializing_if = "<[Failure]>::is_empty")]
+    failures: &'a [Failure],
     argv: &'a [String],
     argv_truncated: bool,
     exit_code: Option<i32>,
@@ -326,6 +361,8 @@ struct Row<'a> {
     source: Option<&'a str>,
     #[serde(skip_serializing_if = "Option::is_none")]
     age_ms: Option<u64>,
+    #[serde(skip_serializing_if = "std::ops::Not::not")]
+    sealed: bool,
     #[serde(skip_serializing_if = "Option::is_none")]
     peer_uid: Option<u32>,
     #[serde(skip_serializing_if = "Option::is_none")]
@@ -466,34 +503,51 @@ impl AuditLog {
         let ts_ms = time::now_unix_millis();
         let ts = time::rfc3339_utc(ts_ms);
 
-        // Shrink argv until the row fits. Truncating is the alternative to
-        // interleaving with another session's row.
+        // Shrink the row until it fits. Truncating is the alternative to
+        // interleaving with another session's row. Failure reasons go first,
+        // last one first, down to one: when a store is down for thirty names
+        // they mostly repeat each other, and every kind stays. Then argv, then
+        // that last reason.
         let mut argv_len = event.argv.len();
+        let mut reasons = event.failures.len();
+        let mut failures = event.failures.clone();
         let mut line = loop {
             let parts = Parts {
                 cwd: &event.cwd,
                 names: &event.names,
                 unresolved: &event.unresolved,
+                failures: &failures,
                 argv: &event.argv[..argv_len],
                 truncated: event.argv_truncated || argv_len < event.argv.len(),
             };
             let line = render(event, &parts, &ts, ts_ms, &prev)?;
-            if line.len() <= MAX_LINE_BYTES || argv_len == 0 {
+            if line.len() <= MAX_LINE_BYTES || (argv_len == 0 && reasons == 0) {
                 break line;
             }
-            argv_len -= 1;
+            if reasons > 1 || argv_len == 0 {
+                reasons -= 1;
+                failures[reasons] = failures[reasons].without_reason();
+            } else {
+                argv_len -= 1;
+            }
         };
 
         // Dropping every argument is not always enough: a deep working
         // directory plus 64 long names can exceed the cap on their own. Fall
-        // back to a row carrying only the fixed fields and a clipped cwd, which
-        // is bounded at roughly 300 bytes and therefore always fits.
+        // back to a row carrying only the fixed fields, a clipped cwd and the
+        // first failure's kind, which is bounded far below the cap and
+        // therefore always fits.
         if line.len() > MAX_LINE_BYTES {
             let (cwd, _) = clip(&event.cwd, 120);
+            failures.truncate(1);
+            for failure in &mut failures {
+                failure.name = clip(&failure.name, 120).0;
+            }
             let parts = Parts {
                 cwd: &cwd,
                 names: &[],
                 unresolved: &[],
+                failures: &failures,
                 argv: &[],
                 truncated: true,
             };
@@ -746,6 +800,7 @@ struct Parts<'a> {
     cwd: &'a str,
     names: &'a [String],
     unresolved: &'a [String],
+    failures: &'a [Failure],
     argv: &'a [String],
     truncated: bool,
 }
@@ -766,6 +821,7 @@ fn render(
         cwd: parts.cwd,
         names: parts.names,
         unresolved: parts.unresolved,
+        failures: parts.failures,
         argv: parts.argv,
         argv_truncated: parts.truncated,
         exit_code: event.exit_code,
@@ -774,6 +830,7 @@ fn render(
         identities: &event.identities,
         source: event.source.as_deref(),
         age_ms: event.age_ms,
+        sealed: event.sealed,
         peer_uid: event.peer.as_ref().map(|p| p.uid),
         peer_pid: event.peer.as_ref().map(|p| p.pid),
         peer_generation: event.peer.as_ref().map(|p| p.generation),
@@ -1766,7 +1823,10 @@ mod tests {
             &Masker::new(),
         )
         .with_decision("peer-unreadable")
-        .with_reason("proc_pidinfo failed: No such process (os error 3)");
+        .with_reason(
+            "proc_pidinfo failed: No such process (os error 3)",
+            &Masker::new(),
+        );
         log.append(&event).expect("append");
 
         let raw = std::fs::read_to_string(&path).expect("read");
@@ -1789,7 +1849,7 @@ mod tests {
             &[] as &[String],
             &Masker::new(),
         )
-        .with_reason(&"x".repeat(MAX_REASON_CHARS * 4));
+        .with_reason(&"x".repeat(MAX_REASON_CHARS * 4), &Masker::new());
         log.append(&event).expect("append");
 
         let raw = std::fs::read_to_string(&path).expect("read");

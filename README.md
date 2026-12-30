@@ -32,6 +32,21 @@ Two rules shape everything else, and both are structural rather than advisory:
   There is no `get`, no `--reveal`, no debug flag. If a command needs a
   credential, run the command under `keyless run`.
 
+When a command may print a value keyless never saw, such as a vendor CLI
+whose only way to set a variable also prints the whole table, run it sealed:
+
+```console
+$ keyless run --sealed -s V=DEPLOY_KEY -- sh -c 'railway variables --service api --set "DEPLOY_KEY=$V"'
+keyless: sealed — exit 0; withheld 2310 bytes of stdout and 0 bytes of stderr
+$ keyless run --sealed -- sh -c 'railway variables --service api --kv | grep -q "^DEPLOY_KEY="'
+keyless: sealed — exit 0; withheld 0 bytes of stdout and 0 bytes of stderr
+```
+
+None of the command's output reaches you, not even masked. You get its exit
+code and a byte count, so you check its effect by exit code. The hook pack's
+vault gates allow a print verb inside a sealed run and nowhere else. See
+[ADR-0007](docs/adr/0007-a-sealed-run-withholds-its-output.md).
+
 On its own that is a good habit around a store your own uid can read. Add
 [`keylessd`](docs/guide/keylessd.md#keylessd--the-uid-boundary) and it becomes a boundary: the store
 moves behind a second uid, your sessions ask over a socket, and the socket
@@ -79,6 +94,13 @@ Append-only JSONL at `~/.local/state/keyless/audit.jsonl`, mode 0600.
 redacted with the same masker that filters the child's output, so a value typed
 as a literal flag — the habit this tool replaces — is recorded as
 `[keyless:NAME]` rather than as itself.
+
+A `run` whose names did not all arrive adds `failures`: for each such name, a
+short fixed `kind` to group by (`unavailable`, `backend`, `misconfigured`,
+`refused`, `not-found`, `ambiguous`, …) and the `reason` stderr gave, masked and
+clipped. A row too full for every reason keeps every kind and drops reasons from
+the last name back. The daemon's row for a lookup its store failed carries the
+store's words in `reason`, beside `decision`.
 
 Many agent sessions append concurrently. Reading the last row and appending the
 next one happen under an exclusive advisory lock, so the chain stays linear, and a

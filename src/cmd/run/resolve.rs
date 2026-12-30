@@ -6,6 +6,7 @@ use std::thread;
 
 use super::{Binding, RunRequest};
 use crate::NAME;
+use crate::audit::Failure;
 use crate::secret::Secret;
 use crate::store::address::{retry_line, write_table};
 use crate::store::{Registry, Resolution};
@@ -43,6 +44,8 @@ pub(super) struct Gathered {
     pub(super) injected_names: Vec<String>,
     pub(super) unresolved: Vec<String>,
     pub(super) reasons: Vec<String>,
+    /// Every name that did not arrive, refused or degraded, for the audit row.
+    pub(super) failures: Vec<Failure>,
     pub(super) identities: Vec<String>,
     /// One line per refused request, as the caller spelled it. Any entry
     /// refuses the whole run.
@@ -69,6 +72,20 @@ pub(super) fn gather(
     // could not have come from here.
     let mut identities: Vec<String> = Vec::new();
     let mut refusals: Vec<String> = Vec::new();
+    let mut failures: Vec<Failure> = request
+        .unusable
+        .iter()
+        // Never the request itself: a value pasted where a name belongs is one
+        // way to write a request that does not parse, and nothing resolved
+        // that could mask it.
+        .map(|_| {
+            Failure::new(
+                "(unusable request)",
+                "unusable-request",
+                "it names no secret that can be looked up",
+            )
+        })
+        .collect();
     // A request that never parsed was already explained by a warning printed
     // before anything was resolved, and that warning is the only place its
     // reason is kept.
@@ -85,6 +102,13 @@ pub(super) fn gather(
         request.bindings,
         notes,
     )) {
+        if fate(&resolution) != Fate::Inject {
+            failures.push(Failure::new(
+                &binding.name,
+                resolution.kind(),
+                &resolution.reason(),
+            ));
+        }
         if fate(&resolution) == Fate::Refuse {
             refusals.push(format!(
                 "`{}`: {}{}",
@@ -115,6 +139,7 @@ pub(super) fn gather(
                     // it costs the documented degrade instead.
                     unresolved.push(binding.name.clone());
                     reasons.push(format!("{}: {NUL_IN_VALUE}", binding.name));
+                    failures.push(Failure::new(&binding.name, "unusable-value", NUL_IN_VALUE));
                     withheld.push(format!(
                         "`{}`: required, and {NUL_IN_VALUE}",
                         binding.spelled()
@@ -139,6 +164,7 @@ pub(super) fn gather(
         injected_names,
         unresolved,
         reasons,
+        failures,
         identities,
         refusals,
         withheld,
@@ -206,6 +232,14 @@ fn resolve_all(
             .map(|binding| registry.resolve(&binding.name))
             .collect();
     }
+
+    // Once, before the threads: a backend that has to repair what every lookup
+    // depends on does it while no lookup is running. See `Store::prepare`.
+    let names: Vec<&str> = bindings
+        .iter()
+        .map(|binding| binding.name.as_str())
+        .collect();
+    registry.prepare(&names);
 
     let mut slots: Vec<Option<Resolution>> = bindings.iter().map(|_| None).collect();
     thread::scope(|scope| {

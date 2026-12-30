@@ -46,12 +46,14 @@ use std::collections::{HashMap, HashSet, VecDeque};
 use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
 use std::sync::{Arc, Condvar, Mutex, PoisonError};
 use std::thread::JoinHandle;
-use std::time::{Duration, Instant};
+use std::time::Duration;
 
+use crate::mask::Masker;
 use crate::secret::Secret;
 use crate::store::Registry;
 
 use self::fetch::wait_for_timeout;
+use super::clock::{Clock, Moment};
 
 /// How long the first read past freshness waits for its own refresh before it
 /// is handed the older value.
@@ -205,7 +207,7 @@ impl Fetched {
 
 struct Cached {
     outcome: Outcome,
-    at: Instant,
+    at: Moment,
 }
 
 /// One resolution in progress, and the waiters on it.
@@ -224,7 +226,7 @@ struct Shared {
     queue: VecDeque<String>,
     queued: HashSet<String>,
     /// When a name's refresh last failed without reaching its store.
-    silent_since: HashMap<String, Instant>,
+    silent_since: HashMap<String, Moment>,
     /// Bumped by every clear. A fetch that started before one lands after it
     /// and must not refill the cache the clear emptied — the reload that
     /// cleared it would otherwise get the old value back from a call already
@@ -243,6 +245,9 @@ pub struct Resolver {
     /// How old a value may be and still be served once a store asked for it
     /// gave no verdict within its timeout. Zero disables it.
     silent: Duration,
+    /// What every age here is read off. Real time, not awake time — see
+    /// [`super::clock`].
+    clock: Clock,
     shared: Mutex<Shared>,
     /// Wakes a refresh worker when a name is queued, and on shutdown.
     work: Condvar,
@@ -278,6 +283,7 @@ impl Resolver {
             ttl,
             stale: Duration::ZERO,
             silent: Duration::ZERO,
+            clock: Clock::system(),
             shared: Mutex::new(Shared::default()),
             work: Condvar::new(),
             stop: AtomicBool::new(false),
@@ -304,6 +310,13 @@ impl Resolver {
     #[must_use]
     pub fn with_silent_window(mut self, silent: Duration) -> Self {
         self.silent = silent;
+        self
+    }
+
+    /// Read ages off `clock` instead of the system's.
+    #[cfg(test)]
+    fn with_clock(mut self, clock: Clock) -> Self {
+        self.clock = clock;
         self
     }
 
@@ -345,7 +358,7 @@ impl Resolver {
         }
         let shared = self.lock();
         let cached = shared.cache.get(name)?;
-        let age = cached.at.elapsed();
+        let age = self.clock.since(cached.at);
         (age < self.silent).then(|| Answer {
             outcome: cached.outcome.clone(),
             source: Source::Stale,
@@ -367,7 +380,7 @@ impl Resolver {
         let (outcome, age) = {
             let shared = self.lock();
             let cached = shared.cache.get(name)?;
-            let age = cached.at.elapsed();
+            let age = self.clock.since(cached.at);
             if age >= self.ttl + self.stale {
                 return None;
             }
@@ -419,6 +432,17 @@ impl Resolver {
         shared.queued.clear();
         shared.silent_since.clear();
         shared.generation = shared.generation.wrapping_add(1);
+    }
+
+    /// A masker over every value held right now.
+    pub(super) fn masker(&self) -> Masker {
+        let shared = self.lock();
+        Masker::from_secrets(shared.cache.iter().filter_map(
+            |(name, cached)| match &cached.outcome {
+                Outcome::Found(secret) => Some((name.as_str(), secret.as_ref())),
+                _ => None,
+            },
+        ))
     }
 
     /// How many values are cached right now.

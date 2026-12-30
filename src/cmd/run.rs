@@ -48,6 +48,16 @@
 //! So `SpawnFailed` means what it says: nothing this tool did to the environment
 //! is left in the explanation.
 //!
+//! # The caller's other choice: a sealed run
+//!
+//! [`Output::Sealed`] — `keyless run --sealed` — changes what happens to the
+//! child's output and nothing else. Resolution, injection, refusal and the
+//! never-block invariant are exactly as above; the child's stdout and stderr
+//! are counted and dropped instead of masked and relayed, and the caller gets
+//! one fixed-shape line and the exit code. It is for a command whose output may
+//! hold a value keyless never saw — a vendor CLI's variable table, a key piped
+//! in — so no filter can be trusted with it. See `sealed` and ADR-0007.
+//!
 //! # Three things here are bounded on purpose
 //!
 //! Each was an unbounded wait that ended with the child either never running or
@@ -63,7 +73,7 @@ use std::sync::{Arc, mpsc};
 
 use nix::unistd::Pid;
 
-use crate::audit::{AuditLog, Event};
+use crate::audit::{AuditLog, Event, Failure};
 use crate::error::RunError;
 use crate::mask::Masker;
 use crate::store::Registry;
@@ -73,6 +83,7 @@ use crate::{NAME, State};
 mod binding;
 mod filter;
 mod resolve;
+mod sealed;
 mod spawn;
 mod variables;
 
@@ -85,6 +96,7 @@ mod variables_tests;
 
 use filter::{drain_pumps, start_filters, warn_output_left_open};
 use resolve::{Gathered, gather};
+pub use sealed::Withheld;
 use spawn::{
     StdioPlan, acquire_terminal, assemble, caused_by_the_environment, exit_code_of, injection,
     spawn_persistently,
@@ -116,6 +128,19 @@ pub enum Unresolved {
     Degrade,
     /// The child never starts: a required run, refused. `--require`.
     Refuse,
+}
+
+/// Where the child's output goes.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub enum Output {
+    /// Through the masker to this process's own stdout and stderr, or
+    /// inherited untouched when there is nothing to mask. The default.
+    #[default]
+    Relayed,
+    /// Nowhere: counted and dropped, and the child started with no terminal
+    /// and no inherited descriptor beyond its three streams. A sealed run.
+    /// `--sealed`.
+    Sealed,
 }
 
 /// How `run` decides whether the child gets a pseudo-terminal.
@@ -186,6 +211,9 @@ pub struct Outcome {
     pub injected: Vec<String>,
     /// Names that were requested and did not arrive.
     pub unresolved: Vec<String>,
+    /// What a sealed run withheld. `None` for a relayed run, and for a sealed
+    /// one whose child never started.
+    pub withheld: Option<Withheld>,
 }
 
 /// How long the masking filters get to finish after the child has been reaped.
@@ -236,6 +264,16 @@ pub fn run_as(
     on_unresolved: Unresolved,
     notes: &mut dyn Write,
 ) -> Result<Outcome, RunError> {
+    run_with(request, on_unresolved, Output::Relayed, notes)
+}
+
+/// [`run_as`], deciding also where the child's output goes.
+pub fn run_with(
+    request: RunRequest<'_>,
+    on_unresolved: Unresolved,
+    output: Output,
+    notes: &mut dyn Write,
+) -> Result<Outcome, RunError> {
     let Some((program, args)) = request.argv.split_first() else {
         return Err(RunError::NoCommand);
     };
@@ -258,6 +296,7 @@ pub fn run_as(
         mut injected_names,
         mut unresolved,
         reasons,
+        mut failures,
         identities,
         mut refusals,
         withheld,
@@ -299,7 +338,7 @@ pub fn run_as(
         refusals.extend(withheld);
     }
     if !refusals.is_empty() {
-        return Ok(refuse(&request, &refusals, &masker, notes));
+        return Ok(refuse(&request, &refusals, failures, &masker, notes));
     }
 
     if state == State::Degraded {
@@ -327,7 +366,11 @@ pub fn run_as(
     // terminal means — `isatty`, colour, progress bars, prompts — and a pipe
     // preserves none of it. With nothing to mask, neither is used and the
     // child inherits this process's stdio untouched.
-    let masking = !masker.is_empty();
+    //
+    // A sealed run takes neither: its output goes to counters, and a terminal
+    // is exactly the route out of a seal that `spawn::seal` closes.
+    let sealed = output == Output::Sealed;
+    let masking = !masker.is_empty() && !sealed;
     let mut prepared = if masking {
         acquire_terminal(request.tty, notes)
     } else {
@@ -336,6 +379,7 @@ pub fn run_as(
 
     let mut plan = match prepared.as_mut().and_then(Prepared::take_slave) {
         Some(slave) => StdioPlan::Pty(Some(slave)),
+        None if sealed => StdioPlan::Sealed,
         None if masking => StdioPlan::Pipes,
         None => StdioPlan::Inherit,
     };
@@ -374,7 +418,8 @@ pub fn run_as(
                     )
                 })
                 .collect();
-            return Ok(refuse(&request, &refusals, &masker, notes));
+            failures.extend(refused_by_the_kernel(&injected_names, &source));
+            return Ok(refuse(&request, &refusals, failures, &masker, notes));
         }
         Err(source) if state == State::Injected && caused_by_the_environment(&source) => {
             let _ = writeln!(
@@ -384,6 +429,7 @@ pub fn run_as(
                 State::Degraded
             );
             state = State::Degraded;
+            failures.extend(refused_by_the_kernel(&injected_names, &source));
             unresolved.append(&mut injected_names);
             let mut retry = assemble(program, args, &[], &mut plan, notes);
             if !matches!(plan, StdioPlan::Pty(_)) {
@@ -424,6 +470,8 @@ pub fn run_as(
         prepared.start(Pid::from_raw(child.id().cast_signed()), Arc::clone(&masker))
     });
 
+    let counters = sealed.then(|| sealed::count(&mut child));
+
     let (pumps, pumps_done) = if relay.is_none() && masking {
         start_filters(&mut child, &masker, notes)
     } else {
@@ -446,6 +494,7 @@ pub fn run_as(
     drop(relay);
 
     drain_pumps(pumps, &pumps_done, notes);
+    let withheld = counters.map(sealed::Counters::drain);
 
     let exit_code = match status {
         Ok(status) => exit_code_of(&status),
@@ -454,11 +503,16 @@ pub fn run_as(
             1
         }
     };
+    if let Some(withheld) = &withheld {
+        let _ = writeln!(notes, "{}", withheld.line(exit_code));
+    }
 
     if let Some(log) = request.audit {
         let event = Event::new("run", state, injected_names.clone(), request.argv, &masker)
             .with_unresolved(unresolved.clone())
+            .with_failures(failures, &masker)
             .with_identities(identities.clone())
+            .with_sealed(sealed)
             .with_exit_code(exit_code);
         if let Err(error) = log.append(&event) {
             let _ = writeln!(notes, "{NAME}: warning: {error}");
@@ -470,6 +524,21 @@ pub fn run_as(
         exit_code,
         injected: injected_names,
         unresolved,
+        withheld,
+    })
+}
+
+/// What the audit row says of every name the child could not be started with.
+fn refused_by_the_kernel<'a>(
+    names: &'a [String],
+    source: &'a std::io::Error,
+) -> impl Iterator<Item = Failure> + 'a {
+    names.iter().map(move |name| {
+        Failure::new(
+            name,
+            "environment",
+            &format!("the child could not be started with it in its environment ({source})"),
+        )
     })
 }
 
@@ -480,6 +549,7 @@ pub fn run_as(
 fn refuse(
     request: &RunRequest<'_>,
     refusals: &[String],
+    failures: Vec<Failure>,
     masker: &Masker,
     notes: &mut dyn Write,
 ) -> Outcome {
@@ -503,6 +573,7 @@ fn refuse(
     if let Some(log) = request.audit {
         let event = Event::new("run", state, Vec::new(), request.argv, masker)
             .with_unresolved(unresolved.clone())
+            .with_failures(failures, masker)
             .with_exit_code(EXIT_REFUSED);
         if let Err(error) = log.append(&event) {
             let _ = writeln!(notes, "{NAME}: warning: {error}");
@@ -514,5 +585,6 @@ fn refuse(
         exit_code: EXIT_REFUSED,
         injected: Vec::new(),
         unresolved,
+        withheld: None,
     }
 }

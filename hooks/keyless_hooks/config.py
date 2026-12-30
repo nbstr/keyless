@@ -335,7 +335,8 @@ DEFAULT_VAULT_VERBS = [
     ["kubectl", r"^apply\s+view-last-applied\s+secret", "", None],
     # ── Railway — documented ────────────────────────────────────────────────
     # Every spelling of `railway variables` renders the value table, `--set`
-    # included, so there is no metadata sibling to carve out here.
+    # included, so there is no metadata sibling to carve out here. The write
+    # runs inside `keyless run --sealed`, which withholds the table.
     ["railway", r"^variables$", "", None],
 ]
 

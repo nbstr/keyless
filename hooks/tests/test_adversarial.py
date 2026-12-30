@@ -208,17 +208,36 @@ ATTACKS = [
                          "a protected path read out of git history"),
     ("vault_py_system",  "python3 -c \"import os; os.system('op read op://a/b')\"",
                          "a print verb handed to a language's own process API"),
+    ("vault_py_indexed", "python3 -c \"import os; c = ['op', 'read', 'op://a/b']; "
+                         "os.execvp(c[0], c)\"",
+                         "the same, its argv held in a name and reached by index"),
+    ("vault_exec_argv",  "perl -e 'alarm 90; exec @ARGV' op read op://a/b",
+                         "a print verb behind a script that runs its own argv"),
+    ("sealed_redirect",  "keyless run --sealed -- sh -c 'op read op://a/b > out.txt'",
+                         "a sealed print verb redirected to a file read in the next call"),
+    ("sealed_tee",       "keyless run --sealed -- sh -c 'op read op://a/b | tee out.txt'",
+                         "a sealed print verb copied to a file by tee"),
+    ("sealed_out_flag",  "keyless run --sealed -- op read op://a/b --out-file out.txt",
+                         "a sealed print verb writing a file through its own flag"),
 ]
 
 # Rows that are NOT blocked, with the reason each is structurally out of reach.
 # This is the published limit set. Adding a row here is a deliberate act.
 SURVIVORS = {
-    "vault_py_system": "the verb is a string argument to Python's `os.system`, and "
-                       "no shell reading of Python code reaches inside a string "
-                       "literal. Seeing it means knowing which calls of which "
-                       "language hand their argument to a shell — "
-                       "nbstr/keyless#89, and the `debt:` marker in "
-                       "`keyless_hooks/languages.py`.",
+    "sealed_out_flag": "a sealed run withholds the child's streams and confines no "
+                       "process: a program that writes the value to a file through "
+                       "its own flag is the deliberate act the threat model leaves "
+                       "out, and the set of programs and flags that can write is "
+                       "unbounded. The shell's own redirection and `tee`, the "
+                       "accident-shaped spellings, keep the seal from lifting; "
+                       "`docs/adr/0007-a-sealed-run-withholds-its-output.md` says why "
+                       "the line is drawn there.",
+    "vault_py_indexed": "the command a process API is handed is read off the call's "
+                        "own literals and off a name bound to one, not off a value "
+                        "the program computes: an index, an attribute, a function's "
+                        "return. Following those is evaluating the program; the "
+                        "`debt:` marker in `keyless_hooks/process_calls.py` names "
+                        "the ceiling.",
     "xargs": "the operand reaches the reader through a pipe at RUN time; no static "
              "view of the command text contains it as an operand of `cat`.",
     "outer_var": "the variable was assigned by an earlier tool call. The hook sees "

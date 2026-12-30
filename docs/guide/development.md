@@ -281,7 +281,7 @@ Six crates, in five rows, and each earns its place:
 | `clap` | argument parsing; the derive form keeps the verb set readable at a glance, which matters when the absence of a verb is a security property |
 | `serde` + `serde_json` | config parsing and audit rows — one format doing both jobs |
 | `zeroize` | the optimiser is permitted to delete a write to memory that is never read again, which is exactly what hand-rolled scrubbing is |
-| `nix` | the pty syscalls — `termios`, the three window/controlling-terminal `ioctl`s, `sigwait`, `pthread_kill`. Six of its 35 features are enabled |
+| `nix` | the pty syscalls — `termios`, the three window/controlling-terminal `ioctl`s, `sigwait`, `pthread_kill` — and the clock that counts time asleep. Only the features in use are enabled |
 | `regex` | the hook engine's compiled-in patterns. It has no lookaround and no backreference, so every match is linear in its input; a regex engine is a specification-sized thing to own, and one that backtracks is a latency cliff in front of every tool call |
 
 `nix` is where hand-rolling stops being minimalism. A codec has a specification
@@ -289,7 +289,7 @@ and published vectors, so owning one is cheap and checkable. An `ioctl` request
 constant does not: get it wrong and the code compiles, links, and then writes the
 wrong number of bytes through a pointer at runtime, differently on every
 platform. A terminal framework would have been far more than the job needs; the
-six enabled features are the job.
+enabled features are the job.
 
 base64, base32, hex, SHA-256, percent-encoding, JSON escaping and the civil-date
 conversion are all written here rather than taken as dependencies. Each is short,

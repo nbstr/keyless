@@ -353,14 +353,14 @@ fn a_second_run_changes_nothing_and_says_so() {
 
 #[test]
 fn uninstall_removes_what_setup_made_and_keeps_what_the_user_wrote() {
-    // The planted setting is the whole case. `Bash(keyless ls:*)` is a rule this
+    // The planted setting is the whole case. `Bash(keyless items:*)` is a rule this
     // pack SHIPS, and the user wrote it first: the install correctly adds
     // nothing, and an uninstall that matched against the shipped list rather
     // than a record of what it added would delete it anyway.
     let machine = Machine::fresh("uninstall-keeps").with_harness(
         r#"{
              "model": "opus",
-             "permissions": { "allow": ["Bash(keyless ls:*)", "Bash(git status:*)"] }
+             "permissions": { "allow": ["Bash(keyless items:*)", "Bash(git status:*)"] }
            }"#,
     );
     machine.setup(&[]);
@@ -381,7 +381,7 @@ fn uninstall_removes_what_setup_made_and_keeps_what_the_user_wrote() {
     let allow = after["permissions"]["allow"]
         .as_array()
         .expect("the user's own allow list must survive");
-    for kept in ["Bash(keyless ls:*)", "Bash(git status:*)"] {
+    for kept in ["Bash(keyless items:*)", "Bash(git status:*)"] {
         assert!(
             allow.iter().any(|rule| rule == kept),
             "uninstall removed `{kept}`, which the user wrote:\n{after:#}"

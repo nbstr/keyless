@@ -15,8 +15,10 @@ macro_rules! frontmatter {
             "description: >-\n",
             "  Use a credential without ever reading one. Load when a command needs an API key,\n",
             "  a token, a database URL or any other secret; when a `.env` or credential file read\n",
-            "  is refused; when `keyless run` exits 64 with REFUSED; or when a command fails to\n",
-            "  authenticate and the value came from a secret store.\n",
+            "  is refused; when `keyless run` exits 64 with REFUSED; when a vault CLI verb or a\n",
+            "  store's runner is refused but it is the only way to set a value (railway, fly,\n",
+            "  vercel, gh secret); or when a command fails to authenticate and the value came\n",
+            "  from a secret store.\n",
             "---\n",
             "\n",
         )

@@ -42,6 +42,10 @@ pub(super) enum StdioPlan {
     /// decides whether the run ever ends. The variant stays `Pty` either way,
     /// because "the pty wiring survived" is what the caller tests it for.
     Pty(Option<OwnedFd>),
+    /// Two pipes whose bytes are counted and dropped: a sealed run. The child
+    /// also starts in a session of its own, with every descriptor it would have
+    /// inherited above stderr closed — see [`seal`].
+    Sealed,
 }
 
 impl StdioPlan {
@@ -109,6 +113,11 @@ pub(super) fn assemble(
         StdioPlan::Pipes => {
             command.stdout(Stdio::piped());
             command.stderr(Stdio::piped());
+        }
+        StdioPlan::Sealed => {
+            command.stdout(Stdio::piped());
+            command.stderr(Stdio::piped());
+            seal(&mut command);
         }
         // `None` cannot happen: the plan is only ever re-assembled BEFORE the
         // spawn, and the slave is released only after one. It is still handled
@@ -220,6 +229,94 @@ pub(super) fn acquire_terminal(policy: TtyPolicy, notes: &mut dyn Write) -> Opti
             None
         }
     }
+}
+
+/// Close every way out of a sealed child but the two pipes this process drains.
+///
+/// The pipes are what the caller would otherwise read; two other routes reach
+/// a reader without passing through them, and both are shut here:
+///
+/// - **The controlling terminal.** `/dev/tty` opens the terminal of the
+///   child's session whatever its stdio is, so a CLI that prompts or prints
+///   there would reach the screen. The child calls `setsid`, which leaves it a
+///   session with no terminal: `/dev/tty` then fails with `ENXIO`, and a CLI
+///   that would have waited on a prompt fails instead of hanging.
+/// - **A descriptor this process inherited.** A harness can hand its shell a
+///   descriptor above 2, and a child inherits every one not marked
+///   close-on-exec, so `echo … >&3` would write past the seal. Each such
+///   descriptor is listed here, in the parent, and closed in the child.
+///
+/// debt: a sealed child is in its own session, so a signal sent to this
+///       process's group — `Ctrl-C`, a harness timeout that kills the group —
+///       ends `keyless` and not the child, which runs on until it ends or
+///       writes to its now-closed pipes. Its output is withheld either way.
+///       Upgrade trigger: a report of a sealed child outliving an interrupted
+///       run. The shape is the `sigwait` thread `tty::relay` uses, forwarding
+///       the four terminating signals to the child's group.
+///
+/// A seal that cannot be applied fails the spawn rather than running the child
+/// unsealed: the caller asked that none of its output reach them, and a child
+/// started without the seal could break that.
+fn seal(command: &mut Command) {
+    let inherited = inherited_descriptors();
+    let close_inherited_and_detach = move || -> io::Result<()> {
+        let Ok(inherited) = &inherited else {
+            return Err(io::Error::other(
+                "cannot list this process's open descriptors",
+            ));
+        };
+        for &fd in inherited {
+            // SAFETY: `close` is async-signal-safe and allocates nothing; the
+            // descriptors are this child's own copies, listed before the fork.
+            if unsafe { nix::libc::close(fd) } != 0 {
+                return Err(io::Error::last_os_error());
+            }
+        }
+        nix::unistd::setsid().map(drop).map_err(io::Error::from)
+    };
+    // SAFETY: the closure calls only `close` and `setsid`, both
+    // async-signal-safe, and iterates a vector built before the fork, so it
+    // allocates nothing — the whole of `pre_exec`'s contract.
+    unsafe {
+        command.pre_exec(close_inherited_and_detach);
+    }
+}
+
+/// The descriptors above stderr that a child of this process would inherit:
+/// open and not marked close-on-exec.
+///
+/// Read from `/dev/fd`, which lists the calling process's descriptors on both
+/// macOS and Linux. Every descriptor this crate opens is close-on-exec — the
+/// standard library opens them that way — so what is left is what this process
+/// was itself handed, and those stay open here until it exits: a number listed
+/// now cannot be reused by the time the child closes it.
+fn inherited_descriptors() -> io::Result<Vec<std::os::fd::RawFd>> {
+    use nix::fcntl::{FcntlArg, FdFlag, fcntl};
+    use std::os::fd::BorrowedFd;
+
+    let mut out = Vec::new();
+    for entry in std::fs::read_dir("/dev/fd")? {
+        let Ok(fd) = entry?
+            .file_name()
+            .to_string_lossy()
+            .parse::<std::os::fd::RawFd>()
+        else {
+            continue;
+        };
+        if fd <= 2 {
+            continue;
+        }
+        // SAFETY: borrowed only for the duration of one `fcntl`; a descriptor
+        // that closed in between (the directory handle itself) answers EBADF.
+        let borrowed = unsafe { BorrowedFd::borrow_raw(fd) };
+        let Ok(flags) = fcntl(borrowed, FcntlArg::F_GETFD) else {
+            continue;
+        };
+        if !FdFlag::from_bits_truncate(flags).contains(FdFlag::FD_CLOEXEC) {
+            out.push(fd);
+        }
+    }
+    Ok(out)
 }
 
 /// Wire the pty slave into the child's three standard streams.
