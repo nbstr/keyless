@@ -92,6 +92,35 @@ While a secret is in play, list processes without their arguments:
 `pgrep -fl`. Another run's child may carry a value in its argv, and on macOS
 even a bare `ps -p PID` prints the whole command line.
 
+## Run it sealed when its output may hold a value
+
+Masking hides the values keyless injected, and only those. Some commands print
+values it was never given: a vendor CLI's variable table, a store's own runner,
+a key you piped in. When that verb is also the only way to WRITE a value
+(`railway variables --set`, `fly secrets set`, `vercel env add`), run it
+sealed:
+
+```
+keyless run --sealed -s V=DEPLOY_KEY -- sh -c 'railway variables --service api --set "DEPLOY_KEY=$V"'
+openssl genpkey -algorithm ed25519 | keyless run --sealed -- sh -c 'railway variables --service api --set "DEPLOY_KEY=$(cat)"'
+```
+
+Nothing the command writes to stdout or stderr reaches you, not even masked.
+You get one line, `keyless: sealed — exit N; withheld X bytes of stdout and Y
+bytes of stderr`, and the command's exit code. stdin is passed through. The
+command has no terminal and no other inherited descriptor, so it cannot prompt.
+
+To check what it did, compare inside the seal and read the exit code:
+
+```
+keyless run --sealed -- sh -c 'railway variables --service api --kv | grep -q "^DEPLOY_KEY="'
+```
+
+Exit 0 means the variable is there, and 1 means it is not. Only the exit code
+comes back. The vault gates allow a print verb inside a seal, inline or in a
+script the seal runs, and nowhere else. The seal stops counting when the
+command sends output to a file (`>`, `>>`, `tee`) that you could read next.
+
 ## Where a name points
 
 A name's declaration says which store, vault, item and field it reads. To add
@@ -110,6 +139,7 @@ everyone who uses that name gets the new credential.
 ## There is no way to see the value
 
 No verb prints one, no flag prints one, and none is coming. If a command
-needs the credential, run that command under `keyless run`.
+needs the credential, run that command under `keyless run`. If it might print
+one, run it under `keyless run --sealed`.
 
 *`keyless guide` prints this from the installed binary.*

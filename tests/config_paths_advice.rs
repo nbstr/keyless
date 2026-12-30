@@ -6,6 +6,7 @@ use std::path::Path;
 use keyless::paths::ConfigPath;
 
 use config_paths_support::{Fixture, stderr_of, stdout_of};
+use support::flat;
 
 // ---------------------------------------------------------------------------
 // The advice must be advice this build accepts.
@@ -34,7 +35,8 @@ fn config_values_advised(text: &str) -> Vec<String> {
 
 /// The whole point: this build must never print, or document, a path it refuses.
 fn assert_advice_is_accepted(label: &str, text: &str, least: usize) {
-    let advised = config_values_advised(text);
+    // The report wraps, and `": "` holds a space the wrap can fall on (#155).
+    let advised = config_values_advised(&flat(text));
     for value in &advised {
         assert!(
             ConfigPath::expand(value).is_ok(),
@@ -79,7 +81,10 @@ fn the_missing_session_dir_remedy_advises_a_path_this_build_accepts() {
     .expect("write config");
 
     let report = stdout_of(&fixture.keyless(&path, Some(&fixture.home), &["doctor"]));
-    assert!(report.contains("session_dir` is not set"), "{report}");
+    assert!(
+        flat(&report).contains("session_dir` is not set"),
+        "{report}"
+    );
     assert_advice_is_accepted("the missing-session_dir remedy", &report, 1);
     assert!(
         report.contains("expanded"),

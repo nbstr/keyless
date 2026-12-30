@@ -21,7 +21,8 @@ refused too: the hook reads before the call, so it cannot see what will run.
 
 import re
 
-from ..vaultscan import located_acts, per_config, unread_scripts
+from ..vaultscan import (located_acts, per_config, seal_note, undecidable_pipes,
+                         unread_scripts)
 
 
 CHECK = "KL-RUNNER"
@@ -67,11 +68,19 @@ def run(payload, cfg):
             extra = {"binary": head, "pattern": pattern}
             if origin:
                 extra["script"] = origin
-            return ("deny", _runner_message(head, origin), extra)
+            return ("deny", _runner_message(head, origin, seal_note(payload, cfg)),
+                    extra)
     unread = unread_scripts(payload, cfg)
     if unread:
         path, _reason = unread[0]
         return ("deny", _written_message(path), {"written": path})
+    blind = undecidable_pipes(payload, cfg)
+    if blind:
+        producer, origin = blind[0]
+        extra = {"piped": True}
+        if origin:
+            extra["script"] = origin
+        return ("deny", _piped_message(producer, origin), extra)
     return None
 
 
@@ -93,12 +102,19 @@ RECIPES = (
     "-- sh -c 'if [ -z \"$A\" ] || [ -z \"$B\" ]; then echo \"unset: A=${A:+set} "
     "B=${B:+set}\"; elif [ \"$A\" = \"$B\" ]; then echo identical; else echo "
     "different; fi'\n\n"
+    "To run a command whose output may carry a value keyless never saw — a print "
+    "verb that is also the only way to write one, or a store's own runner — run it "
+    "sealed. Its stdout and stderr are withheld from you, not redacted: you get "
+    "its exit code and a byte count, and nothing it printed:\n"
+    "    keyless run --sealed -s V=<NAME> -- sh -c '<the command, reading \"$V\">'\n"
+    "Check what it did by its exit code, inside the seal:\n"
+    "    keyless run --sealed -- sh -c '<the command that lists> | grep -q <pattern>'\n\n"
     "`keyless items` lists the names keyless can resolve. A name it cannot resolve "
     "is not reachable from this session by another route: declaring it is for "
     "the person running the session.")
 
 
-def _runner_message(binary, origin=None):
+def _runner_message(binary, origin=None, note=""):
     where = ""
     if origin:
         where = ("It is in %s, which this command runs — a runner inside a "
@@ -109,10 +125,15 @@ def _runner_message(binary, origin=None):
         "transcript. Whatever the command prints lands here in plaintext — a "
         "debug line, an error that quotes its config, or a presence check spelled "
         "`${VAR:-unset}`, which prints the value whenever it is set. Refused.\n\n"
-        "%s%s\n\n"
+        "%s%s%s\n\n"
         "The person running this session can change the rule in "
         "~/.config/keyless/hooks.json, which is not writable from inside a session."
-        % (CHECK, binary, where, RECIPES))
+        % (CHECK, binary, where, noted(note), RECIPES))
+
+
+def noted(note):
+    """The reason a seal in this call did not lift the gate, as its own paragraph."""
+    return (note + "\n\n") if note else ""
 
 
 def _written_message(path):
@@ -127,3 +148,26 @@ def _written_message(path):
         "any other script. A script that needs a secret runs under keyless:\n"
         "    keyless run -s <NAME> -- <the command that needs it>"
         % (CHECK, path))
+
+
+def _piped_message(producer, origin=None):
+    # The producer's first word only. Its arguments are what the shell will
+    # run, and a literal among them may be a value: echoing them back would put
+    # it in the transcript this check guards.
+    words = producer.split()
+    shown = words[0] if words else "the command"
+    where = (" It is in %s, which this command runs." % origin) if origin else ""
+    return (
+        "[%s] A shell here reads its program from a pipe, and the program comes "
+        "from `%s …`, which builds it when it runs. This gate reads every command "
+        "a call runs, to refuse a store's print verb or runner — `railway "
+        "variables`, `op read`, `infisical run` — that would print a value into "
+        "this transcript, and it cannot read a program that does not exist yet.%s "
+        "Refused.\n\n"
+        "Write the commands into the call itself, or into a script file and run "
+        "that, and they are read like any other. If the piped program must run as "
+        "it is, run the shell sealed — none of its output reaches you, and its exit "
+        "code does:\n"
+        "    %s | keyless run --sealed -- sh\n\n"
+        "%s"
+        % (CHECK, shown, where, shown + " …", RECIPES))

@@ -65,21 +65,22 @@ whose content does not exist when the check runs.
 
 ## What it does
 
-Eleven checks, one process per event. Each names the working alternative in the
+Twelve checks, one process per event. Each names the working alternative in the
 same breath as the refusal, so the agent's next action is the right one rather
 than a retry or a question.
 
 | id | fires on | verdict |
 |---|---|---|
 | `KL-FILE` | a file whose content is a credential — `.env`, `~/.aws/credentials`, `~/.ssh/id_*`, `.npmrc`, `.claude.json`, … | **rewrite** on `Read`, **deny** on `Bash`/`Grep` |
-| `KL-VAULT` | a vault CLI verb that prints plaintext, across 16 stores — typed, or inside a script file the call runs | **deny** |
-| `KL-RUNNER` | a vendor runner — `infisical run`, `op run`, `pass-cli run`, `doppler run`, `railway run` — which hands the store's values to a child whose output nothing filters; also inside any script FILE the call runs (`bash x.sh`, `./x.sh`, `source`, `bash < x.sh`, a `make` target, an `npm run` script, nested to three files), and a script the call cannot be cleared on: larger than 256 KiB, or written by the same call that runs it | **deny** |
+| `KL-VAULT` | a vault CLI verb that prints plaintext, across 16 stores — typed, or inside a script file the call runs — anywhere but inside `keyless run --sealed` | **deny** |
+| `KL-RUNNER` | a vendor runner — `infisical run`, `op run`, `pass-cli run`, `doppler run`, `railway run` — which hands the store's values to a child whose output nothing filters; also inside any script FILE the call runs (`bash x.sh`, `./x.sh`, `source`, `bash < x.sh`, a `make` target, an `npm run` script, nested to three files), and a script the call cannot be cleared on: larger than 256 KiB, or written by the same call that runs it; and a shell reading its program from a pipe whose producer builds it at run time (`curl … \| sh`, `echo "$CMD" \| bash`). A literal piped program (`echo '<cmd>' \| sh`) is read like a `-c` string. A runner, or such a pipe, inside `keyless run --sealed` is allowed | **deny** |
 | `KL-ENV` | an environment dump — `env`, `printenv`, `set`, `export -p`, and the whole-environment object reaching a printer or serialiser inside an interpreter | **rewrite** when bare, **deny** when it captures |
 | `KL-ENVVAR` | a credential-named variable being echoed | **warn** |
 | `KL-ASSIGN` | a credential literal typed into a shell assignment — `export X=…`, `X=… cmd` | **deny** |
 | `KL-HEREDOC` | a credential literal written into a file through a here-document — `cat > f <<EOF` | **deny**, **warn** when no file is named |
 | `KL-WRITE` | a credential literal in a `Write`, `Edit`, `MultiEdit` or `NotebookEdit` | **rewrite**, **deny** or **warn** — see below |
 | `KL-DEST` | a `Write`/`Edit`/`MultiEdit`/`NotebookEdit` landing on an existing credential file, which copies its whole content to the host's file-history store on the way through | **deny** |
+| `KL-CLOBBER` | a shell command that would destroy a credential file: `ln -f`/`ln -sf` onto an existing protected regular file, `rm`/`unlink`/`shred` of one, and any link onto its own path. A `cd X; …` is checked both in X and where the call started, because a failed `cd` leaves it there; `cd X && …` only in X. A link where nothing exists, or onto a symlink, passes, which is how a worktree gets the main checkout's file. `cp` and `mv` onto one are KL-FILE's. Out of reach: `rm -r` of a directory holding one, `find -delete`, `git clean -x`, and a script file the call runs | **deny** |
 | `KL-SWITCH` | a session reaching for the pack's own off switch — `keyless disable`/`uninstall`, its own uninstall scripts, a write to `hooks.json`, or a Claude Code settings write that drops a keyless hook entry or recorded deny rule or turns `disableAllHooks` on — and every write to `config.json` but one that only ADDS a declared name | **deny** |
 | `KL-SEEN` | a credential shape in tool output | **warn** |
 
@@ -454,6 +455,28 @@ and hands over the recipes that check presence and compare two environments
 without printing a value. An alternative a user row supplies is dropped from the
 message when `KL-RUNNER` would refuse it.
 
+Both gates allow their act inside a **sealed run**, `keyless run --sealed … --
+<cmd>`, which withholds every byte `<cmd>` writes to stdout and stderr, so there
+is nothing to print into the transcript. That is the path for a print verb that is
+also the only way to write a value, such as `railway variables --set`, and the
+refusals name it. Everything reached from the sealed command is sealed: its `sh -c`
+strings, the scripts it runs, and a nested `keyless run` without the flag. Three
+things keep a seal from lifting either gate, and `keyless_hooks/seal.py` holds all
+three:
+
+- **The grammar, not the word.** `--sealed` counts only after `run`, before the
+  child, and not as the operand of `-s`. A text run both inside a seal and outside
+  one is read as unsealed.
+- **A shadowed `keyless`.** A function or alias named `keyless` in the same call
+  means `keyless run --sealed` is not keyless.
+- **A way out to a file.** A redirect onto a file (`>`, `>>`, `>|`, `&>`,
+  `>&file`, `<>`) or `tee` onto one, anywhere the sealed command runs. The
+  refusal names the target and says to check the effect by exit code instead
+  (`… | grep -q`). `/dev/null`, the seal's own streams, a descriptor duplication
+  (`2>&1`, `>&2`, `1>&-`), and a redirect on the `keyless` statement itself, which
+  redirects keyless's fixed line, are fine. A target ends where the shell ends it,
+  so `>/dev/null 2>&1; next` is two duplications and a separator, never a file.
+
 The fourth element is a second condition on the RAW arguments, for a subcommand
 that prints metadata or a value depending on one flag — `security
 find-generic-password` prints attributes until `-w` is added.
@@ -622,6 +645,7 @@ other direction.
 | `echo .env \| xargs cat` | the operand reaches the reader through a pipe at run time; no static view of the command text contains it as an operand of `cat` |
 | `cat $ENVFILE`, where the variable was set by an **earlier** call | the hook sees one command at a time and holds no model of shell state, so that name cannot be resolved to a path |
 | `bash reader.sh`, where an **earlier** call wrote `cat .env` into it | `KL-VAULT` and `KL-RUNNER` read the script files a call runs; `KL-FILE` does not yet (nbstr/keyless#117). Writing and running it in ONE call is refused, because the hook reads before the call and cannot see what will run |
+| `keyless run --sealed -- op read … --out-file out.txt` | a sealed run withholds the child's streams and confines no process, so a program that writes the value to a file through its own flag is not seen. The shell's own redirection and `tee` inside a seal are refused, because they are the accident-shaped way out; see [ADR-0007](../docs/adr/0007-a-sealed-run-withholds-its-output.md) |
 | a value the agent already holds in context | nothing here can un-see something. `KL-SEEN` reports it and cannot redact it — `PostToolUse` has no redaction channel |
 | `cat <<'EOF' \| tee f` | the body reaches a file, but the file is named as an ARGUMENT to another program rather than as a redirect operand. Resolving it means modelling what every filter in a pipeline does with its arguments — `tee`, `sponge`, `dd of=`, a script of your own |
 | `node <<'EOF'` carrying a literal | the body is a program, a query or a manifest on standard input, and no file is named at all. Reported rather than refused: refusing a body fed to an interpreter would refuse ordinary work, and there is no file to remove the value from |
@@ -764,6 +788,7 @@ hooks/
 │   ├── payload.py             the coercion boundary
 │   ├── config.py              every list the pack blocks on
 │   ├── shellview.py           three views of a command; statements, heads, here-docs
+│   ├── seal.py                which command a sealed run seals, and when a seal stops counting
 │   ├── secretpaths.py         is this a secret file, and what names does it declare
 │   ├── targets.py             what a file's own reader does with ${NAME}
 │   ├── fingerprint.py         credential shapes, and the rewrite

@@ -70,7 +70,7 @@ mod support;
 use std::path::{Path, PathBuf};
 use std::process::{Command, Output};
 
-use support::{scratch, terminal};
+use support::{flat, scratch, terminal};
 
 const BIN: &str = env!("CARGO_BIN_EXE_keyless");
 
@@ -934,7 +934,7 @@ fn a_pack_that_only_records_is_never_reported_as_armed() {
         "a pack that blocks nothing is reported as armed:\n{recording}"
     );
     assert!(
-        recording.contains("NOTHING is blocked"),
+        flat(&recording).contains("NOTHING is blocked"),
         "the recording-only state is not named, so a reader cannot tell it from \
          a healthy install:\n{recording}"
     );
@@ -972,7 +972,7 @@ fn agent_instructions_somebody_took_over_survive_a_second_setup() {
         "the file was kept and the report claims it was installed:\n{again}"
     );
     assert!(
-        again.contains("not what setup wrote"),
+        flat(&again).contains("not what setup wrote"),
         "the report does not say why the file was left alone:\n{again}"
     );
 }
@@ -1003,7 +1003,7 @@ fn uninstall_takes_back_its_own_instructions_and_never_an_edited_copy() {
         "uninstall deleted a file somebody had edited:\n{kept}"
     );
     assert!(
-        kept.contains("edited since setup wrote it"),
+        flat(&kept).contains("edited since setup wrote it"),
         "the file was kept and the report does not say so:\n{kept}"
     );
 }
@@ -1192,12 +1192,12 @@ fn only_the_off_switch_mentions_the_daemon_it_leaves_running() {
     let machine = Machine::fresh("switch-note");
     let (_code, off) = machine.disable();
     assert!(
-        off.contains("is also still running"),
+        flat(&off).contains("is also still running"),
         "disable does not say the daemon is left running:\n{off}"
     );
     let on = out(&machine.run(&["enable"]));
     assert!(
-        !on.contains("is also still running"),
+        !flat(&on).contains("is also still running"),
         "enable carries a note that only makes sense on the way out:\n{on}"
     );
 }

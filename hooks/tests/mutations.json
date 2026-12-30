@@ -815,8 +815,8 @@
   "id": "M112-keyless-run-child-unread",
   "why": "Stops reading the command `keyless run … --` hands its child, so `keyless run -s X -- <runner or print verb>` walks past both gates through the spawn they recommend.",
   "file": "keyless_hooks/vaultscan.py",
-  "find": "                tail = _keyless_run_tail(stmt)\n",
-  "replace": "                tail = \"\"\n"
+  "find": "                tail, seals = keyless_run_tail(stmt)\n",
+  "replace": "                tail, seals = \"\", False\n"
  },
  {
   "id": "M113-refusal-alternative-guard-removed",
@@ -2476,5 +2476,243 @@
   "file": "keyless_hooks/checks/env_dump.py",
   "find": "        if start in values:\n            continue\n",
   "replace": ""
+ },
+ {
+  "id": "MSEAL1-a-seal-never-lifts",
+  "why": "The lift itself: every act is kept whether or not it sits in a seal, so a sealed Railway write is refused like a bare one and `sealed lifts: set a Railway variable from a keyless name` must red.",
+  "file": "keyless_hooks/vaultscan.py",
+  "find": "                    (sealed_acts if sealed else found).append(act + (origin,))\n",
+  "replace": "                    found.append(act + (origin,))\n"
+ },
+ {
+  "id": "MSEAL2-a-broken-seal-still-lifts",
+  "why": "A seal whose command redirects to a file keeps lifting the gate, so `> out.txt` and a read in the next call walk the value out. `sealed with a way out refuses: > file` must red.",
+  "file": "keyless_hooks/vaultscan.py",
+  "find": "                if note:\n                    found.extend(sealed_acts)\n",
+  "replace": "                if False:\n                    found.extend(sealed_acts)\n"
+ },
+ {
+  "id": "MSEAL3-sealed-texts-read-first",
+  "why": "Reading sealed texts before unsealed ones marks a text run both ways as sealed, because each text and script is read once per call. `sealed still refuses: the same text sealed, then unsealed` must red.",
+  "file": "keyless_hooks/vaultscan.py",
+  "find": "        sealed = not pending[False]\n",
+  "replace": "        sealed = bool(pending[True])\n"
+ },
+ {
+  "id": "MSEAL4-a-seal-is-not-inherited",
+  "why": "A text reached from a sealed one is read as unsealed when its own statement carries no seal, so a nested `keyless run` without `--sealed` inside a seal is refused although its output lands in the seal. `sealed lifts: an unsealed keyless run inside the seal` must red.",
+  "file": "keyless_hooks/vaultscan.py",
+  "find": "                    pending[sealed or seals].append((tail, origin, where, depth))\n",
+  "replace": "                    pending[seals].append((tail, origin, where, depth))\n"
+ },
+ {
+  "id": "MSEAL5-the-flag-read-before-the-verb",
+  "why": "`--sealed` counted wherever it appears among keyless's options, including before `run`, where the binary refuses it as an unknown global flag. `sealed is not forged: before the run verb` must red.",
+  "file": "keyless_hooks/seal.py",
+  "find": "            if seen_run and tok == _SEAL_FLAG:\n",
+  "replace": "            if tok == _SEAL_FLAG:\n"
+ },
+ {
+  "id": "MSEAL6-a-shadowed-keyless-still-seals",
+  "why": "A function or alias named `keyless` decides what `keyless run --sealed` runs, so a seal in that call is no seal. `sealed is not forged: a function named keyless` must red.",
+  "file": "keyless_hooks/seal.py",
+  "find": "    if any(shadows_keyless(text) for text, _origin, _sealed in texts):\n",
+  "replace": "    if False:\n"
+ },
+ {
+  "id": "MSEAL7-tee-is-no-way-out",
+  "why": "`tee` writes its input to every file it names, so a sealed `| tee out.txt` is the same way out as `> out.txt`. `sealed with a way out refuses: tee` must red.",
+  "file": "keyless_hooks/seal.py",
+  "find": "    out.extend(_tee_targets(text, view))\n",
+  "replace": "    pass\n"
+ },
+ {
+  "id": "MSEAL8-a-descriptor-dup-read-as-a-file",
+  "why": "`2>&1` and `>&2` move output between the sealed streams; reading the descriptor as a file name breaks every seal that merges its streams. `sealed lifts: descriptor duplication only` must red.",
+  "file": "keyless_hooks/seal.py",
+  "find": "        if op.endswith(\">&\") and _DESCRIPTOR.fullmatch(target):\n            continue\n",
+  "replace": "        if False:\n            continue\n"
+ },
+ {
+  "id": "MSEAL9-keyless-own-redirect-read-as-the-childs",
+  "why": "A redirect on the `keyless run --sealed` statement redirects keyless's fixed line, never the child's withheld output. Keeping it in the sealed tail refuses a harmless `> line.txt`: `sealed lifts: a redirect that belongs to keyless, not the child` must red.",
+  "file": "keyless_hooks/seal.py",
+  "find": "    if not sealed:\n        return rest[spans[0][0]:].strip()\n",
+  "replace": "    if True:\n        return rest[spans[0][0]:].strip()\n"
+ },
+ {
+  "id": "MSEAL10-the-flag-value-read-as-a-flag",
+  "why": "`-s --sealed` hands `--sealed` to `-s` as its value; reading it as the flag forges a seal by text. `sealed is not forged: the operand of -s` must red.",
+  "file": "keyless_hooks/seal.py",
+  "find": "        if takes_value:\n            takes_value = False\n            continue\n        redirect",
+  "replace": "        if takes_value and tok != _SEAL_FLAG:\n            takes_value = False\n            continue\n        redirect"
+ },
+ {
+  "id": "MSEAL11-quotes-read-as-redirects",
+  "why": "The breach scan reads the raw text instead of the quote-blanked view, so `echo \"a > b\"` inside a seal reads as a redirect onto `b`. `sealed lifts: a quoted greater-than is not a redirect` must red.",
+  "file": "keyless_hooks/seal.py",
+  "find": "    view = stripped(text)\n    arithmetic",
+  "replace": "    view = text\n    arithmetic"
+ },
+ {
+  "id": "MPIPE1-piped-programs-unread",
+  "why": "The wiring: `piped_programs` is the only place a program piped into a shell becomes a text. Unhooking it reopens `echo '<verb>' | sh` (#163): `piped fires: echo into sh` must red.",
+  "file": "keyless_hooks/vaultscan.py",
+  "find": "            for kind, program, seals in piped_programs(text):\n",
+  "replace": "            for kind, program, seals in []:\n"
+ },
+ {
+  "id": "MPIPE2-undecidable-pipe-not-refused",
+  "why": "A program built at run time and piped into a shell is never refused, so `curl … | sh` runs a print verb nothing read. `piped undecidable refuses: a download` must red.",
+  "file": "keyless_hooks/checks/vendor_runner.py",
+  "find": "    blind = undecidable_pipes(payload, cfg)\n",
+  "replace": "    blind = []\n"
+ },
+ {
+  "id": "MPIPE3-undecidable-pipe-refused-in-a-seal",
+  "why": "Inside a seal nothing the piped shell prints reaches the transcript, so refusing there blocks the remedy the refusal names. `piped lifts: a download into a sealed shell` must red.",
+  "file": "keyless_hooks/vaultscan.py",
+  "find": "                elif not (sealed or seals) and blind is not None:\n",
+  "replace": "                elif blind is not None:\n"
+ },
+ {
+  "id": "MPIPE4-an-expanding-echo-read-as-literal",
+  "why": "`echo \"$CMD\"` prints what $CMD holds at run time; reading its text as the program clears a pipe nothing can read. `piped undecidable refuses: an expanded echo` must red.",
+  "file": "keyless_hooks/piped.py",
+  "find": "    if any(_expands(tok) for tok in args):\n        return None\n",
+  "replace": "    if False:\n        return None\n"
+ },
+ {
+  "id": "MPIPE5-keyless-consumer-not-followed",
+  "why": "`… | keyless run -s A -- sh` is a shell reading a pipe, one level down. Not following the run's child lets an unsealed run hide the piped verb: `piped fires: into an unsealed keyless run` must red.",
+  "file": "keyless_hooks/piped.py",
+  "find": "    if head == \"keyless\":\n        tail, sealed = keyless_run_tail(stmt)\n",
+  "replace": "    if False:\n        tail, sealed = keyless_run_tail(stmt)\n"
+ },
+ {
+  "id": "MPIPE6-or-read-as-a-pipe",
+  "why": "`a || sh` runs sh on the session's stdin, not on a's output. Reading `||` as a pipe refuses it as undecidable: `piped silent: or, not a pipe` must red.",
+  "file": "keyless_hooks/piped.py",
+  "find": "        if between.count(\"|\") != 1 or \"||\" in between or \"|&\" in between:\n",
+  "replace": "        if \"|\" not in between:\n"
+ },
+ {
+  "id": "MPIPE7-cat-of-a-file-is-undecidable",
+  "why": "`cat F | sh` runs F, which `scripts.py` reads as a script. Treating it as an unreadable producer refuses an ordinary script run: `piped silent: cat of a file is a script` must red.",
+  "file": "keyless_hooks/piped.py",
+  "find": "        if head == \"cat\" and _has_operand(producer):\n            continue\n",
+  "replace": "        if False:\n            continue\n"
+ },
+ {
+  "id": "M162-separator-glued-to-the-target",
+  "why": "The redirect target ends at a shell metacharacter. Reading to whitespace glues the separator on, and `>/dev/null 2>&1;` reads as a write onto a file named `1;` (#162): `sealed lifts: >/dev/null 2>&1 then ;` must red.",
+  "file": "keyless_hooks/seal.py",
+  "find": "        elif c.isspace() or c in _WORD_END:\n",
+  "replace": "        elif c.isspace():\n"
+ },
+ {
+  "id": "MVERB-redirect-read-as-a-subcommand",
+  "why": "A redirect is not a subcommand word. Reading it as one makes the path `variables 2>/dev/null`, which no end-anchored row matches, and the table prints: `KL-VAULT fires past a redirect: railway variables 2>/dev/null` must red.",
+  "file": "keyless_hooks/vaultscan.py",
+  "find": "        if _REDIRECT_TOKEN.match(tok):\n            # `2>/dev/null`",
+  "replace": "        if False:\n            # `2>/dev/null`"
+ },
+ {
+  "id": "M293-substitutions-not-read",
+  "why": "A literal printer's substitution stops being read: `eval \"$(echo <verb>)\"` is allowed again.",
+  "file": "keyless_hooks/piped.py",
+  "find": "    out = [(LITERAL, program, False) for program in _substituted_programs(text)]\n",
+  "replace": "    out = []\n"
+ },
+ {
+  "id": "M294-command-word-not-run",
+  "why": "A substitution as the command word stops counting as code: `$(echo <verb>)` is allowed again.",
+  "file": "keyless_hooks/piped.py",
+  "find": "    if not before:\n        return command_word\n",
+  "replace": "    if not before:\n        return False\n"
+ },
+ {
+  "id": "M295-eval-argument-not-run",
+  "why": "An argument of eval/source/a shell stops counting as code: `eval \"$(echo <verb>)\"` and `sh <(echo <verb>)` are allowed again.",
+  "file": "keyless_hooks/piped.py",
+  "find": "    return before.split()[0] in _RUNS_ITS_ARGUMENT\n",
+  "replace": "    return False\n"
+ },
+ {
+  "id": "M296-process-substitution-not-read",
+  "why": "A process substitution a shell reads stops being read: `sh <(echo <verb>)` is allowed again.",
+  "file": "keyless_hooks/piped.py",
+  "find": "        if _runs_output(view, m.start(), command_word=False):\n",
+  "replace": "        if False:\n"
+ },
+ {
+  "id": "M297-any-substitution-runs",
+  "why": "Every substitution counts as run: `git commit -m \"$(echo <verb>)\"` is refused.",
+  "file": "keyless_hooks/piped.py",
+  "find": "        if _runs_output(view, a - (1 if backquoted else 2), command_word=True):\n",
+  "replace": "        if True:\n"
+ },
+ {
+  "id": "MCLOB1-clobber-unregistered",
+  "why": "The wiring: the registry row is the only way KL-CLOBBER runs. Without it `ln -sf` onto a real credential file destroys it again (#164): `clobber fires: the incident, ln -sf onto itself in place` must red.",
+  "file": "keyless_hooks/registry.py",
+  "find": "        (\"KL-CLOBBER\", \"PreToolUse\", BLOCK,  clobber.run),\n",
+  "replace": ""
+ },
+ {
+  "id": "MCLOB2-force-never-replaces",
+  "why": "A forced link replaces what is at its destination. Ignoring `-f` lets `ln -sf other <env file>` destroy the file: `clobber fires: ln -sf onto a real file from elsewhere` must red.",
+  "file": "keyless_hooks/checks/clobber.py",
+  "find": "            if force and _real_file(dest):\n",
+  "replace": "            if False and _real_file(dest):\n"
+ },
+ {
+  "id": "MCLOB3-self-link-unseen",
+  "why": "A link onto its own path is the incident's shape and never makes sense. Not testing for it lets it through where nothing protected is replaced: `clobber fires: a self-link where nothing exists` must red.",
+  "file": "keyless_hooks/checks/clobber.py",
+  "find": "            if points_at_itself(src, dest, symbolic, cwd):\n",
+  "replace": "            if False:\n"
+ },
+ {
+  "id": "MCLOB4-a-symlink-read-as-the-file",
+  "why": "A link or a removal at a SYMLINK replaces the symlink and leaves the file it points at alone; the worktree flow re-links over its own symlinks. Following it refuses that: `clobber silent: ln -sf onto an existing symlink` must red.",
+  "file": "keyless_hooks/checks/clobber.py",
+  "find": "        return os.path.isfile(path) and not os.path.islink(path)\n",
+  "replace": "        return os.path.isfile(path)\n"
+ },
+ {
+  "id": "MCLOB5-a-failed-cd-trusted",
+  "why": "After `cd X; next`, a failed cd leaves `next` running where the call started, which is how the file was lost. Trusting the cd checks only X: `clobber fires: after cd X; the cd can fail` must red.",
+  "file": "keyless_hooks/checks/clobber.py",
+  "find": "    return _unique(targets + cwds)\n",
+  "replace": "    return _unique(targets)\n"
+ },
+ {
+  "id": "MCLOB6-and-joined-cd-distrusted",
+  "why": "After `cd X && next`, next runs in X or not at all. Checking the starting directory too refuses the safe worktree flow: `clobber silent: cd X && ln -sf where X has nothing` must red.",
+  "file": "keyless_hooks/checks/clobber.py",
+  "find": "    if and_joined:\n        return _unique(targets)\n",
+  "replace": "    if False:\n        return _unique(targets)\n"
+ },
+ {
+  "id": "MCLOB7-removal-follows-the-link",
+  "why": "`rm link` removes the link. Judging the file behind it refuses an ordinary cleanup: `clobber silent: rm of a symlink` must red.",
+  "file": "keyless_hooks/checks/clobber.py",
+  "find": "    return [path]\n",
+  "replace": "    return [os.path.realpath(path)]\n"
+ },
+ {
+  "id": "MCLOB8-target-directory-ignored",
+  "why": "`ln -t DIR SRC` links into DIR. Ignoring -t reads the link as landing in the working directory: `clobber fires: ln -t DIR` must red.",
+  "file": "keyless_hooks/ln_operands.py",
+  "find": "    if target_dir is not None:\n",
+  "replace": "    if False:\n"
+ },
+ {
+  "id": "MCLOB9-a-directory-destination-read-as-the-link",
+  "why": "`ln SRC DIR` makes DIR/basename(SRC). Reading DIR as the link's own path misses the file it would replace: `clobber fires: a link into the directory that holds it` must red.",
+  "file": "keyless_hooks/ln_operands.py",
+  "find": "    into_dir = len(srcs) > 1 or (os.path.isdir(dest)\n",
+  "replace": "    into_dir = len(srcs) > 1 or (False\n"
  }
 ]

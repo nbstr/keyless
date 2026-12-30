@@ -98,3 +98,20 @@ codegen-units = 1
 # panic through each entry point and requires SIGABRT. See
 # docs/adr/0006-the-binary-is-the-only-artifact.md.
 panic = "unwind"
+
+# The regex crates are optimised in debug builds too, because the hook engine's
+# latency test (`tests/hook_latency.rs`) times the debug binary against ADR
+# 0006's budget. Every `keyless hook` call is a fresh process that builds the
+# grammar patterns it reaches, and an unoptimised regex compiler builds them
+# several times slower than the shipped binary does, so the debug reading
+# swings with machine load far beyond the shipped cost and fails at random.
+# Optimised, it tracks release closely. Only these crates: the rest of the
+# debug build keeps its debuggability and its compile time.
+[profile.dev.package.regex]
+opt-level = 3
+
+[profile.dev.package.regex-automata]
+opt-level = 3
+
+[profile.dev.package.regex-syntax]
+opt-level = 3

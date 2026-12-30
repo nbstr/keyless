@@ -27,7 +27,7 @@ def _table():
     # Imported inside the function so a broken check module cannot stop the
     # engine from loading the others: the import cost is paid once per process
     # either way, and the failure mode differs.
-    from .checks import (dest_write, env_dump, file_read, heredoc_write,
+    from .checks import (clobber, dest_write, env_dump, file_read, heredoc_write,
                          literal_write, shell_assign, switch, vault_cli,
                          vendor_runner)
 
@@ -87,6 +87,15 @@ def _table():
         # host takes on the way through, into ~/.claude/file-history/, which no
         # later gate can redact and which outlives the file itself.
         ("KL-DEST",   "PreToolUse", BLOCK,   dest_write.run),
+        # BLOCK rather than OBSERVE: the act it refuses is not recoverable, so a
+        # record-only rung would log the one call that mattered and let it run.
+        # Measured: `ln -sf` onto a real credential file destroyed it, and
+        # nothing held a copy. The classifier is `secretpaths.is_protected`,
+        # already licensed to deny under KL-FILE; what is new is only the act —
+        # an existing protected REGULAR file as the destination of a forced
+        # link or a removal, or a link onto its own path — and the act a
+        # worktree depends on, a link where nothing exists, never meets it.
+        ("KL-CLOBBER", "PreToolUse", BLOCK,  clobber.run),
         # BLOCK rather than OBSERVE, for two reasons, and the second is the one
         # no replay could supply.
         #

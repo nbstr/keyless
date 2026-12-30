@@ -14,7 +14,7 @@ use keyless::cmd::discover::{Format, Scope, fields, items};
 use keyless::cmd::doctor::{DoctorRequest, doctor};
 use keyless::cmd::init::{InitRequest, init};
 use keyless::cmd::refuse;
-use keyless::cmd::run::{Binding, RunRequest, TtyPolicy, Unresolved, run_as};
+use keyless::cmd::run::{Binding, Output, RunRequest, TtyPolicy, Unresolved, run_with};
 use keyless::cmd::setup::uninstall::uninstall;
 use keyless::cmd::setup::{SetupRequest, setup};
 use keyless::cmd::status::Style;
@@ -172,7 +172,12 @@ fn dispatch() -> i32 {
             } else {
                 Unresolved::Degrade
             };
-            match run_as(request, on_unresolved, &mut notes) {
+            let output = if args.sealed {
+                Output::Sealed
+            } else {
+                Output::Relayed
+            };
+            match run_with(request, on_unresolved, output, &mut notes) {
                 Ok(outcome) => outcome.exit_code,
                 Err(error) => {
                     let _ = writeln!(notes, "{NAME}: {error}");

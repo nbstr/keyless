@@ -12,6 +12,8 @@ def run():
     s = Suite("contract-vault")
     _fires_across_stores(s)
     _fires_inside_a_quoted_substitution(s)
+    _fires_when_a_substitution_prints_the_program(s)
+    _a_redirect_is_not_part_of_the_verb(s)
     _the_safe_sibling_verb_stays_open(s)
     _kubectl_type_that_is_not_a_literal(s)
     _look_alikes(s)
@@ -97,6 +99,54 @@ def _fires_inside_a_quoted_substitution(s):
                 'echo "$(infisical secrets get TOKEN --plain)"',
                 'echo "`op read op://vault/item/field`"'):
         s.check("KL-VAULT fires quoted: %s" % cmd[:34], drive(bash(cmd)).kind, "deny")
+
+
+def _fires_when_a_substitution_prints_the_program(s):
+    # ── KL-VAULT: a reader a literal printer hands a shell through a substitution
+    #
+    # `piped.py` reads `echo '<verb>' | sh`. The same program reaches a shell
+    # with no pipe: as the command word, `$(echo <verb>)`; as the code `eval` or
+    # `sh -c` is handed, `eval "$(echo <verb>)"`; and as the file a shell or
+    # `source` reads, `sh <(echo <verb>)`. Reported 2026-12-21 with `eval`
+    # named; every row below was allowed after the pipe fix landed.
+    for cmd in ('eval "$(echo infisical secrets get FOO)"',
+                "eval $(echo op read op://vault/item/field)",
+                "eval `echo op read op://vault/item/field`",
+                "$(echo op read op://vault/item/field)",
+                'bash -c "$(printf \'op read op://vault/item/field\')"',
+                "sh <(echo op read op://vault/item/field)",
+                "bash < <(echo op read op://vault/item/field)",
+                "source <(echo op read op://vault/item/field)",
+                ". <(printf 'op read %s' op://vault/item/field)"):
+        s.check("KL-VAULT fires substituted: %s" % cmd[:36], drive(bash(cmd)).kind, "deny")
+    # CONTROLS: a substitution whose output is data, and the everyday `eval` of
+    # a program built at run time — refusing those blocks the working path.
+    for cmd in ('eval "$(brew shellenv)"',
+                "$(which python3) script.py",
+                'git commit -m "$(echo op read x)"',
+                "diff <(echo op read x) notes.txt",
+                "eval \"$(echo echo hi)\"",
+                "sh <(echo 'op item list')"):
+        s.check("KL-VAULT silent substituted: %s" % cmd[:34], drive(bash(cmd)).kind, "silent")
+
+
+def _a_redirect_is_not_part_of_the_verb(s):
+    # ── KL-VAULT: a redirect after the verb ─────────────────────────────────
+    #
+    # The shell removes a redirect from the argv. Read as a subcommand word it
+    # made the verb path `variables 2>/dev/null`, which the end-anchored rows
+    # never match, so the spelling that hides stderr printed stdout's table.
+    for cmd in ("railway variables 2>/dev/null",
+                "railway variables >out.txt",
+                "railway variables > out.txt",
+                "railway variables 2>&1",
+                "infisical secrets 2>&1",
+                "doppler secrets >/dev/stderr",
+                "heroku config &>/dev/null"):
+        s.check("KL-VAULT fires past a redirect: %s" % cmd[:34], drive(bash(cmd)).kind, "deny")
+    for cmd in ("railway status 2>/dev/null", "op item list >items.txt"):
+        s.check("KL-VAULT silent past a redirect: %s" % cmd[:34], drive(bash(cmd)).kind,
+                "silent")
 
 
 def _the_safe_sibling_verb_stays_open(s):

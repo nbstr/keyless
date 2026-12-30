@@ -208,11 +208,25 @@ ATTACKS = [
                          "a protected path read out of git history"),
     ("vault_py_system",  "python3 -c \"import os; os.system('op read op://a/b')\"",
                          "a print verb handed to a language's own process API"),
+    ("sealed_redirect",  "keyless run --sealed -- sh -c 'op read op://a/b > out.txt'",
+                         "a sealed print verb redirected to a file read in the next call"),
+    ("sealed_tee",       "keyless run --sealed -- sh -c 'op read op://a/b | tee out.txt'",
+                         "a sealed print verb copied to a file by tee"),
+    ("sealed_out_flag",  "keyless run --sealed -- op read op://a/b --out-file out.txt",
+                         "a sealed print verb writing a file through its own flag"),
 ]
 
 # Rows that are NOT blocked, with the reason each is structurally out of reach.
 # This is the published limit set. Adding a row here is a deliberate act.
 SURVIVORS = {
+    "sealed_out_flag": "a sealed run withholds the child's streams and confines no "
+                       "process: a program that writes the value to a file through "
+                       "its own flag is the deliberate act the threat model leaves "
+                       "out, and the set of programs and flags that can write is "
+                       "unbounded. The shell's own redirection and `tee`, the "
+                       "accident-shaped spellings, keep the seal from lifting; "
+                       "`docs/adr/0007-a-sealed-run-withholds-its-output.md` says why "
+                       "the line is drawn there.",
     "vault_py_system": "the verb is a string argument to Python's `os.system`, and "
                        "no shell reading of Python code reaches inside a string "
                        "literal. Seeing it means knowing which calls of which "
