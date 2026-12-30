@@ -25,6 +25,7 @@ from .heredoc_lex import HEREDOC_OPEN, Heredoc, heredocs
 from .languages import FOREIGN, runs_inline_code
 from .wrappers import (AMBIGUOUS, FLAG, GRAMMAR, OPTIONAL, STRING, UNKNOWN, VALUE,
                        WRAPPERS)
+from .parseonce import parse_once
 
 __all__ = [
     "strip_quoted", "strip_heredocs", "heredocs", "Heredoc", "stripped",
@@ -61,6 +62,7 @@ _REDIRECT_TOKEN = re.compile(r"^\d*(?:>>|>&|>\||&>>|&>|>|<<<|<<|<&|<)")
 _OPERAND = re.compile(r"[A-Za-z0-9_.~$@{}\[\]*?/+:=-]+")
 
 
+@parse_once
 def strip_quoted(cmd):
     """Blank quoted interiors AND backslash escapes, preserving length.
 
@@ -136,6 +138,7 @@ def strip_quoted(cmd):
     return "".join(out)
 
 
+@parse_once
 def strip_heredocs(cmd):
     """Blank here-document bodies, preserving length.
 
@@ -209,6 +212,7 @@ def _separator_positions(view):
     return sorted(set(p for p in pos if p <= n))
 
 
+@parse_once
 def statement_spans(cmd):
     """(start, end) spans of each statement, as offsets into the RAW command."""
     if not cmd:

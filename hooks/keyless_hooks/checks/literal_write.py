@@ -366,6 +366,12 @@ def run_post(payload, cfg):
     if not findings:
         return None
     shapes = sorted(set(f.kind for f in findings))
+    if not any(fingerprint.may_substitute(f.kind) for f in findings):
+        # Every match is NAME-KEYED: whoever printed the line chose the name on
+        # the left, and a name is not evidence about the value. `run` tells the
+        # author of a write exactly that, and output gets the same answer.
+        return ("warn", _seen_by_name_message(len(findings), shapes),
+                {"shapes": shapes})
     return ("warn",
             "[%s] The output just returned contains %d credential-shaped value(s) "
             "(%s). That text is now in this transcript and cannot be removed from "
@@ -376,6 +382,19 @@ def run_post(payload, cfg):
             "`keyless run -s <NAME> -- <your command>`."
             % (CHECK_POST, len(findings), ", ".join(shapes)),
             {"shapes": shapes})
+
+
+def _seen_by_name_message(count, shapes):
+    return (
+        "[%s] %d value(s) in the output just returned sit behind a field NAME that "
+        "reads like a credential (%s). The match came from the name on the left "
+        "of the assignment, so it says nothing about the value on the right.\n\n"
+        "If it is a URL, a variable name, a fixture or a public identifier, "
+        "nothing needs doing. If it IS a credential, it is now in this transcript: "
+        "do not copy it into a file, a command or a message, and tell the person "
+        "running this session. To use a secret without it passing through here: "
+        "`keyless run -s <NAME> -- <your command>`."
+        % (CHECK_POST, count, ", ".join(shapes)))
 
 
 def _flatten(response):

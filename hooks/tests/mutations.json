@@ -7,11 +7,11 @@
   "replace": "    \"cat\", \"head\", \"awk\", \"test\", \"[\", \"[[\", \"touch\", \"mkdir\", \"rm\", \"rmdir\","
  },
  {
-  "id": "M2-no-substitution-flattening",
-  "why": "Removes the `$( ... )` views: the command with its substitutions flattened, and the bodies of the substitutions themselves. `cat $(echo .env)`, a backtick substitution and `print -r -- \"$(cat .env)\"` then reach the matcher as text naming no path, and the read is ALLOWED. The `local_shell_payloads` view is untouched, so this scores the substitution views alone and its arms are disjoint from MA3-local-shell-code-not-rescanned's.",
-  "file": "keyless_hooks/checks/file_read.py",
-  "find": "        (\"the command with its `$( … )` substitutions flattened\",\n         flatten_substitutions(base)),\n    ]\n    views.extend((\"the body of a `$( … )` command substitution\", payload_text)\n                 for payload_text in substitution_payloads(base))",
-  "replace": "    ]"
+  "id": "M2-no-substitution-bodies",
+  "why": "Stops reading a substitution's body as a command of its own. `echo \"$(cat .env)\"`, `print -r -- \"$(cat .env)\"` and the same inside `sh -c` hold the read inside quotes, which every other view blanks, so the read is ALLOWED. The flattened view has a row of its own, MW9.",
+  "file": "keyless_hooks/localtexts.py",
+  "find": "        for a, b, _backquoted in substitution_spans(executed_view(text)):\n            out.append(Text(SUBSTITUTION, text[a:b], walk.at(a)))",
+  "replace": "        for a, b, _backquoted in []:\n            out.append(Text(SUBSTITUTION, text[a:b], walk.at(a)))"
  },
  {
   "id": "M3-no-quote-collapse",
@@ -211,10 +211,10 @@
  },
  {
   "id": "M30-heredoc-bodies-are-commands",
-  "why": "A heredoc body is blanked for act detection. Taking the RAW command as the base for operand scanning reads the body as statements, because `strip_heredocs` preserves the newlines and `statements()` then cuts at every prose line. The arm it reds is a false-positive one: a `git commit -F -` whose message quotes a credential read is refused, so an ordinary commit is blocked with nothing being read anywhere.",
-  "file": "keyless_hooks/checks/file_read.py",
-  "find": "    base = strip_heredocs(cmd)",
-  "replace": "    base = cmd"
+  "why": "A here-document body is text about commands unless a shell is FED it. Reading every body as a command line refuses a note or a commit message that quotes `cat .env`, in any call that also runs a shell.",
+  "file": "keyless_hooks/localtexts.py",
+  "find": "                if doc.spans and feeds_a_shell(doc):\n                    out.append(",
+  "replace": "                if doc.spans:\n                    out.append("
  },
  {
   "id": "M31-arguments-count-as-assignments",
@@ -493,8 +493,8 @@
   "id": "M71-an-interpreter-in-a-shell-is-invisible",
   "why": "Stops re-scanning interpreter payloads. `bash -c 'python3 -c \"print(os.environ)\"'` has an outer head of `bash`, which this gate does not read, so the whole dump sits inside one opaque word. KL-VAULT and KL-ASSIGN have re-scanned those payloads from the start and this check never did — measured silent on the pack as it stood before this branch, so it is a hole being closed rather than one introduced.",
   "file": "keyless_hooks/checks/env_dump.py",
-  "find": "    texts = [cmd] + interpreter_payloads(cmd, cfg.interpreters)",
-  "replace": "    texts = [cmd]"
+  "find": "    texts = command_texts(cmd, cfg.interpreters)\n",
+  "replace": "    texts = [cmd]\n"
  },
  {
   "id": "M72-php-is-an-interpreter-with-nothing-to-match",
@@ -703,8 +703,8 @@
   "id": "M102-cd-not-followed",
   "why": "Stops following `cd`/`pushd` through the command, so `cd ~/.config/keyless && echo '{}' > hooks.json` resolves `hooks.json` against the payload's own cwd and the write to the live guard file passes.",
   "file": "keyless_hooks/checks/switch_guardfile.py",
-  "find": "        if moved is not None:\n            cwd = moved\n            continue",
-  "replace": "        if moved is not None:\n            continue"
+  "find": "                          Walk(text, start_of(payload)).cwds):\n        if stmt.head in MOVERS",
+  "replace": "                          [start_of(payload)] * len(text)):\n        if stmt.head in MOVERS"
  },
  {
   "id": "M103-guard-directory-ignored",
@@ -1074,8 +1074,8 @@
   "id": "MA1-quoted-glob-expanded-again",
   "why": "KL-FILE: a word the shell never globs is expanded against the cwd again, which refused a quoted PromQL `.*` as a read of `.npmrc`.",
   "file": "keyless_hooks/checks/file_read.py",
-  "find": "            globbed = keeps_glob(word, (own_head, head))\n",
-  "replace": "            globbed = True\n"
+  "find": "                globs[tok_start] = keeps_glob(word, (own_head, head))\n",
+  "replace": "                globs[tok_start] = True\n"
  },
  {
   "id": "MA2-self-globbing-list-ignored",
@@ -1087,9 +1087,9 @@
  {
   "id": "MA3-local-shell-code-not-rescanned",
   "why": "KL-FILE: a local shell's `-c`/`eval` code is no longer scanned as its own command, so `bash -c 'cat .e*'` passes.",
-  "file": "keyless_hooks/checks/file_read.py",
-  "find": "                 for payload_text in local_shell_payloads(base))\n",
-  "replace": "                 for payload_text in [])\n"
+  "file": "keyless_hooks/localtexts.py",
+  "find": "                       for payload in local_shell_payloads(code[a:b], depth=1))\n",
+  "replace": "                       for payload in [])\n"
  },
  {
   "id": "MB1-raw-query-string-judged",
@@ -1235,8 +1235,8 @@
   "id": "MR5-a-remote-head-is-not-looked-at",
   "why": "REMOTE_FS withholds the glob EXPANSION and nothing else. Skipping the candidate instead opens `ssh host cat .npmrc` - a protected path spelled as TEXT under a remote head - and it is what makes FILE_REMOTE_FS_GLOB_PASSES a real allow rather than a head KL-FILE stopped reading. FILE_REMOTE_FS_LITERAL_CONTROL is what must red, and it is the only arm that can: with the candidate skipped, FILE_REMOTE_FS_GLOB_PASSES passes IDENTICALLY, so without that control this mutant survives a green suite.",
   "file": "keyless_hooks/checks/file_read.py",
-  "find": "            protection = is_protected(cand, payload.cwd, cfg,",
-  "replace": "            if remote_fs:\n                continue\n            protection = is_protected(cand, payload.cwd, cfg,"
+  "find": "            protection, cwd = _protected_from(\n",
+  "replace": "            if remote_fs:\n                continue\n            protection, cwd = _protected_from(\n"
  },
  {
   "id": "MR4-an-interpreter-first-positional-is-a-pattern",
@@ -1438,29 +1438,29 @@
   "id": "MS27-written-in-call-ignored",
   "why": "A call that writes a script and runs it is read before the write, so it sees the old file or none. `written: a heredoc writes a script, then it runs` must red.",
   "file": "keyless_hooks/scripts.py",
-  "find": "            if outer and _written(text, spans, stmts, idx, path):",
+  "find": "            if outer and writers.write(idx, path):",
   "replace": "            if False:"
  },
  {
   "id": "MS28-every-program-writes",
   "why": "The closed set of non-writers is what keeps `chmod +x x.sh && ./x.sh` silent. Calling every head a writer must red `written silent: chmod, then run an existing script`.",
   "file": "keyless_hooks/scripts.py",
-  "find": "            if head in _NON_WRITERS or runs_its_argv or",
-  "replace": "            if runs_its_argv or"
+  "find": "            reads = head in _NON_WRITERS or (\n",
+  "replace": "            reads = (\n"
  },
  {
   "id": "MS29-redirect-target-not-a-write",
   "why": "`cat > x.sh <<EOF` writes through a REDIRECT under a head that only reads. Without the redirect arm `written: a heredoc writes a script, then it runs` must red.",
   "file": "keyless_hooks/scripts.py",
-  "find": "                if target and resolve(target, at) == path:\n                    return True",
-  "replace": "                if False:\n                    return True"
+  "find": "                    entry = (k, tok, None)\n",
+  "replace": "                    target, entry = \"\", (k, tok, None)\n"
  },
  {
   "id": "MS30-running-twice-is-a-write",
   "why": "Running the same script twice is two runs. Without the skip the second run reads as a write: `written silent: the same script run twice` must red.",
   "file": "keyless_hooks/scripts.py",
-  "find": "        if resolve(_raw_head(stmt), at) == path:\n            # Running the same file again is a run, not a write.\n            continue",
-  "replace": "        if False:\n            continue"
+  "find": "                if path and path != own:\n",
+  "replace": "                if path:\n"
  },
  {
   "id": "MS31-script-writes-read-as-the-calls",
@@ -1655,8 +1655,8 @@
   "id": "M173-settings-directory-reach-ignored",
   "why": "Stops judging a statement that names the directory a settings file lives in. A recursive delete or a rename of the `.claude` directory takes keyless's entries without spelling the file, and those rows go silent.",
   "file": "keyless_hooks/checks/switch_settings.py",
-  "find": "                reason = _directory_reason(path, context)",
-  "replace": "                reason = None"
+  "find": "            reason = _directory_reason(path, context)",
+  "replace": "            reason = None"
  },
  {
   "id": "M174-settings-copy-source-is-a-write",
@@ -1669,8 +1669,8 @@
   "id": "M175-settings-unresolved-path-allowed",
   "why": "Lets a shell write to a settings path this process cannot resolve through. `$HOME/.claude/settings.json` is the spelling that reaches the user file without a tilde, and its row goes silent.",
   "file": "keyless_hooks/checks/switch_settings.py",
-  "find": "                if claude_settings.looks_like_settings_path(cand) and \\\n",
-  "replace": "                if False and \\\n"
+  "find": "            if claude_settings.looks_like_settings_path(cand) and \\\n",
+  "replace": "            if False and \\\n"
  },
  {
   "id": "M176-settings-readers-are-writes",
@@ -1697,8 +1697,8 @@
   "id": "M179-settings-shell-write-unwired",
   "why": "Unwires the settings half of the check for Bash. Every refused shell row on a settings file goes silent.",
   "file": "keyless_hooks/checks/switch.py",
-  "find": "    return switch_settings.shell_write_hit(cmd, flat, base, payload, cfg)",
-  "replace": "    return None"
+  "find": "    hit = switch_settings.shell_write_hit(cmd, flat, base, payload, cfg)\n",
+  "replace": "    hit = None\n"
  },
  {
   "id": "M180-settings-interpreter-naming-is-a-write",
@@ -1718,15 +1718,15 @@
   "id": "M182-settings-fallback-unwired",
   "why": "Stops judging a program that spells a settings file only in pieces. `(Path.home() / '.claude' / 'settings.json').write_text(...)` and `process.env.HOME + '/.claude/settings.json'` writes go silent.",
   "file": "keyless_hooks/checks/switch_settings.py",
-  "find": "        if stmt.program is not None and not judged and \\\n",
-  "replace": "        if False and \\\n"
+  "find": "    if stmt.program is not None and not judged and \\\n",
+  "replace": "    if False and \\\n"
  },
  {
   "id": "M183-settings-fallback-judged-by-any-candidate",
   "why": "Counts a settings-shaped candidate that is not on disk as judged. `homedir() + '/.claude/settings.json'` yields `/.claude/settings.json`, which holds nothing, and the write through it goes silent.",
   "file": "keyless_hooks/checks/switch_settings.py",
-  "find": "                judged = judged or os.path.lexists(path)\n",
-  "replace": "                judged = True\n"
+  "find": "            judged = judged or os.path.lexists(path)\n",
+  "replace": "            judged = True\n"
  },
  {
   "id": "M184-settings-namer-directory-blind",
@@ -2110,29 +2110,29 @@
   "id": "M240-guardfile-naming-is-a-write",
   "why": "Judges every statement naming a guard file as a write, whatever its operator, which is the false positive this arm shipped with. `python3 -c 'json.load(open(...hooks.json))'`, `sed -n`, `dd if=`, `cp` from the file and every other read form red.",
   "file": "keyless_hooks/checks/switch_guardfile.py",
-  "find": "                if stmt.writes(cand, start, path or None, cwd, protected):\n",
-  "replace": "                if True:\n"
+  "find": "            if stmt.writes(cand, start, path or None, cwd, protected):\n",
+  "replace": "            if True:\n"
  },
  {
   "id": "M241-guardfile-directory-naming-is-a-write",
   "why": "Judges every statement naming the guard directory as a write: `cp -r ~/.config/keyless /tmp/x`, `rsync` from it and a Python `os.listdir` of it red.",
   "file": "keyless_hooks/checks/switch_guardfile.py",
-  "find": "                if stmt.writes(cand, start, directory, cwd, protected):\n",
-  "replace": "                if True:\n"
+  "find": "            if stmt.writes(cand, start, directory, cwd, protected):\n",
+  "replace": "            if True:\n"
  },
  {
   "id": "M242-guardfile-pieces-fallback-unwired",
   "why": "Drops the judgment of a program that spells a guard file only in pieces. `(Path.home() / '.config' / 'keyless' / 'hooks.json').write_text(...)`, `os.path.join(...)` and a `homedir() + '/.config/keyless/hooks.json'` write go silent.",
   "file": "keyless_hooks/checks/switch_guardfile.py",
-  "find": "        if stmt.program is not None and not judged and \\\n",
-  "replace": "        if False and \\\n"
+  "find": "    if stmt.program is not None and not judged and \\\n",
+  "replace": "    if False and \\\n"
  },
  {
   "id": "M243-guardfile-fallback-ignores-a-judged-operand",
   "why": "Runs the pieces fallback even when an operand already named the guard file whole and was judged a read. `python3 -m json.tool <hooks.json>` is an unknown module to the fallback and reds as a write.",
   "file": "keyless_hooks/checks/switch_guardfile.py",
-  "find": "        if stmt.program is not None and not judged and \\\n",
-  "replace": "        if stmt.program is not None and \\\n"
+  "find": "    if stmt.program is not None and not judged and \\\n",
+  "replace": "    if stmt.program is not None and \\\n"
  },
  {
   "id": "M244-guardfile-override-variable-not-a-needle",
@@ -2683,16 +2683,16 @@
  {
   "id": "MCLOB5-a-failed-cd-trusted",
   "why": "After `cd X; next`, a failed cd leaves `next` running where the call started, which is how the file was lost. Trusting the cd checks only X: `clobber fires: after cd X; the cd can fail` must red.",
-  "file": "keyless_hooks/checks/clobber.py",
-  "find": "    return _unique(targets + cwds)\n",
-  "replace": "    return _unique(targets)\n"
+  "file": "keyless_hooks/cwdwalk.py",
+  "find": "        here = _bounded(targets, now, shell.here)\n",
+  "replace": "        here = _bounded(targets, targets[0], ())\n"
  },
  {
   "id": "MCLOB6-and-joined-cd-distrusted",
   "why": "After `cd X && next`, next runs in X or not at all. Checking the starting directory too refuses the safe worktree flow: `clobber silent: cd X && ln -sf where X has nothing` must red.",
-  "file": "keyless_hooks/checks/clobber.py",
-  "find": "    if and_joined:\n        return _unique(targets)\n",
-  "replace": "    if False:\n        return _unique(targets)\n"
+  "file": "keyless_hooks/cwdwalk.py",
+  "find": "    elif only_if_it_worked:\n",
+  "replace": "    elif False:\n"
  },
  {
   "id": "MCLOB7-removal-follows-the-link",
@@ -2873,29 +2873,29 @@
   "id": "MG23-every-named-script-is-written",
   "why": "A script named by a program that writes only through an operator it lacks is read: `written silent: print a line of it, then run it` must red.",
   "file": "keyless_hooks/scripts.py",
-  "find": "            if judged[k].writes(tok, starts[j], path, at, lambda p: p == path):\n",
-  "replace": "            if True:\n"
+  "find": "                if not self.judged[k].writes(tok, start, path, self.stmts[k][2],\n                                             lambda p: p == path):\n",
+  "replace": "                if False:\n"
  },
  {
   "id": "MG24-only-a-redirect-writes",
   "why": "`tee`, `sed -i` and the destination of a copy write the script with no redirect onto it: `written: edited in place, then run` must red.",
   "file": "keyless_hooks/scripts.py",
-  "find": "            if judged[k].writes(tok, starts[j], path, at, lambda p: p == path):\n",
-  "replace": "            if False:\n"
+  "find": "                if not self.judged[k].writes(tok, start, path, self.stmts[k][2],\n                                             lambda p: p == path):\n",
+  "replace": "                if True:\n"
  },
  {
   "id": "MG25-a-run-read-as-its-own-write",
   "why": "`sudo --frobnicate a bash x.sh` is one run under two readings, and the other one is not a write of what it runs: `written silent: run behind a wrapper option no grammar knows` must red.",
   "file": "keyless_hooks/scripts.py",
-  "find": "        if spans[k][0] < run_end and run_start < spans[k][1]:\n",
-  "replace": "        if k == run_idx:\n"
+  "find": "        return any(a >= run_end or run_start >= b for a, b in self.found[path])\n",
+  "replace": "        return any((a, b) != (run_start, run_end) for a, b in self.found[path])\n"
  },
  {
   "id": "MG26-an-argv-runner-is-a-writer",
   "why": "What an argv-running interpreter names is judged as the command it runs: `written silent: read by one, then run` must red.",
   "file": "keyless_hooks/scripts.py",
-  "find": "        runs_its_argv = head in FOREIGN and any(\n            a > spans[k][0] and b == spans[k][1] for a, b in spans)\n",
-  "replace": "        runs_its_argv = False\n"
+  "find": "                head in FOREIGN and starts[self.spans[k][1]] > self.spans[k][0])\n",
+  "replace": "                False and head in FOREIGN)\n"
  },
  {
   "id": "MG27-every-reading-written-out",
@@ -2994,5 +2994,467 @@
   "file": "keyless_hooks/secretpaths.py",
   "find": "        end = part.find(\"]\", first + part.startswith(\"]\", first))\n",
   "replace": "        end = part.find(\"]\", first)\n"
+ },
+ {
+  "id": "MW1-file-operands-ignore-the-cd",
+  "why": "KL-FILE resolves every operand where the call started, so `cd ~/.aws && cat credentials` names nothing protected (nbstr/keyless#60). `test_cwd_walk`'s follows rows go silent.",
+  "file": "keyless_hooks/checks/file_read.py",
+  "find": "        cwds = walk.at(begin)\n",
+  "replace": "        cwds = walk.start\n"
+ },
+ {
+  "id": "MW2-a-subshells-cd-leaks",
+  "why": "A `cd` inside `( … )` moves the statements after it. `(cd ~/.aws); cat credentials` reads a file of the project and is refused.",
+  "file": "keyless_hooks/cwdwalk.py",
+  "find": "            elif c == \")\" and outer:\n                shell = outer.pop()\n",
+  "replace": "            elif c == \")\" and outer:\n                outer.pop()\n"
+ },
+ {
+  "id": "MW3-a-pipeline-stage-moves-the-shell",
+  "why": "`cd ~/.aws | cat credentials` runs its `cd` in a subshell; following it refuses a read of the project's own file.",
+  "file": "keyless_hooks/cwdwalk.py",
+  "find": "        if head in MOVERS and joined not in (\"|\", \"&\"):\n",
+  "replace": "        if head in MOVERS:\n"
+ },
+ {
+  "id": "MW4-popd-forgets-the-stack",
+  "why": "`popd` stays where `pushd` went: `pushd ~/.aws && popd && cat credentials` is refused, and `pushd ~/.aws && pushd /tmp && popd && cat credentials` passes.",
+  "file": "keyless_hooks/cwdwalk.py",
+  "find": "        (targets, now), stack = stack[-1], stack[:-1]\n",
+  "replace": "        (targets, now), stack = (shell.here, shell.now), stack[:-1]\n"
+ },
+ {
+  "id": "MW5-heredoc-exemption-ignores-the-cd",
+  "why": "KL-HEREDOC asks the `allowed` list about the directory the call started in, so an exemption anchored on `examples/` never applies after `cd examples &&`.",
+  "file": "keyless_hooks/checks/heredoc_write.py",
+  "find": "        verdict = _judge(doc, findings, walk.at(doc.spans[0][0] - 1), cfg)\n",
+  "replace": "        verdict = _judge(doc, findings, walk.start, cfg)\n"
+ },
+ {
+  "id": "MW6-heredoc-exempt-from-any-directory",
+  "why": "After `cd examples; …` the write lands where the call started if the `cd` failed. An exemption for one directory must not cover the other.",
+  "file": "keyless_hooks/checks/heredoc_write.py",
+  "find": "    if None not in exempt:\n        detail[\"allowed_by\"] = exempt[0]\n",
+  "replace": "    if any(exempt):\n        detail[\"allowed_by\"] = exempt[0]\n"
+ },
+ {
+  "id": "MW7-settings-scan-ignores-the-cd",
+  "why": "KL-SWITCH reads a settings-file write where the call started: `cd ~/.claude && echo '{}' > settings.json` passes.",
+  "file": "keyless_hooks/checks/switch_settings.py",
+  "find": "                          Walk(text, start_of(payload)).cwds):\n",
+  "replace": "                          [start_of(payload)] * len(text)):\n"
+ },
+ {
+  "id": "MW8-substitutions-read-quote-blind",
+  "why": "Reads `$( … )` and backticks out of single quotes, escapes and quoted here-documents. `git commit -m \"docs: \\`cat .env\\` is refused\"` is refused again (nbstr/keyless#82).",
+  "file": "keyless_hooks/localtexts.py",
+  "find": "        for a, b, _backquoted in substitution_spans(executed_view(text)):\n            out.append(",
+  "replace": "        for a, b, _backquoted in substitution_spans(text):\n            out.append("
+ },
+ {
+  "id": "MW9-no-flattened-view",
+  "why": "`cat $(echo .env)` puts the path under a head that cannot read; without the flattened view the read passes.",
+  "file": "keyless_hooks/checks/file_read.py",
+  "find": "        flat = flatten_run_substitutions(base)\n",
+  "replace": "        flat = base\n"
+ },
+ {
+  "id": "MW10-a-nested-dump-is-invisible",
+  "why": "KL-ENV reads only the call's own statements, so `bash -c 'env'`, `echo \"$(env)\"` and a script's dump all print the environment.",
+  "file": "keyless_hooks/checks/env_dump.py",
+  "find": "    nested = _nested_dump(payload, cfg)\n    if nested:\n",
+  "replace": "    nested = None\n    if nested:\n"
+ },
+ {
+  "id": "MW11-every-nested-dump-counts",
+  "why": "Judges a nested dump without asking whether its output is shown. `[ -n \"$(env | grep CI)\" ]` and `X=\"$(env | …)\"` are refused.",
+  "file": "keyless_hooks/checks/env_dump.py",
+  "find": "                 printed_texts(payload.command, start_of(payload))[1:]]\n",
+  "replace": "                 __import__(\"keyless_hooks.localtexts\", fromlist=[\"x\"]).local_texts(payload.command, start_of(payload))[1:]]\n"
+ },
+ {
+  "id": "MW12-property-reads-are-paths",
+  "why": "`node -e '… s.env …'` is refused as a read of a file ending in the dotenv suffix (nbstr/keyless#88).",
+  "file": "keyless_hooks/checks/file_read.py",
+  "find": "        code = blank_member_reads(stmt, head)\n",
+  "replace": "        code = stmt\n"
+ },
+ {
+  "id": "MW13-strings-are-code-too",
+  "why": "Blanks the dots inside string literals as well, which is where inline code DOES spell a path: `readFileSync(\"prod.env\")` passes.",
+  "file": "keyless_hooks/memberreads.py",
+  "find": "        if c in \"'\\\"\" or (c == \"`\" and lang == \"js\"):\n",
+  "replace": "        if False:\n"
+ },
+ {
+  "id": "MW14-a-script-argument-is-code",
+  "why": "Looks for a code flag past the script's own path, so `node build.js -e '…'` — an argument the script decides about — loses its dots.",
+  "file": "keyless_hooks/memberreads.py",
+  "find": "        if not tok.startswith(\"-\"):\n            return None\n",
+  "replace": "        if not tok.startswith(\"-\"):\n            continue\n"
+ },
+ {
+  "id": "MW15-messages-are-operands",
+  "why": "`gh issue create --title '*.env'` and `git commit -m '.env'` are refused, so a report about this rule cannot be filed (nbstr/keyless#88).",
+  "file": "keyless_hooks/checks/file_read.py",
+  "find": "            if role == MESSAGE:\n                continue\n",
+  "replace": ""
+ },
+ {
+  "id": "MW16-option-patterns-expand",
+  "why": "A regex or an exclusion glued to its option expands against the working directory: `--regexp='cq: .*'` and `--exclude='.*'` are refused (nbstr/keyless#93).",
+  "file": "keyless_hooks/checks/file_read.py",
+  "find": "                              and role != PATTERN and globbed))\n",
+  "replace": "                              and globbed))\n"
+ },
+ {
+  "id": "MW17-option-patterns-lose-their-literal",
+  "why": "Drops the literal match with the expansion, so `--regexp=.npmrc` — a word that may have been mis-read as a pattern — passes.",
+  "file": "keyless_hooks/checks/file_read.py",
+  "find": "            if role == MESSAGE:\n",
+  "replace": "            if role in (MESSAGE, PATTERN):\n"
+ },
+ {
+  "id": "MW18-a-shell-expanded-pattern-is-withheld",
+  "why": "`grep -e .*rc notes.txt` is expanded by the shell, and every match after the first is a FILE grep prints. Withholding the expansion lets it through.",
+  "file": "keyless_hooks/optionvalues.py",
+  "find": "            if not shell_globs(tok) and (pending or _excludes(tok)):\n",
+  "replace": "            if pending or _excludes(tok):\n"
+ },
+ {
+  "id": "MW19-include-is-an-exclusion",
+  "why": "ripgrep's plain `--glob='.n*'` selects files to READ; treating it as an exclusion lets the read through.",
+  "file": "keyless_hooks/optionvalues.py",
+  "find": "    return value.lstrip(\"'\\\"\").startswith(\"!\")\n",
+  "replace": "    return True\n"
+ },
+ {
+  "id": "MS1-scripts-unread-by-file",
+  "why": "KL-FILE judges the tool call alone, so a reader written into a script by an earlier call runs unseen (nbstr/keyless#117).",
+  "file": "keyless_hooks/checks/file_read.py",
+  "find": "    return _script_deny(payload, cfg)\n",
+  "replace": "    return None\n"
+ },
+ {
+  "id": "MS2-every-script-statement-prints",
+  "why": "Judges a script's statements without asking whether their output is shown. `TOKEN=$(grep … .env)`, `cat .env > copy` and a group sent to a file are refused, which is most scripts that name one.",
+  "file": "keyless_hooks/printed.py",
+  "find": "        if not shown:\n",
+  "replace": "        if False:\n"
+ },
+ {
+  "id": "MS3-any-program-in-a-script-prints",
+  "why": "Applies the typed command's open side to a script: `source .env`, `docker compose --env-file` and `cp` are refused.",
+  "file": "keyless_hooks/checks/file_read.py",
+  "find": "        if script is not None and not prints_operands(stmt, head):\n            continue\n",
+  "replace": ""
+ },
+ {
+  "id": "MS4-a-function-body-always-prints",
+  "why": "Counts a function's body as run where it is written. `get() { grep \"^$1=\" .env; }; T=$(get X)` is refused although nothing prints.",
+  "file": "keyless_hooks/printed.py",
+  "find": "    return _called(base, spans, out, functions)\n",
+  "replace": "    return out\n"
+ },
+ {
+  "id": "MS5-block-redirects-unseen",
+  "why": "`{ …; cat .env; } > copy` and `done > copy` read as printing.",
+  "file": "keyless_hooks/printed.py",
+  "find": "                    if start in arrays or _AFTER_BLOCK.match(view, m.end()):\n",
+  "replace": "                    if start in arrays:\n"
+ },
+ {
+  "id": "MS6-names-count-as-values",
+  "why": "`cut -d= -f1 .env` prints names and no value; counting it refuses the safe spelling.",
+  "file": "keyless_hooks/printed.py",
+  "find": "    if head == \"cut\":\n        return bool(re.search(r\"-d",
+  "replace": "    if head == \"cut\":\n        return False and bool(re.search(r\"-d"
+ },
+ {
+  "id": "MS7-script-variables-unbound",
+  "why": "`FILE=.env` above `cat \"$FILE\"` hides the path from the operand scan.",
+  "file": "keyless_hooks/filetexts.py",
+  "find": "    if not values:\n",
+  "replace": "    if values or not values:\n"
+ },
+ {
+  "id": "MS8-sealed-scripts-print",
+  "why": "A seal withholds everything its command prints, so a script inside one shows nothing; reading it as printing refuses the sanctioned route.",
+  "file": "keyless_hooks/filetexts.py",
+  "find": "                    if child and not (sealed and printed):\n",
+  "replace": "                    if child:\n"
+ },
+ {
+  "id": "MS9-a-credential-file-is-a-script",
+  "why": "`source .env` hands the shell the credential file, and judging its lines as statements quotes them in a refusal.",
+  "file": "keyless_hooks/filetexts.py",
+  "find": "                if path and is_protected(path, at, cfg):\n                    continue\n",
+  "replace": ""
+ },
+ {
+  "id": "MS10-scripts-unread-by-switch",
+  "why": "The off switch, or a write to a guard file, inside a script the call runs passes KL-SWITCH.",
+  "file": "keyless_hooks/checks/switch.py",
+  "find": "    return switch_scripts.script_hit(payload, cfg)\n",
+  "replace": "    return None\n"
+ },
+ {
+  "id": "MS11-a-script-switch-must-print",
+  "why": "Reads only the scripts whose output is shown, for an act that needs none.",
+  "file": "keyless_hooks/checks/switch_scripts.py",
+  "find": "in run_scripts(payload, cfg, _NEEDLE)",
+  "replace": "in __import__(\"keyless_hooks.filetexts\", fromlist=[\"x\"]).printed_scripts(payload, cfg, _NEEDLE)"
+ },
+ {
+  "id": "MRC1-config-check-unwired",
+  "why": "`keyless run --config FILE` executes the store program FILE names, which sees the value before the masker (nbstr/keyless#62).",
+  "file": "keyless_hooks/checks/run_config.py",
+  "find": "    if not asked:\n",
+  "replace": "    if asked or not asked:\n"
+ },
+ {
+  "id": "MRC2-every-named-config-refused",
+  "why": "Refuses a readable config that names no program — how tests and daemon checks run.",
+  "file": "keyless_hooks/checks/run_config.py",
+  "find": "    if all(document is None for _path, document in documents):\n",
+  "replace": "    if True:\n"
+ },
+ {
+  "id": "MRC3-an-unreadable-config-passes",
+  "why": "A config that is missing or does not parse now says nothing about the program `run` will read it for.",
+  "file": "keyless_hooks/checks/run_config.py",
+  "find": "    if all(document is None for _path, document in documents):\n        return UNREADABLE, candidates[0]\n",
+  "replace": ""
+ },
+ {
+  "id": "MRC4-a-config-written-here-passes",
+  "why": "What is read now is not what `run` reads when the same command writes the file.",
+  "file": "keyless_hooks/checks/run_config.py",
+  "find": "    if written.intersection(candidates):\n",
+  "replace": "    if False:\n"
+ },
+ {
+  "id": "MRC5-variables-pick-no-config",
+  "why": "`KEYLESS_CONFIG=FILE` and `XDG_CONFIG_HOME=DIR` pick the config exactly as the flag does.",
+  "file": "keyless_hooks/checks/run_config.py",
+  "find": "_VARIABLES = frozenset([\"KEYLESS_CONFIG\", \"XDG_CONFIG_HOME\"])\n",
+  "replace": "_VARIABLES = frozenset([\"NO_SUCH_NAME\"])\n"
+ },
+ {
+  "id": "MRC6-an-export-is-forgotten",
+  "why": "`export KEYLESS_CONFIG=FILE; keyless run …` picks the config one statement earlier.",
+  "file": "keyless_hooks/checks/run_config.py",
+  "find": "                        ambient.update(given)\n",
+  "replace": "                        pass\n"
+ },
+ {
+  "id": "MRC7-the-childs-flag-counts",
+  "why": "`keyless run -s A eslint --config x` hands `--config` to the child; reading it as keyless's refuses the child's own flag.",
+  "file": "keyless_hooks/checks/run_config.py",
+  "find": "            if in_run:\n",
+  "replace": "            if False:\n"
+ },
+ {
+  "id": "MRC8-probe-binary-is-no-program",
+  "why": "`probe_binary` is executed too.",
+  "file": "keyless_hooks/checks/run_config.py",
+  "find": "_PROGRAM_KEYS = frozenset([\"binary\", \"probe_binary\"])\n",
+  "replace": "_PROGRAM_KEYS = frozenset([\"binary\"])\n"
+ },
+ {
+  "id": "MRC9-a-program-key-anywhere",
+  "why": "A declared NAME spelled `binary` is a credential's name and picks no program.",
+  "file": "keyless_hooks/checks/run_config.py",
+  "find": "    return any(key == \"stores\" and _holds_program(value) for key, value in document)\n",
+  "replace": "    return any(key in (\"stores\", \"secrets\") and _holds_program(value) for key, value in document)\n"
+ },
+ {
+  "id": "MSEEN1-a-name-prescribes-rotation",
+  "why": "Prescribes rotation for output that only NAMES a credential (nbstr/keyless#92).",
+  "file": "keyless_hooks/checks/literal_write.py",
+  "find": "    if not any(fingerprint.may_substitute(f.kind) for f in findings):\n        # Every",
+  "replace": "    if False:\n        # Every"
+ },
+ {
+  "id": "MSEEN2-proof-beside-a-name-is-discharged",
+  "why": "A vendor-shaped value beside a name-keyed one gets the weak message, whose advice is that nothing needs doing.",
+  "file": "keyless_hooks/checks/literal_write.py",
+  "find": "    if not any(fingerprint.may_substitute(f.kind) for f in findings):\n        # Every",
+  "replace": "    if not all(fingerprint.may_substitute(f.kind) for f in findings):\n        # Every"
+ },
+ {
+  "id": "MS12-any-settings-write-in-a-script",
+  "why": "Refuses a script that writes a settings file holding nothing of keyless's — a test suite's fixture, another tool's project file.",
+  "file": "keyless_hooks/checks/switch_scripts.py",
+  "find": "            if switch_settings._file_reason(path, {}, context):\n",
+  "replace": "            if True:\n"
+ },
+ {
+  "id": "MS13-a-script-redirect-unread",
+  "why": "A redirect onto a guard file is how a script rewrites it; without it only the listed writers count.",
+  "file": "keyless_hooks/checks/switch_scripts.py",
+  "find": "    named = list(stmt.redirected)\n",
+  "replace": "    named = []\n"
+ },
+ {
+  "id": "MS14-a-copy-from-a-guard-file-is-a-write",
+  "why": "`cp` FROM a guard file is a backup and writes nothing in it.",
+  "file": "keyless_hooks/checks/switch_scripts.py",
+  "find": "            if cand not in named and not stmt.writes(cand, at, path, cwd,\n                                                     lambda p, want=path: p == want):\n",
+  "replace": "            if False:\n"
+ },
+ {
+  "id": "MRC10-a-config-under-a-variable-is-unreadable",
+  "why": "`D=$HOME/lab; keyless --config $D/c.json run …` names a file that can be read. Leaving the variable in place refuses every daemon check spelled that way.",
+  "file": "keyless_hooks/checks/run_config.py",
+  "find": "                    stmt = bind(view[a:b])\n",
+  "replace": "                    stmt = view[a:b]\n"
+ },
+ {
+  "id": "MW20-directories-double-per-cd",
+  "why": "Without the bound, twelve relative `cd`s joined by `;` make four thousand directories and twenty never finish: the hook times out, and a timed-out hook lets the call through.",
+  "file": "keyless_hooks/cwdwalk.py",
+  "find": "    if len(out) <= _MAX_DIRS:\n",
+  "replace": "    if True:\n"
+ },
+ {
+  "id": "MW21-the-bound-drops-the-start",
+  "why": "A long chain whose every `cd` failed runs where the call started; the bound must not drop that directory.",
+  "file": "keyless_hooks/cwdwalk.py",
+  "find": "    kept = [out[0], now, out[-1]]\n",
+  "replace": "    kept = [out[0], now, out[0]]\n"
+ },
+ {
+  "id": "MW22-the-bound-drops-the-disk",
+  "why": "When an early `cd` of a long chain fails, only the disk says where the rest leads.",
+  "file": "keyless_hooks/cwdwalk.py",
+  "find": "    kept = [out[0], now, out[-1]]\n",
+  "replace": "    kept = [out[0], out[0], out[-1]]\n"
+ },
+ {
+  "id": "MW23-a-list-never-ends",
+  "why": "After `cd X && a; next`, `next` runs where the call started if X is missing.",
+  "file": "keyless_hooks/cwdwalk.py",
+  "find": "        if shell.missed and joined in (\";\", \"||\", \"&\"):\n",
+  "replace": "        if False:\n"
+ },
+ {
+  "id": "MW24-a-word-read-per-candidate",
+  "why": "Reading a long quoted word again for each candidate in it is quadratic: a program of forty kilobytes outlasts the hook's timeout, and the read after it goes through.",
+  "file": "keyless_hooks/checks/file_read.py",
+  "find": "            if tok_start not in globs:\n",
+  "replace": "            if True:\n"
+ },
+ {
+  "id": "MRC11-runs-counted-not-nested",
+  "why": "A limit on how many texts are read hides a run behind enough harmless ones; only nesting needs a limit.",
+  "file": "keyless_hooks/checks/run_config.py",
+  "find": "    while pending:\n        top, depth = pending.pop(0)\n",
+  "replace": "    while pending and len(seen) < 64:\n        top, depth = pending.pop(0)\n"
+ },
+ {
+  "id": "MSW1-a-read-in-a-substitution-loses-its-parentheses",
+  "why": "Blanking every `)` breaks the program inside `v=$(python3 -c '…')`, and a program that does not parse is a writer: a read of the guard's config is refused (nbstr/keyless#176).",
+  "file": "keyless_hooks/statement_writes.py",
+  "find": "flatten_run_substitutions(base)]]",
+  "replace": "__import__(\"keyless_hooks.shellview\", fromlist=[\"x\"]).flatten_substitutions(base)]]"
+ },
+ {
+  "id": "MSW2-a-string-replace-writes-its-argument",
+  "why": "`s.replace('a', '<guard config>')` edits a string. Judged as an unknown call handed the path, it refuses every edit of a source file that names the config (nbstr/keyless#176).",
+  "file": "keyless_hooks/programs/python.py",
+  "find": "        if attr == \"replace\" and not self.names_types:\n",
+  "replace": "        if False:\n"
+ },
+ {
+  "id": "MSW3-a-class-replace-is-a-string-replace",
+  "why": "`type(p).replace(p, '<guard config>')` moves a file onto the config with two arguments.",
+  "file": "keyless_hooks/programs/python.py",
+  "find": "            elif isinstance(node, ast.Name) and node.id == \"type\":\n",
+  "replace": "            elif False:\n"
+ },
+ {
+  "id": "MSERVED1-a-refusal-is-a-silence",
+  "why": "The daemon answered that it will not tell this guard, and the advice says it did not answer in time (nbstr/keyless#79).",
+  "file": "keyless_hooks/served.py",
+  "find": "denied=reply is not None and reply.get(\"status\") == \"denied\")",
+  "replace": "denied=False)"
+ },
+ {
+  "id": "MSC1-every-run-asks-every-statement",
+  "why": "Comparing every statement with every script run is quadratic. A call that runs several hundred scripts then outlasts the hook's timeout, and a hook that times out lets the call through.",
+  "file": "keyless_hooks/scripts.py",
+  "find": "        if self.naming is None:\n",
+  "replace": "        if True:\n"
+ },
+ {
+  "id": "MW25-the-first-directory-is-reported",
+  "why": "After `cd X && a; cat <file>` the file may be where the call started. Reporting X instead refuses the read and cannot say what the file declares.",
+  "file": "keyless_hooks/checks/file_read.py",
+  "find": "            if _names_for(resolve(cand, cwd) or \"\")[1] != \"unreadable\":\n",
+  "replace": "            if True:\n"
+ },
+ {
+  "id": "MW26-a-template-ends-at-its-next-backtick",
+  "why": "`${sh(`cat <file>`)}` nests a template in a template. Ended at the next backtick, the inner command reads as code, its dot is blanked and the read passes.",
+  "file": "keyless_hooks/memberreads.py",
+  "find": "_FIELD = {\"js\": \"${\", \"python\": \"{\"}\n",
+  "replace": "_FIELD = {\"python\": \"{\"}\n"
+ },
+ {
+  "id": "MW27-an-f-string-ends-at-its-next-quote",
+  "why": "From Python 3.12 an f-string's field may reuse the quote around it: `f\"{sh(\"cat <file>\")}\"` reads the file.",
+  "file": "keyless_hooks/memberreads.py",
+  "find": "_FIELD = {\"js\": \"${\", \"python\": \"{\"}\n",
+  "replace": "_FIELD = {\"js\": \"${\"}\n"
+ },
+ {
+  "id": "MW28-a-backslash-escapes-a-field",
+  "why": "Python opens a field after a backslash all the same, so `rf\"\\{sh(\"cat <file>\")}\"` nests a string.",
+  "file": "keyless_hooks/memberreads.py",
+  "find": "            i += 1 if opens == \"{\" and code.startswith(\"{\", i + 1) else 2\n",
+  "replace": "            i += 2\n"
+ },
+ {
+  "id": "MW29-a-regex-after-a-bracket-divides",
+  "why": "After `if(1)` a slash opens a regex, and the quote in `/\"/` opens no string.",
+  "file": "keyless_hooks/memberreads.py",
+  "find": "                    if _QUOTE.search(code, i, checked):\n",
+  "replace": "                    if False:\n"
+ },
+ {
+  "id": "MW30-an-html-comment-is-code",
+  "why": "A script may hold `<!--`, which comments out the rest of the line, quote included.",
+  "file": "keyless_hooks/memberreads.py",
+  "find": "    if any(mark in code for mark in _AMBIGUOUS):\n",
+  "replace": "    if False:\n"
+ },
+ {
+  "id": "MW31-a-shell-variable-brings-no-quote",
+  "why": "The shell puts a variable's value into the program, and the value may hold a quote.",
+  "file": "keyless_hooks/memberreads.py",
+  "find": "c == \"`\" or (c == \"$\" and _EXPANDS.match(stmt, i)) or (",
+  "replace": "c == \"`\" or stmt.startswith(\"$(\", i) or ("
+ },
+ {
+  "id": "MW32-a-name-beside-a-quote-is-blanked",
+  "why": "The second net: whatever the reader miscounts, a file name that touches a quote keeps its dot.",
+  "file": "keyless_hooks/memberreads.py",
+  "find": "        if k not in quoted:\n",
+  "replace": "        if True:\n"
+ },
+ {
+  "id": "MS15-sed-puts-nothing-back",
+  "why": "`s/=.*/&/` prints every value it matched.",
+  "file": "keyless_hooks/printed.py",
+  "find": "return \"=.*\" in stmt and not re.search(r\"&|\\\\\\d\", stmt)",
+  "replace": "return \"=.*\" in stmt"
+ },
+ {
+  "id": "MS16-awk-prints-the-first-field-only",
+  "why": "`{print $1; print $2}` prints the value after the name.",
+  "file": "keyless_hooks/printed.py",
+  "find": "                    and not re.search(r\"\\$(?!1\\b)[\\w(]\", stmt))\n",
+  "replace": ")\n"
  }
 ]

@@ -98,11 +98,11 @@ that decision is made: outside the session, by someone at a terminal.
 import os
 
 from .. import declarations, secretpaths
-from . import switch_guardfile, switch_settings
+from . import switch_guardfile, switch_scripts, switch_settings
 from ..executed import command_texts
 from ..shellview import (expand_local_assignments, head_of, head_or_wrapper,
-                         positional_span, rest_after_head, statements,
-                         strip_heredocs, tokens, unquote, words)
+                         rest_after_head, statements, strip_heredocs, tokens,
+                         unquote, words)
 
 CHECK = "KL-SWITCH"
 
@@ -164,7 +164,12 @@ def run(payload, cfg):
         return hit
     # A Claude Code settings file holds the entries that register this pack.
     # `switch_settings` owns that half: the same act, one file over.
-    return switch_settings.shell_write_hit(cmd, flat, base, payload, cfg)
+    hit = switch_settings.shell_write_hit(cmd, flat, base, payload, cfg)
+    if hit:
+        return hit
+    # The same acts written into a script file the call runs, judged by a
+    # narrower rule: `switch_scripts` says why.
+    return switch_scripts.script_hit(payload, cfg)
 
 
 def _collapse(text):
@@ -402,17 +407,6 @@ def _declares_a_name(payload):
     if after is None:
         return False
     return declarations.adds_only_names(before, after)
-
-
-def _cd_target(stmt, head, cwd):
-    """Where a `cd`/`pushd` statement leaves the shell, or None when it is not
-    one or its operand cannot be resolved with confidence."""
-    if head not in ("cd", "pushd"):
-        return None
-    operand, _offset = positional_span(stmt, 0)
-    if not operand:
-        return None
-    return secretpaths.resolve(operand, cwd)
 
 
 def _shell_write_refusal(candidate, cwd, head):

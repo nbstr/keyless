@@ -68,7 +68,45 @@ def run():
     _overrides(s, e)
     _prose(s, e)
     _messages(s, e)
+    _named_and_not_written(s, e)
     return s
+
+
+# ── a program that carries the path and never opens it for writing (#176) ───
+
+def _heredoc(body):
+    return "python3 - <<'EOF'\n%s\nEOF" % body
+
+
+def _named_and_not_written(s, e):
+    for path in (HOOKS, CONFIG):
+        read = "python3 -c 'import json; print(json.load(open(\"%s\")))'" % path
+        write_ = "python3 -c 'open(\"%s\", \"w\").write(\"x\")'" % path
+        for label, cmd in (
+                ("captured in a variable", "v=$(%s)" % read),
+                ("in backticks", "v=`%s`" % read),
+                ("in command position", "$(%s)" % read),
+                ("captured beside another write", "v=$(%s); echo x > /nowhere/other" % read),
+                ("text put into a source file",
+                 _heredoc("p = 'msg.rs'\ns = open(p).read()\n"
+                          "s = s.replace('a', \'\'\'%s\'\'\')\nopen(p, 'w').write(s)" % path))):
+            s.check("silent, %s: %s" % (label, path), e.drive(cmd).kind, "silent")
+        for label, cmd in (
+                ("a write captured", "v=$(%s)" % write_),
+                ("a write in command position", "$(%s)" % write_),
+                ("a writer named by a substitution", "$(echo tee) %s" % path),
+                ("a write after a string replace",
+                 _heredoc("p = '%s'\ns = open(p).read()\ns = s.replace('a', 'b')\n"
+                          "open(p, 'w').write(s)" % path)),
+                ("a file moved onto it",
+                 _heredoc("import os\nfrom pathlib import Path\n"
+                          "Path('x').replace(os.path.expanduser('%s'))" % path)),
+                ("a file moved onto it through its class",
+                 _heredoc("import os\nfrom pathlib import Path\np = Path('x')\n"
+                          "type(p).replace(p, os.path.expanduser('%s'))" % path))):
+            v = e.drive(cmd)
+            s.check("refused, %s: %s" % (label, path), v.kind, "deny")
+            s.check_in("by KL-SWITCH, %s: %s" % (label, path), "[KL-SWITCH]", v.message)
 
 
 # ── reads: every one of these names a guard file and writes nothing ─────────

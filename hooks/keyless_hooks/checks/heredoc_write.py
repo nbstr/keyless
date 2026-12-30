@@ -65,6 +65,7 @@ modelling what every filter in a pipeline does with its arguments.
 import re
 
 from .. import fingerprint, secretpaths, targets
+from ..cwdwalk import Walk, start_of
 from ..shellview import HEREDOC_OPEN, heredocs, words
 
 CHECK = "KL-HEREDOC"
@@ -132,13 +133,15 @@ def run(payload, cfg):
         return None
 
     worst = None
+    walk = None
     for doc in heredocs(cmd):
         if not doc.body.strip():
             continue
         findings = fingerprint.scan(doc.body, limit=8)
         if not findings:
             continue
-        verdict = _judge(doc, findings, payload, cfg)
+        walk = walk or Walk(cmd, start_of(payload))
+        verdict = _judge(doc, findings, walk.at(doc.spans[0][0] - 1), cfg)
         if verdict is None:
             continue
         # A deny outranks a warn, so a command holding both is refused. The first
@@ -151,7 +154,7 @@ def run(payload, cfg):
     return worst
 
 
-def _judge(doc, findings, payload, cfg):
+def _judge(doc, findings, cwds, cfg):
     shapes = sorted(set(f.kind for f in findings))
     target = _destination(doc.opener)
     if not target:
@@ -161,10 +164,12 @@ def _judge(doc, findings, payload, cfg):
     if not targets.rewritable(target) and not any(
             fingerprint.is_vendor(f.kind) for f in findings):
         return ("warn", _opaque_message(target, shapes), detail)
-    allowed = secretpaths.is_allowed(target, payload.cwd, cfg)
-    if allowed is not None:
-        detail["allowed_by"] = allowed
-        return ("warn", _allowed_message(target, shapes, allowed), detail)
+    # Allowed from EVERY directory the write may run in. After `cd X; …` one of
+    # them is where the call started, and an exemption for X says nothing of it.
+    exempt = [secretpaths.is_allowed(target, cwd, cfg) for cwd in cwds]
+    if None not in exempt:
+        detail["allowed_by"] = exempt[0]
+        return ("warn", _allowed_message(target, shapes, exempt[0]), detail)
     return ("deny", _deny_message(target, shapes), detail)
 
 

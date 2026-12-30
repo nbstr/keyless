@@ -44,7 +44,7 @@ import tempfile
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
-from harness import Suite, bash, drive  # noqa: E402
+from harness import (CPU_CEILING_S, HookCpu, Suite, bash, drive)  # noqa: E402
 
 IN = "infis" + "ical"
 RUNNER = IN + " run -- env"
@@ -137,6 +137,7 @@ def run():
         _silent(s, root)
         _oversize(s, root)
         _written_in_the_same_call(s, root)
+        _many_scripts(s, root)
         _precision(s, root)
         _behind_other_scripts(s, root)
     finally:
@@ -255,6 +256,30 @@ def _precision(s, root):
     msg = _message("proj/bin/bypass.sh", root)
     s.check_in("precision: `command <verb>` bypasses the function and is still refused",
                "[KL-VAULT]", msg)
+
+
+def _many_scripts(s, root):
+    """A runner behind five hundred scripts is refused, before the hook's timeout."""
+    names = []
+    for i in range(500):
+        names.append(_put(root, "many/s%d.sh" % i, "echo %d\n" % i))
+    with HookCpu() as cpu:
+        kind = _kind("; ".join("bash " + n for n in names + [os.path.join(root, "x.sh")]),
+                     root)
+    s.check("a runner behind five hundred scripts", kind, "deny")
+    s.check("and in time", cpu.spent < CPU_CEILING_S, True)
+    # The clock above cannot tell a slow machine from a square, so count: the
+    # statements are read once, however many scripts they run.
+    from keyless_hooks import scripts
+    reads = []
+    real = scripts._Writers._names
+    scripts._Writers._names = lambda w: reads.append(1) or real(w)
+    try:
+        scripts.scripts_in("; ".join("bash " + n for n in names[:50]), root,
+                           scripts.Reading())
+    finally:
+        scripts._Writers._names = real
+    s.check("the statements are read once for fifty scripts", len(reads), 1)
 
 
 def _written_in_the_same_call(s, root):

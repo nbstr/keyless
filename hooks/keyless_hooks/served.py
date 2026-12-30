@@ -112,11 +112,16 @@ def _socket_path(daemon_settings):
 
 
 def _ask_daemon(socket_path):
-    """The names `Op::Names` answers with, or `None` on any failure.
+    """The names `Op::Names` answers with, or `None` on any failure."""
+    return _names_in(_query(socket_path))
+
+
+def _query(socket_path):
+    """The daemon's reply to `Op::Names` as decoded, or `None` when there is none.
 
     Never raises. An absent socket, a refused connection, a daemon that never
     answers within the deadline, or a malformed reply all come back the same
-    way: `None`. There is no path here that returns a name the daemon did not
+    way: `None`. There is no path here that makes up a name the daemon did not
     actually send, and no path that reads a value — the request carries none
     and `Reply::Info` has no field that could hold one.
     """
@@ -147,7 +152,11 @@ def _ask_daemon(socket_path):
         reply = json.loads(line)
     except (OSError, ValueError, UnicodeDecodeError):
         return None
-    if not isinstance(reply, dict) or reply.get("status") != "info":
+    return reply if isinstance(reply, dict) else None
+
+
+def _names_in(reply):
+    if reply is None or reply.get("status") != "info":
         return None
     # `keylessd` writes no `names` field at all when it serves no name
     # (`Reply::encode` skips an empty list), so an absent field is the empty
@@ -163,16 +172,20 @@ class Served(object):
 
     `names` is names only, never a value or a coordinate — the same boundary
     [`crate::store::catalogue`] holds on the daemon's own side. `complete` is
-    false only when a daemon that IS in play did not answer in time, which is
-    the one case where an absent name means "not yet known" rather than
-    "not servable".
+    false only when a daemon that IS in play did not say, which is the one case
+    where an absent name means "not yet known" rather than "not servable".
+    `denied` tells the two ways of not saying apart: the daemon answered that it
+    will not tell this guard, rather than not at all. An interpreter is a caller
+    `keylessd` does not serve, and this guard runs in one. Tracked:
+    nbstr/keyless#79.
     """
 
-    __slots__ = ("names", "complete")
+    __slots__ = ("names", "complete", "denied")
 
-    def __init__(self, names, complete):
+    def __init__(self, names, complete, denied=False):
         self.names = names
         self.complete = complete
+        self.denied = denied
 
 
 def served():
@@ -180,9 +193,11 @@ def served():
     declared, daemon_settings = _load_config()
     if daemon_settings is None:
         return Served(declared, complete=True)
-    daemon_names = _ask_daemon(_socket_path(daemon_settings))
+    reply = _query(_socket_path(daemon_settings))
+    daemon_names = _names_in(reply)
     if daemon_names is None:
-        return Served(declared, complete=False)
+        return Served(declared, complete=False,
+                      denied=reply is not None and reply.get("status") == "denied")
     return Served(declared | daemon_names, complete=True)
 
 
@@ -205,6 +220,9 @@ def advice_lines(names, served_result):
     are different sentences.
     """
     lines = []
+    silence = ("the daemon refused to tell this guard what it serves"
+               if getattr(served_result, "denied", False)
+               else "the daemon did not answer in time")
     for name in names:
         verdict = classify(name, served_result)
         if verdict == SERVABLE:
@@ -220,7 +238,8 @@ def advice_lines(names, served_result):
                 "is the wrong tool for it." % name)
         else:
             lines.append(
-                "%s — the daemon did not answer in time, so keyless "
+                "%s — %s, so keyless "
                 "cannot say whether this name is servable. `keyless run -s "
-                "%s` will say so directly; this refusal does not." % (name, name))
+                "%s` will say so directly; this refusal does not."
+                % (name, silence, name))
     return lines

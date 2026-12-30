@@ -25,6 +25,7 @@ import test_contract_file_read  # noqa: E402
 import test_contract_heredoc  # noqa: E402
 import test_contract_vault  # noqa: E402
 import test_contract_write  # noqa: E402
+import test_cwd_walk  # noqa: E402
 import test_daemon_advice  # noqa: E402
 import test_failopen  # noqa: E402
 import test_false_positive_assign  # noqa: E402
@@ -40,11 +41,15 @@ import test_latency  # noqa: E402
 import test_mutate  # noqa: E402
 import test_mutate_ledger  # noqa: E402
 import test_no_value_reaches_a_transcript  # noqa: E402
+import test_not_a_path  # noqa: E402
 import test_piped_shell  # noqa: E402
 import test_paths  # noqa: E402
 import test_publication  # noqa: E402
+import test_run_config  # noqa: E402
 import test_script_indirection  # noqa: E402
+import test_script_reads  # noqa: E402
 import test_sealed_run  # noqa: E402
+import test_seen_evidence  # noqa: E402
 import test_shell_grammar  # noqa: E402
 import test_switch  # noqa: E402
 import test_switch_declarations  # noqa: E402
@@ -89,6 +94,11 @@ MIN_CHECKS = {
     "test_foreign_commands": 90,
     "test_guard_grammar": 100,
     "test_adversarial": 60,
+    "test_cwd_walk": 50,
+    "test_not_a_path": 85,
+    "test_run_config": 60,
+    "test_script_reads": 80,
+    "test_seen_evidence": 15,
     "test_daemon_advice": 15,
     "test_install": 8,
     "test_latency": 4,
@@ -133,6 +143,8 @@ def main():
               test_no_value_reaches_a_transcript, test_script_indirection,
               test_sealed_run, test_piped_shell,
               test_act_not_word, test_paths, test_clobber,
+              test_cwd_walk, test_not_a_path, test_script_reads,
+              test_run_config, test_seen_evidence,
               test_latency.CONTROLS]
     if not fast:
         layers.append(test_latency)

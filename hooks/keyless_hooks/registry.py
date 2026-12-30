@@ -28,8 +28,8 @@ def _table():
     # engine from loading the others: the import cost is paid once per process
     # either way, and the failure mode differs.
     from .checks import (clobber, dest_write, env_dump, file_read, heredoc_write,
-                         literal_write, shell_assign, switch, vault_cli,
-                         vendor_runner)
+                         literal_write, run_config, shell_assign, switch,
+                         vault_cli, vendor_runner)
 
     return [
         # id                event          tier      handler
@@ -119,6 +119,10 @@ def _table():
         # operator promoting the check from its rows would be unable to tell
         # apart from "nothing happened since".
         ("KL-SWITCH", "PreToolUse", BLOCK,   switch.run),
+        # BLOCK rather than OBSERVE: the act hands a store's values to a program
+        # the caller named, and a recorded one has already happened. It meets
+        # only a `keyless run` whose own command picks the config.
+        ("KL-CONFIG", "PreToolUse", BLOCK,   run_config.run),
         ("KL-SEEN",   "PostToolUse", WARN,   literal_write.run_post),
     ]
 
