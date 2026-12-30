@@ -1,7 +1,7 @@
 use std::io::Write;
 use std::sync::atomic::Ordering;
 use std::sync::{Arc, Condvar, Mutex, PoisonError};
-use std::time::{Duration, Instant};
+use std::time::Duration;
 
 use super::{Flight, Never, Refresher, Resolver};
 
@@ -106,7 +106,7 @@ impl Resolver {
             return Some(Arc::clone(flight));
         }
         if let Some(since) = shared.silent_since.get(name)
-            && since.elapsed() < REFRESH_RETRY_FLOOR
+            && self.clock.since(*since) < REFRESH_RETRY_FLOOR
         {
             return None;
         }
@@ -127,7 +127,7 @@ impl Resolver {
 
     /// One refresh worker: take a name, refresh it, and sweep between names.
     fn refresh_loop(&self) {
-        let mut last_sweep = Instant::now();
+        let mut last_sweep = self.clock.now();
         while !self.stop.load(Ordering::Relaxed) {
             let next = {
                 let mut shared = self.lock();
@@ -166,9 +166,9 @@ impl Resolver {
                     self.lock().queued.remove(&name);
                 }
                 None => {
-                    if last_sweep.elapsed() >= SWEEP_INTERVAL {
+                    if self.clock.since(last_sweep) >= SWEEP_INTERVAL {
                         self.sweep();
-                        last_sweep = Instant::now();
+                        last_sweep = self.clock.now();
                     }
                 }
             }
@@ -182,9 +182,9 @@ impl Resolver {
         let mut shared = self.lock();
         shared
             .cache
-            .retain(|_, cached| cached.at.elapsed() < horizon);
+            .retain(|_, cached| self.clock.since(cached.at) < horizon);
         shared
             .silent_since
-            .retain(|_, since| since.elapsed() < REFRESH_RETRY_FLOOR);
+            .retain(|_, since| self.clock.since(*since) < REFRESH_RETRY_FLOOR);
     }
 }

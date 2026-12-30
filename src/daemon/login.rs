@@ -974,6 +974,8 @@ pub fn establish(
                 generations.root().display()
             )
         })?;
+    // Given up on every way out below that does not publish it.
+    let _building = generations.building(&name);
 
     let mut login = extra;
     // A second [`Secret`] rather than a borrow of the caller's, so the token is

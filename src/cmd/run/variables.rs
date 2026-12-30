@@ -30,9 +30,9 @@ use crate::NAME;
 /// Programs whose argument is itself a program, so a `$VAR` inside it is
 /// expanded by the CHILD and is correct.
 ///
-/// `sh -c 'psql "$DATABASE_URL"'` is the sanctioned form and must never be
-/// warned about, which is the whole reason this list exists. Anything not on it
-/// receives its arguments already expanded, by the shell that typed them.
+/// `sh -c 'printf "%s" "$TOKEN" | docker login --password-stdin'` works and
+/// must never be warned about, which is the whole reason this list exists.
+/// Anything not on it receives its arguments already expanded, by the shell that typed them.
 const EXPANDS_ITS_OWN_ARGUMENTS: [&str; 12] = [
     "sh", "bash", "zsh", "dash", "ksh", "fish", "env", "eval", "ssh", "docker", "make", "just",
 ];
@@ -54,8 +54,10 @@ const EXPANDS_ITS_OWN_ARGUMENTS: [&str; 12] = [
 ///
 /// The second is visible from inside this process: the argument arrives holding
 /// `$TOKEN` verbatim, and `curl` does not expand anything. So it is reported,
-/// with the corrected line, instead of living in a document somebody has to have
-/// read first.
+/// with forms that work, instead of living in a document somebody has to have
+/// read first. None of them expands the value into the program's arguments:
+/// argv is readable by every process on the machine, so a child shell that did
+/// that would trade a request that fails for a credential that leaks.
 ///
 /// **The first is NOT visible and that is stated rather than papered over.** By
 /// the time this process starts, the calling shell has already replaced it with
@@ -85,11 +87,22 @@ pub(super) fn quoting_warnings(
             let text = argument.to_string_lossy();
             text.contains(&needle) || text.contains(&braced)
         }) {
+            let curl = if head == "curl" {
+                format!(
+                    "; or, with curl 8.3 or later and no shell, `--variable %{variable} \
+                     --expand-header '…{{{{{variable}}}}}…'`"
+                )
+            } else {
+                String::new()
+            };
             warnings.push(format!(
                 "`{needle}` reached `{head}` unexpanded — it is a literal, not the \
-                 credential. `{head}` does not expand variables; only a shell does, \
-                 and the variable is set in the CHILD. Wrap the command: \
-                 `-- sh -c '{head} … {needle} …'`, with the body in SINGLE quotes"
+                 credential. `{head}` does not expand variables, and a shell that did \
+                 would put the value in its arguments, which `ps` shows to every process. \
+                 Keep it in the environment: bind the variable `{head}` reads itself, \
+                 `-s ITS_VARIABLE=<name>`, and pass nothing; or, when it reads a \
+                 credential on stdin, \
+                 `-- sh -c 'printf \"%s\" \"{needle}\" | {head} <its stdin flag>'`{curl}"
             ));
         }
     }

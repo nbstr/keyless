@@ -73,7 +73,7 @@ use std::sync::{Arc, mpsc};
 
 use nix::unistd::Pid;
 
-use crate::audit::{AuditLog, Event};
+use crate::audit::{AuditLog, Event, Failure};
 use crate::error::RunError;
 use crate::mask::Masker;
 use crate::store::Registry;
@@ -296,6 +296,7 @@ pub fn run_with(
         mut injected_names,
         mut unresolved,
         reasons,
+        mut failures,
         identities,
         mut refusals,
         withheld,
@@ -337,7 +338,7 @@ pub fn run_with(
         refusals.extend(withheld);
     }
     if !refusals.is_empty() {
-        return Ok(refuse(&request, &refusals, &masker, notes));
+        return Ok(refuse(&request, &refusals, failures, &masker, notes));
     }
 
     if state == State::Degraded {
@@ -417,7 +418,8 @@ pub fn run_with(
                     )
                 })
                 .collect();
-            return Ok(refuse(&request, &refusals, &masker, notes));
+            failures.extend(refused_by_the_kernel(&injected_names, &source));
+            return Ok(refuse(&request, &refusals, failures, &masker, notes));
         }
         Err(source) if state == State::Injected && caused_by_the_environment(&source) => {
             let _ = writeln!(
@@ -427,6 +429,7 @@ pub fn run_with(
                 State::Degraded
             );
             state = State::Degraded;
+            failures.extend(refused_by_the_kernel(&injected_names, &source));
             unresolved.append(&mut injected_names);
             let mut retry = assemble(program, args, &[], &mut plan, notes);
             if !matches!(plan, StdioPlan::Pty(_)) {
@@ -507,6 +510,7 @@ pub fn run_with(
     if let Some(log) = request.audit {
         let event = Event::new("run", state, injected_names.clone(), request.argv, &masker)
             .with_unresolved(unresolved.clone())
+            .with_failures(failures, &masker)
             .with_identities(identities.clone())
             .with_sealed(sealed)
             .with_exit_code(exit_code);
@@ -524,6 +528,20 @@ pub fn run_with(
     })
 }
 
+/// What the audit row says of every name the child could not be started with.
+fn refused_by_the_kernel<'a>(
+    names: &'a [String],
+    source: &'a std::io::Error,
+) -> impl Iterator<Item = Failure> + 'a {
+    names.iter().map(move |name| {
+        Failure::new(
+            name,
+            "environment",
+            &format!("the child could not be started with it in its environment ({source})"),
+        )
+    })
+}
+
 /// End a run whose request a store declined, without starting its child.
 ///
 /// Every name is reported unresolved, the ones that did resolve included:
@@ -531,6 +549,7 @@ pub fn run_with(
 fn refuse(
     request: &RunRequest<'_>,
     refusals: &[String],
+    failures: Vec<Failure>,
     masker: &Masker,
     notes: &mut dyn Write,
 ) -> Outcome {
@@ -554,6 +573,7 @@ fn refuse(
     if let Some(log) = request.audit {
         let event = Event::new("run", state, Vec::new(), request.argv, masker)
             .with_unresolved(unresolved.clone())
+            .with_failures(failures, masker)
             .with_exit_code(EXIT_REFUSED);
         if let Err(error) = log.append(&event) {
             let _ = writeln!(notes, "{NAME}: warning: {error}");

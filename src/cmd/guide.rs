@@ -23,7 +23,7 @@
 //!   names the working command in the same breath.
 //! - "quote the body and keep it inside `sh -c`" is half a runtime warning: an
 //!   unexpanded `$NAME` handed to a program that is not a shell is reported by
-//!   `run` itself, at the moment it happens, naming the corrected line.
+//!   `run` itself, at the moment it happens, naming forms that work.
 //!
 //! What is left is the half no design can remove: a DEGRADED `run`, whose store
 //! could not answer, is INDISTINGUISHABLE from a successful one by exit code,
