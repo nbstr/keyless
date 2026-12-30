@@ -30,7 +30,7 @@ pub const WITHHELD: &str = "(withheld: does not look like a name)";
 
 /// What a caller is told about it, in place of any sentence that would quote
 /// it or offer names close to it.
-pub const WITHHELD_ADVICE: &str = "`-s` takes the NAME of a secret, and what was given does not \
+pub const WITHHELD_ADVICE: &str = "The NAME of a secret goes here, and what was given does not \
      look like one, so it is not shown. If it was the value itself, it is in this shell's \
      history: replace it";
 
@@ -143,6 +143,21 @@ pub fn hidden_in(spec: &str) -> Vec<Secret> {
         .flat_map(spellings)
         .map(Secret::new)
         .collect()
+}
+
+/// How an audit row names what a verb was given, and the masker for the rest of
+/// that row: the verb's own command line repeats the text.
+///
+/// `known` is that the text is a name whatever it looks like, because it is
+/// declared or was just written. Then it is recorded as it is.
+#[must_use]
+pub fn for_row(name: &str, known: bool) -> (String, Masker) {
+    if known {
+        return (name.to_owned(), Masker::new());
+    }
+    let hidden = hidden_in(name);
+    let masker = Masker::from_secrets(hidden.iter().map(|text| ("withheld", text)));
+    (shown_request(name), masker)
 }
 
 /// The spellings a message can carry `name` in: as typed, and as the catalogue

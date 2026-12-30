@@ -48,6 +48,7 @@ use zeroize::Zeroize;
 use crate::config::SecretRoute;
 use crate::random;
 use crate::secret::Secret;
+use crate::shown::{WITHHELD_ADVICE, reads_like_a_name, shown_request};
 use crate::store::manage::{Manage, ManageError};
 
 /// The longest value `put` will read from stdin.
@@ -62,6 +63,27 @@ pub struct Written {
     pub exit_code: i32,
 }
 
+/// The name a value goes under.
+#[derive(Debug, Clone, Copy)]
+pub struct Target<'a> {
+    /// The name, as it was typed.
+    pub name: &'a str,
+    /// Whether the config declares it, which makes it a name whatever it looks
+    /// like; see [`crate::shown`].
+    pub declared: bool,
+}
+
+impl Target<'_> {
+    /// The name as it may be printed before anything is stored under it.
+    fn shown(&self) -> String {
+        if self.declared {
+            self.name.to_owned()
+        } else {
+            shown_request(self.name)
+        }
+    }
+}
+
 /// Generate a value and store it. Never prints it.
 ///
 /// # Errors
@@ -70,7 +92,7 @@ pub struct Written {
 /// `notes` and in the exit code.
 pub fn new(
     manager: &dyn Manage,
-    name: &str,
+    target: Target<'_>,
     route: &SecretRoute,
     length: usize,
     out: &mut dyn Write,
@@ -90,7 +112,7 @@ pub fn new(
             return Ok(Written { exit_code: code });
         }
     };
-    store(manager, name, route, &value, out, notes)
+    store(manager, target, route, &value, out, notes)
 }
 
 /// Read a value from `input` and store it. Never echoes it.
@@ -104,7 +126,7 @@ pub fn new(
 /// Fails only when `out` cannot be written.
 pub fn put(
     manager: &dyn Manage,
-    name: &str,
+    target: Target<'_>,
     route: &SecretRoute,
     input: &mut dyn Read,
     interactive: bool,
@@ -115,7 +137,12 @@ pub fn put(
         // The prompt goes to stderr, not to `out`: stdout is where a caller
         // redirects a machine-readable result, and a prompt in that stream would
         // land in a file.
-        write!(notes, "{}: value for {name} (not echoed): ", crate::NAME)?;
+        write!(
+            notes,
+            "{}: value for {} (not echoed): ",
+            crate::NAME,
+            target.shown()
+        )?;
         notes.flush()?;
     }
 
@@ -134,33 +161,39 @@ pub fn put(
         writeln!(notes)?;
     }
 
-    store(manager, name, route, &value, out, notes)
+    store(manager, target, route, &value, out, notes)
 }
 
 /// The half both verbs share: hand the value to the manager and report.
 fn store(
     manager: &dyn Manage,
-    name: &str,
+    target: Target<'_>,
     route: &SecretRoute,
     value: &Secret,
     out: &mut dyn Write,
     notes: &mut dyn Write,
 ) -> io::Result<Written> {
-    match manager.store(name, route, value) {
+    match manager.store(target.name, route, value) {
         Ok(stored) => {
             // The one line printed on success. It names the destination and the
             // identity that wrote it, and it is the whole output — there is
             // nothing here that could carry the value.
             writeln!(
                 out,
-                "stored\t{name}\t{}\t{}",
+                "stored\t{}\t{}\t{}",
+                target.name,
                 stored.location,
                 manager.identity()
             )?;
             Ok(Written { exit_code: 0 })
         }
         Err(error) => {
-            writeln!(notes, "{}: {error}", crate::NAME)?;
+            // A store quotes the name it was given.
+            if target.declared || reads_like_a_name(target.name) {
+                writeln!(notes, "{}: {error}", crate::NAME)?;
+            } else {
+                writeln!(notes, "{}: not stored. {WITHHELD_ADVICE}", crate::NAME)?;
+            }
             Ok(Written {
                 exit_code: error.exit_code(),
             })
@@ -237,11 +270,16 @@ pub fn read_value(input: &mut dyn Read, interactive: bool) -> Result<Secret, Man
 
 #[cfg(test)]
 mod tests {
-    use super::{MAX_INPUT_BYTES, new, put, read_value};
+    use super::{MAX_INPUT_BYTES, Target, new, put, read_value};
     use crate::config::SecretRoute;
     use crate::secret::Secret;
     use crate::store::manage::{Manage, ManageError, Stored};
     use std::sync::Mutex;
+
+    const DECOY: Target<'static> = Target {
+        name: "DECOY",
+        declared: false,
+    };
 
     /// A manager that records what it was handed, so a test can check the value
     /// arrived whole without printing it.
@@ -311,7 +349,7 @@ mod tests {
         let mut notes: Vec<u8> = Vec::new();
         let written = put(
             &recorder,
-            "DECOY",
+            DECOY,
             &route(),
             &mut source,
             interactive,
@@ -450,7 +488,7 @@ mod tests {
         let mut out: Vec<u8> = Vec::new();
         let mut notes: Vec<u8> = Vec::new();
         let written =
-            new(&recorder, "DECOY", &route(), 32, &mut out, &mut notes).expect("writing to a Vec");
+            new(&recorder, DECOY, &route(), 32, &mut out, &mut notes).expect("writing to a Vec");
 
         assert_eq!(written.exit_code, 0);
         let (name, length, value) = recorder.last().expect("something must have been stored");
@@ -478,7 +516,7 @@ mod tests {
         let mut out: Vec<u8> = Vec::new();
         let mut notes: Vec<u8> = Vec::new();
         let written =
-            new(&recorder, "DECOY", &route(), 4, &mut out, &mut notes).expect("writing to a Vec");
+            new(&recorder, DECOY, &route(), 4, &mut out, &mut notes).expect("writing to a Vec");
         assert_eq!(written.exit_code, 65);
         assert!(recorder.last().is_none(), "a 4-character value was stored");
         assert!(String::from_utf8_lossy(&notes).contains("characters"));
@@ -489,7 +527,7 @@ mod tests {
         let mut out: Vec<u8> = Vec::new();
         let mut notes: Vec<u8> = Vec::new();
         let written =
-            new(&Refuses, "DECOY", &route(), 32, &mut out, &mut notes).expect("writing to a Vec");
+            new(&Refuses, DECOY, &route(), 32, &mut out, &mut notes).expect("writing to a Vec");
         // EX_CONFIG: nothing was attempted and a file needs editing.
         assert_eq!(written.exit_code, 78);
         assert!(out.is_empty(), "a refusal printed a success line");

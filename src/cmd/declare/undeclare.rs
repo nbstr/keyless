@@ -4,6 +4,7 @@ use std::io::{self, Write};
 use std::path::Path;
 
 use crate::NAME;
+use crate::shown::shown_request;
 
 use super::change::render;
 use super::name::name_problem;
@@ -34,8 +35,9 @@ pub fn undeclare(
     let Some(old) = document.remove(name) else {
         writeln!(
             notes,
-            "{NAME}: `{name}` is not declared in {}, so there is nothing to remove. `{NAME} items` \
+            "{NAME}: `{}` is not declared in {}, so there is nothing to remove. `{NAME} items` \
              lists what is.",
+            shown_request(name),
             opened.target.display()
         )?;
         return Ok(Outcome::refused(EXIT_DATA, "refused-absent"));

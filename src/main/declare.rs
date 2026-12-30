@@ -6,6 +6,7 @@ use keyless::audit::AuditLog;
 use keyless::cmd::declare::{DeclareRequest, Outcome, declare, undeclare};
 use keyless::config::Config;
 use keyless::paths::Paths;
+use keyless::shown::for_row;
 use keyless::store::{self, Invocation};
 use keyless::{NAME, State};
 
@@ -67,11 +68,13 @@ fn finish(verb: &str, name: &str, outcome: io::Result<Outcome>, paths: &Paths) -
         outcome.was.as_deref().unwrap_or("-"),
         outcome.now.as_deref().unwrap_or("-")
     );
-    let masker = keyless::mask::Masker::new();
+    // Declared before or after, it is a name whatever it looks like.
+    let known = outcome.exit_code == 0 || outcome.was.is_some();
+    let (recorded, masker) = for_row(name, known);
     let event = keyless::audit::Event::new(
         verb,
         state,
-        vec![name.to_owned()],
+        vec![recorded],
         &std::env::args().collect::<Vec<_>>(),
         &masker,
     )
