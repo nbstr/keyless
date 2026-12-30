@@ -1,9 +1,14 @@
 //! Statements: where a shell begins reading a new command.
 
 use super::arithmetic::arithmetic_end;
-use super::head_walk::head_walk;
+use std::collections::HashSet;
+
+use super::argv_exec::command_starts;
+use super::head_walk::{Reading, head_walk, head_walk_at};
 use super::heredoc::{strip_heredocs, stripped};
+use super::languages::is_foreign;
 use super::lookarounds::keyword_cuts;
+use super::patterns::is_wrapper_arg;
 use super::text::{Chars, py_strip, sub};
 
 /// One flag per byte of `text`: inside arithmetic, delimiters included. None of
@@ -62,6 +67,11 @@ pub fn separator_positions(view: &str) -> Vec<usize> {
             i += 1;
             continue;
         }
+        if t.is(i, '|') && i > 0 && t.is(i - 1, '>') {
+            // `>|` is one redirect, and what follows it is a file.
+            i += 1;
+            continue;
+        }
         if t.is_in(i, ";\n&|(){}") {
             let mut j = i + 1;
             // Absorb a two-character operator so the position lands past it.
@@ -80,6 +90,27 @@ pub fn separator_positions(view: &str) -> Vec<usize> {
     pos.sort_unstable();
     pos.dedup();
     pos
+}
+
+/// The code-point index past a `!` that negates the command starting at
+/// `start`, or `start` when there is none. The caller asks again, so `! ! cmd`
+/// is `cmd`.
+///
+/// `! cmd` runs `cmd` and turns its exit code round, so the statement is `cmd`,
+/// and every reader of its first word is right without knowing `!` exists. Only
+/// a `!` that is a word of its own where a statement begins is the negation:
+/// `!foo` is a history reference and `!(x)` a glob. `[[ a && ! -f F ]]` is cut
+/// at its `&&`, and its `!` negates a test; no command starts with a dash, which
+/// tells the two apart.
+fn past_negation(t: &Chars<'_>, start: usize, end: usize) -> usize {
+    let mut at = start + 1;
+    if !t.is(start, '!') || (at < end && !t.is_space(at)) {
+        return start;
+    }
+    while at < end && t.is_space(at) {
+        at += 1;
+    }
+    if at < end && t.is(at, '-') { start } else { at }
 }
 
 /// Byte spans of each statement in the RAW command.
@@ -106,7 +137,11 @@ pub fn statement_spans(cmd: &str) -> Vec<(usize, usize)> {
                 start += 1;
                 continue;
             }
-            break;
+            let past = past_negation(&t, start, end);
+            if past == start {
+                break;
+            }
+            start = past;
         }
         // And off the back, but only a closer with no opener of its own inside
         // the slice, so `$(env)` yields `env` while `cat ${F}` keeps its brace.
@@ -142,19 +177,104 @@ pub fn statement_spans(cmd: &str) -> Vec<(usize, usize)> {
 /// second becomes the statement `op read …`, a suffix of the first, so every
 /// check that walks statements judges it with no check having to know
 /// readings exist.
+///
+/// So does `perl -e 'exec @ARGV' op read …`: the script runs the words after
+/// it, and they are the statement `op read …` ([`super::argv_exec`]). That
+/// command is read by the same rules again, however many such scripts are
+/// stacked. One in the middle of a stack ends where its command begins,
+/// because the command is a statement already: spelling the rest of the line
+/// once per level would make every check quadratic in the depth.
 fn alternate_spans(cmd: &str, start: usize, end: usize) -> Vec<(usize, usize)> {
     let text = strip_heredocs(sub(cmd, start, end));
-    let readings = head_walk(&text).readings;
-    let primary = readings
-        .first()
-        .and_then(|r| r.head.as_ref())
-        .map(|h| h.start);
+    let walk = head_walk(&text);
+    let runners = text.contains("argv") || text.contains("ARGV");
+    let toks: Vec<&str> = if runners {
+        walk.spans.iter().map(|&(a, b)| sub(&text, a, b)).collect()
+    } else {
+        Vec::new()
+    };
     let mut out = Vec::new();
-    for head in readings.iter().skip(1).filter_map(|r| r.head.as_ref()) {
-        let span = (start + head.start, end);
-        if Some(head.start) != primary && !out.contains(&span) {
-            out.push(span);
+    let mut seen: HashSet<usize> = HashSet::new();
+    let mut pending = vec![walk];
+    while let Some(walk) = pending.pop() {
+        let primary = walk
+            .readings
+            .first()
+            .and_then(|r| r.head.as_ref())
+            .map(|h| h.start);
+        for r in &walk.readings {
+            if let Some(head) = &r.head
+                && Some(head.start) != primary
+                && seen.insert(head.start)
+            {
+                out.push((start + head.start, end));
+            }
+            if !runners {
+                continue;
+            }
+            for k in argv_commands(&walk.spans, &toks, r) {
+                let Some(&(at, _)) = walk.spans.get(k) else {
+                    continue;
+                };
+                if !seen.insert(at) {
+                    continue;
+                }
+                let inner = head_walk_at(&text, k, walk.spans.clone());
+                let nested: Vec<usize> = inner
+                    .readings
+                    .iter()
+                    .flat_map(|x| argv_commands(&walk.spans, &toks, x))
+                    .collect();
+                let stop = match nested.iter().min() {
+                    Some(&j) => j
+                        .checked_sub(1)
+                        .and_then(|j| walk.spans.get(j))
+                        .map_or(end, |&(_, b)| start + b),
+                    None => end,
+                };
+                out.push((start + at, stop));
+                if !nested.is_empty() || inner.readings.len() > 1 {
+                    pending.push(inner);
+                }
+            }
         }
+    }
+    out.sort_unstable();
+    out
+}
+
+/// Word indexes where a command that an interpreter's inline script runs from
+/// its own arguments may begin. A number is a script's own argument, the
+/// seconds of `alarm shift`, and never a command.
+fn argv_commands(spans: &[(usize, usize)], toks: &[&str], reading: &Reading) -> Vec<usize> {
+    let Some(head) = &reading.head else {
+        return Vec::new();
+    };
+    if !is_foreign(&head.name) {
+        return Vec::new();
+    }
+    let first = spans.partition_point(|&s| s < (head.end, head.end));
+    let rest = toks.get(first..).unwrap_or(&[]);
+    command_starts(&head.name, rest)
+        .into_iter()
+        .map(|k| first + k)
+        .filter(|&k| !toks.get(k).is_some_and(|t| is_wrapper_arg(t)))
+        .collect()
+}
+
+/// For each of `spans`, the index of the last statement written before the one
+/// it belongs to, or `None`. Other readings of a statement lie inside it, so
+/// the one before a pipe is not always the one before in the list.
+pub fn statements_before(spans: &[(usize, usize)]) -> Vec<Option<usize>> {
+    let mut out = Vec::with_capacity(spans.len());
+    let mut outer = 0usize;
+    let mut past: Option<usize> = None;
+    for (k, &(start, end)) in spans.iter().enumerate() {
+        if past.is_none_or(|p| start >= p) {
+            outer = k;
+            past = Some(end);
+        }
+        out.push(outer.checked_sub(1));
     }
     out
 }

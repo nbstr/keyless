@@ -2,7 +2,7 @@
 
 // The daemon is macOS-only (`src/lib.rs`), so this whole file is. On any other
 // platform the crate below compiles to nothing and the binary reports 0 tests —
-// ABSENT rather than ignored, which is why CI's `ignored == 15` assertion is
+// ABSENT rather than ignored, which is why the gate's `ignored == 15` assertion is
 // unchanged and still means "the Proton live suite, and nothing else".
 #![cfg(any(target_os = "macos", keyless_force_xnu))]
 
@@ -20,6 +20,9 @@ use support::{
     DECOY_VALUE, client_config, daemon_config, policy_allowing_self, scratch, start_daemon,
     witness, write_secrets,
 };
+
+/// A second value for `DECOY`, of a different length from [`DECOY_VALUE`].
+const OF_ANOTHER_LENGTH: &str = "decoy-Lg77-a-value-of-quite-another-length-0909";
 
 /// `doctor --probe` against a client config naming `names`, each pinned to a
 /// local backend the daemon suppresses — the shape a config carries after the
@@ -96,7 +99,10 @@ fn a_name_run_resolves_through_the_daemon_is_proven_by_the_probe() {
     // points at a row that reads `off` and asks nothing, while the run — whose
     // registry dropped the pin — is served by the daemon.
     let dir = scratch("daemon-probe-proven");
-    let config = daemon_config(&dir);
+    let mut config = daemon_config(&dir);
+    // Apart from the log the report reads, so the rows a daemon writes while it
+    // answers are not a difference between the two reports compared below.
+    config.audit = dir.join("daemon-audit.jsonl").into();
     write_secrets(&config.stores.file.path, &[("DECOY", DECOY_VALUE)]);
     let running = start_daemon(&config, policy_allowing_self());
 
@@ -134,23 +140,26 @@ fn a_name_run_resolves_through_the_daemon_is_proven_by_the_probe() {
         !report.contains(DECOY_VALUE),
         "the value reached the report"
     );
-    // The socket path is removed first: its name is a random hex hash, so a
-    // digit run in it equals the value's length by chance — `kl35e4…` against
-    // a 35-character decoy failed this assertion with nothing leaked.
-    let length = DECOY_VALUE.len().to_string();
-    let socket = running.socket().display().to_string();
-    let scanned = report.replace(&socket, "<socket>");
-    assert!(
-        report.contains(&socket),
-        "the control: the report names the socket, so removing it removes something"
-    );
-    assert!(
-        !scanned
-            .split(|c: char| !c.is_ascii_digit())
-            .any(|digits| digits == length),
-        "the value's length reached the report:\n{report}"
-    );
     assert_eq!(code, 0, "{report}");
+    drop(running);
+
+    // Nothing ABOUT the value reaches the report either, its length first of
+    // all. Shown by serving a value of another length from the same paths and
+    // requiring the same report. Searching one report for the length's digits
+    // cannot show it: the report prints a temp directory, a process id and a
+    // hashed socket name, and any of them can hold those digits by chance.
+    assert_ne!(
+        OF_ANOTHER_LENGTH.len(),
+        DECOY_VALUE.len(),
+        "the control: two values of one length cannot show a length"
+    );
+    write_secrets(&config.stores.file.path, &[("DECOY", OF_ANOTHER_LENGTH)]);
+    let running = start_daemon(&config, policy_allowing_self());
+    let (other, _) = probed_through_the_daemon(&dir, running.socket(), &["DECOY"]);
+    assert_eq!(
+        report, other,
+        "the report depends on the value it read, so something about the value is in it"
+    );
 
     drop(running);
     let _ = std::fs::remove_dir_all(&dir);

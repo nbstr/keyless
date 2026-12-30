@@ -36,3 +36,15 @@ fn eval_unquotes_once_and_a_shell_hands_over_its_quoted_words() {
     );
     assert!(local_shell_payloads("bash pq.sh '.*'", 2).is_empty());
 }
+
+#[test]
+fn a_local_shell_reads_dollar_quoted_code_decoded() {
+    assert_eq!(
+        local_shell_payloads("eval $'zz rd' 'b c'", 2),
+        vec!["zz rd b c"]
+    );
+    assert_eq!(
+        local_shell_payloads("bash -c $'zz\\nrd'", 2),
+        vec!["zz\nrd"]
+    );
+}

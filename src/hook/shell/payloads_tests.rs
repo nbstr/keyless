@@ -46,3 +46,11 @@ fn a_wrappers_command_string_is_a_payload_whatever_the_head() {
     );
     assert!(interpreter_payloads("su -c 'zz' root", &interps(), 0).is_empty());
 }
+
+#[test]
+fn an_ansi_c_string_is_a_payload_decoded() {
+    assert_eq!(
+        interpreter_payloads("bash -c $'zz rd'", &interps(), 2),
+        vec!["zz rd"]
+    );
+}

@@ -2,13 +2,15 @@
 
 use std::collections::BTreeMap;
 use std::io::{Read, Write};
+use std::os::unix::process::{CommandExt, ExitStatusExt};
 use std::path::{Path, PathBuf};
-use std::process::{Command, Stdio};
-use std::time::{Duration, Instant};
+use std::process::{Command, ExitStatus, Stdio};
+use std::time::Duration;
 
 use serde_json::Value;
 
 use super::corpus::Case;
+use super::limits::{BACKSTOP, CPU_BUDGET_SECS};
 use super::workspace::{CaseDirs, Workspace};
 
 /// The repository's own Python hook entry point.
@@ -49,6 +51,9 @@ pub enum Engine {
     Script(PathBuf, Vec<(String, String)>),
     /// `keyless hook …` with extra environment: the panic-isolation pass.
     KeylessWith(PathBuf, Vec<(String, String)>),
+    /// A control engine ended at its own wall-clock backstop instead of
+    /// [`BACKSTOP`]: the hang control, which must not wait the real one out.
+    ScriptWithin(PathBuf, Vec<(String, String)>, Duration),
 }
 
 impl Engine {
@@ -56,7 +61,9 @@ impl Engine {
         match self {
             Engine::Python => "python3 hooks/keyless_hook.py".into(),
             Engine::Keyless(_) => "keyless hook".into(),
-            Engine::Script(p, env) => format!("python3 {} {env:?}", p.display()),
+            Engine::Script(p, env) | Engine::ScriptWithin(p, env, _) => {
+                format!("python3 {} {env:?}", p.display())
+            }
             Engine::KeylessWith(_, env) => format!("keyless hook {env:?}"),
         }
     }
@@ -73,7 +80,7 @@ impl Engine {
                 c.arg(python_hook());
                 c
             }
-            Engine::Script(script, _) => {
+            Engine::Script(script, _) | Engine::ScriptWithin(script, _, _) => {
                 let mut c = Command::new(python3());
                 c.arg(script);
                 c
@@ -86,8 +93,18 @@ impl Engine {
     /// environment is built, which starts from `env_clear`, so it survives it.
     fn extra_env(&self) -> &[(String, String)] {
         match self {
-            Engine::Script(_, env) | Engine::KeylessWith(_, env) => env,
+            Engine::Script(_, env)
+            | Engine::KeylessWith(_, env)
+            | Engine::ScriptWithin(_, env, _) => env,
             Engine::Python | Engine::Keyless(_) => &[],
+        }
+    }
+
+    /// When a case still running on this engine is ended.
+    fn backstop(&self) -> Duration {
+        match self {
+            Engine::ScriptWithin(_, _, backstop) => *backstop,
+            _ => BACKSTOP,
         }
     }
 }
@@ -103,7 +120,8 @@ pub enum ExitClass {
     OtherNonZero,
     /// Killed by a signal.
     Signal,
-    /// Did not finish inside the deadline.
+    /// Did not finish: spent its CPU budget, or ran past the wall-clock
+    /// backstop. `limits.rs` says why neither is a limit load reaches.
     Timeout,
 }
 
@@ -126,9 +144,20 @@ pub struct Observation {
     /// Names-only views this call wrote: file name -> bytes.
     pub views: BTreeMap<String, Vec<u8>>,
     pub stderr: String,
+    /// What the case cost the process; never compared.
+    pub cost: Cost,
 }
 
-const DEADLINE: Duration = Duration::from_secs(30);
+/// What one engine process spent on one case, as the kernel charged it.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+pub struct Cost {
+    /// User plus system CPU, from `wait4`.
+    pub cpu: Duration,
+    /// From spawn to reaping, on the wall; reported, never judged.
+    pub wall: Duration,
+    /// What ended a case that did not finish: `backstop` or `cpu budget`. `None` for a process that exited on its own.
+    pub ended_by: Option<&'static str>,
+}
 
 fn event_arg(stdin: &[u8]) -> &'static str {
     // The pointer passes the event it is registered on. A payload naming
@@ -259,15 +288,41 @@ pub fn observe(engine: &Engine, case: &Case, ws: &Workspace, dirs: &CaseDirs) ->
         .stdout(Stdio::piped())
         .stderr(Stdio::piped());
 
+    // SAFETY: the closure runs in the forked child before exec and calls only
+    // setpgid and setrlimit, both async-signal-safe.
+    unsafe {
+        cmd.pre_exec(|| {
+            let limit = nix::libc::rlimit {
+                rlim_cur: CPU_BUDGET_SECS,
+                // SIGKILL a process that survives SIGXCPU by catching it.
+                rlim_max: CPU_BUDGET_SECS + 5,
+            };
+            // Its own process group, so an engine that is ended takes every
+            // process it started with it.
+            if nix::libc::setpgid(0, 0) == 0
+                && nix::libc::setrlimit(nix::libc::RLIMIT_CPU, &raw const limit) == 0
+            {
+                Ok(())
+            } else {
+                Err(std::io::Error::last_os_error())
+            }
+        });
+    }
+    #[allow(
+        clippy::zombie_processes,
+        reason = "reaped by `reap`, with wait4, for its rusage"
+    )]
     let mut child = cmd
         .spawn()
         .unwrap_or_else(|error| panic!("cannot start {}: {error}", engine.name()));
-    {
-        let mut pipe = child.stdin.take().expect("stdin was piped");
-        // A hook that exits before reading all of stdin closes the pipe; that
-        // is its business, not a harness failure.
+    let mut pipe = child.stdin.take().expect("stdin was piped");
+    // Written beside the wait rather than before it, so an engine that hangs
+    // without reading a payload larger than the pipe holds is still ended. A
+    // hook that exits before reading all of stdin closes the pipe; that is its
+    // business, not a harness failure.
+    let in_thread = std::thread::spawn(move || {
         let _ = pipe.write_all(&stdin);
-    }
+    });
     let mut out_pipe = child.stdout.take().expect("stdout was piped");
     let mut err_pipe = child.stderr.take().expect("stderr was piped");
     let out_thread = std::thread::spawn(move || {
@@ -280,23 +335,14 @@ pub fn observe(engine: &Engine, case: &Case, ws: &Workspace, dirs: &CaseDirs) ->
         let _ = err_pipe.read_to_end(&mut buf);
         buf
     });
-    let started = Instant::now();
-    let status = loop {
-        if let Some(status) = child.try_wait().expect("cannot wait on a hook") {
-            break Some(status);
-        }
-        if started.elapsed() > DEADLINE {
-            let _ = child.kill();
-            let _ = child.wait();
-            break None;
-        }
-        std::thread::sleep(Duration::from_millis(2));
-    };
+    let (status, cost) = reap(child.id(), engine.backstop());
+    let _ = in_thread.join();
     let stdout = out_thread.join().unwrap_or_default();
     let stderr = err_thread.join().unwrap_or_default();
 
     let exit = match status {
         None => ExitClass::Timeout,
+        Some(s) if s.signal() == Some(nix::libc::SIGXCPU) => ExitClass::Timeout,
         Some(s) => match s.code() {
             Some(0) => ExitClass::Zero,
             Some(2) => ExitClass::Two,
@@ -325,5 +371,57 @@ pub fn observe(engine: &Engine, case: &Case, ws: &Workspace, dirs: &CaseDirs) ->
         rows: parse_rows(appended),
         views,
         stderr: String::from_utf8_lossy(&stderr).into_owned(),
+        cost,
+    }
+}
+
+/// Wait for `pid` to exit, ending its process group at `backstop`, and reap it
+/// with `wait4` for the CPU it was charged. `None` is a process this
+/// ended. The process is this harness's own child, reaped here and nowhere
+/// else: `std`'s `Child` is never waited on, so a pid is never signalled after
+/// it has been reaped and could have been reused.
+fn reap(pid: u32, backstop: Duration) -> (Option<ExitStatus>, Cost) {
+    let raw = nix::libc::pid_t::try_from(pid).expect("a pid fits a pid_t");
+    let started = std::time::Instant::now();
+    let mut ended: Option<&'static str> = None;
+    loop {
+        let mut status = 0;
+        // SAFETY: an all-zero rusage is valid; wait4 fills it.
+        let mut usage: nix::libc::rusage = unsafe { std::mem::zeroed() };
+        let flags = if ended.is_some() {
+            0
+        } else {
+            nix::libc::WNOHANG
+        };
+        // SAFETY: `raw` is this process's unreaped child; both pointers are live.
+        let got = unsafe { nix::libc::wait4(raw, &raw mut status, flags, &raw mut usage) };
+        if got == raw {
+            let tv = |t: nix::libc::timeval| {
+                Duration::from_secs(u64::try_from(t.tv_sec).unwrap_or(0))
+                    + Duration::from_micros(u64::try_from(t.tv_usec).unwrap_or(0))
+            };
+            let exited = ExitStatus::from_raw(status);
+            let cost = Cost {
+                cpu: tv(usage.ru_utime) + tv(usage.ru_stime),
+                wall: started.elapsed(),
+                ended_by: ended.or_else(|| {
+                    (exited.signal() == Some(nix::libc::SIGXCPU)).then_some("cpu budget")
+                }),
+            };
+            return (ended.is_none().then_some(exited), cost);
+        }
+        assert!(
+            got == 0 || std::io::Error::last_os_error().kind() == std::io::ErrorKind::Interrupted,
+            "cannot wait on a hook: {}",
+            std::io::Error::last_os_error()
+        );
+        if ended.is_none() && started.elapsed() > backstop {
+            // SAFETY: the leader is alive and unreaped, so the group it leads
+            // is still the one this harness made.
+            unsafe { nix::libc::killpg(raw, nix::libc::SIGKILL) };
+            ended = Some("backstop");
+            continue;
+        }
+        std::thread::sleep(Duration::from_millis(2));
     }
 }

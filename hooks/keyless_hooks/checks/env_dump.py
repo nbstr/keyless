@@ -21,8 +21,12 @@ the data path. Those are denied.
 
 import re
 
-from ..shellview import (head_or_wrapper, interpreter_payloads, option_values,
-                         statement_spans, statements, words)
+from ..cwdwalk import start_of
+from ..executed import command_texts
+from ..filetexts import printed_scripts
+from ..printed import printed_texts
+from ..shellview import (head_or_wrapper, option_values, statement_spans,
+                         statements, words)
 
 CHECK = "KL-ENV"
 CHECK_VAR = "KL-ENVVAR"
@@ -171,6 +175,9 @@ def run(payload, cfg):
     interpreted = _interpreter_dump(cmd, cfg)
     if interpreted:
         return interpreted
+    nested = _nested_dump(payload, cfg)
+    if nested:
+        return nested
 
     for start, end in statement_spans(cmd):
         stmt = cmd[start:end]
@@ -186,6 +193,49 @@ def run(payload, cfg):
         rewritten = cmd[:start] + stmt.rstrip() + " | " + _MASK + cmd[end:]
         return ("rewrite", _rewrite_message(verb, rewritten),
                 {"command": rewritten})
+    return None
+
+
+# What a text holding a dump must contain. It only ever skips work.
+_DUMP_NEEDLE = re.compile(r"\b(?:env|printenv|export|set|declare|typeset|environ|"
+                          r"ENV|getenv)\b")
+
+
+def _nested_dump(payload, cfg):
+    """A dump one layer in: `bash -c 'env'`, `echo "$(env)"`, or a statement of
+    a script file the call runs.
+
+    Refused rather than rewritten. The mask is spliced into the command the tool
+    runs, and neither a quoted string nor a file on disk is that command. Only a
+    dump whose output reaches the transcript counts (`printed`): `[ -n "$(env |
+    grep X)" ]` and `X="$(env | …)"` show nothing.
+    """
+    if not (_DUMP_NEEDLE.search(payload.command)
+            or "$'" in payload.command and "\\" in payload.command):
+        # `$'\x65nv'` spells the word in escapes, so nothing here can skip it.
+        texts = []
+    else:
+        texts = [(None, t) for t in
+                 printed_texts(payload.command, start_of(payload))[1:]]
+    for path, item in texts:
+        hit = _judge_nested(item.text, path)
+        if hit:
+            return hit
+    for script, printed in printed_scripts(payload, cfg, _DUMP_NEEDLE):
+        for item in printed:
+            hit = (_judge_nested(item.text, script.path)
+                   or _interpreter_dump(item.text, cfg, script.path))
+            if hit:
+                return hit
+    return None
+
+
+def _judge_nested(text, path):
+    for stmt in statements(text):
+        verb, bare, redirect = _classify(stmt)
+        if verb is not None and bare and not redirect:
+            return ("deny", _nested_message(verb, path),
+                    {"verb": verb, "shape": "script" if path else "nested"})
     return None
 
 
@@ -316,7 +366,7 @@ def _dump_position(code, lang=""):
     return None
 
 
-def _interpreter_dump(cmd, cfg):
+def _interpreter_dump(cmd, cfg, path=None):
     """Every view of the command, because an interpreter can be nested in a shell.
 
     `bash -c 'python3 -c "import os; print(os.environ)"'` was SILENT — the outer
@@ -329,7 +379,7 @@ def _interpreter_dump(cmd, cfg):
     one being introduced: `bash -c` and `sh -c` both got through before and after
     the gate was re-aimed.
     """
-    texts = [cmd] + interpreter_payloads(cmd, cfg.interpreters)
+    texts = command_texts(cmd, cfg.interpreters)
     seen = set()
     for text in texts:
         if not text or text in seen:
@@ -342,7 +392,7 @@ def _interpreter_dump(cmd, cfg):
             expr = _dump_position(stmt, first)
             if not expr:
                 continue
-            return ("deny", _whole_env_message(first, expr),
+            return ("deny", _whole_env_message(first, expr, path),
                     {"verb": first, "expr": expr})
     return None
 
@@ -359,6 +409,23 @@ def _rewrite_message(verb, rewritten):
         % (CHECK, verb, rewritten))
 
 
+def _where(path):
+    return "in the script %s, which this call runs, " % path if path else ""
+
+
+def _nested_message(verb, path):
+    return (
+        "[%s] `%s` %sprints every environment variable's value into this "
+        "transcript. Refused.\n\n"
+        "To see which names are set, mask the values where the dump is:\n"
+        "    %s | %s\n"
+        "To use a value without printing it:\n"
+        "    keyless run -s <NAME> -- <the command you were going to run>\n\n"
+        "A dump that is captured in a variable, tested, or cut to its names is not "
+        "refused inside a script or a quoted command."
+        % (CHECK, verb, _where(path) or "inside this command ", verb, _MASK))
+
+
 def _capture_message(verb, stmt):
     return (
         "[%s] `%s` here redirects the whole environment into a file or another "
@@ -373,9 +440,9 @@ def _capture_message(verb, stmt):
         % (CHECK, verb, stmt.strip()[:100], verb, _MASK))
 
 
-def _whole_env_message(binary, expr):
+def _whole_env_message(binary, expr, path=None):
     return (
-        "[%s] `%s` is being asked to print the whole environment object (`%s`), "
+        "[%s] `%s` %sis being asked to print the whole environment object (`%s`), "
         "which serialises every value including credentials. Refused.\n\n"
         "For the names only:\n"
         "    env | %s\n"
@@ -387,7 +454,7 @@ def _whole_env_message(binary, expr):
         "including when the copy is handed straight to `subprocess.run(..., "
         "env=env)`. What is refused is the whole environment reaching something "
         "that prints, serialises or sends it."
-        % (CHECK, binary, expr, _MASK))
+        % (CHECK, binary, _where(path), expr, _MASK))
 
 
 # ── KL-ENVVAR: advisory ─────────────────────────────────────────────────────

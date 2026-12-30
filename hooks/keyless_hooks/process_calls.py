@@ -70,7 +70,7 @@ _JS_RUNTIME = re.compile(r"\b(?:Deno\s*\.\s*(?:Command|run)|Bun\s*\.\s*spawn(?:S
 _PY_MODULE = re.compile(r"\bsubprocess\s+as\s+(\w+)")
 _PY_NAMES = re.compile(r"\bfrom\s+subprocess\s+import\s+\(?([\w\s,]+)")
 _JS_MODULE = re.compile(
-    r"(\w+)\s*=\s*(?:await\s+)?(?:require|import)\s*\(\s*['\"](?:node:)?child_process['\"]"
+    r"(?<!\w)(\w+)\s*=\s*(?:await\s+)?(?:require|import)\s*\(\s*['\"](?:node:)?child_process['\"]"
     r"|\bimport\s+(?:\*\s*as\s+)?(\w+)\s+from\s+['\"](?:node:)?child_process['\"]")
 _JS_INLINE = re.compile(r"child_process(?:['\"]\s*\)+)?\s*\.\s*exec\s*(?=\()")
 
@@ -115,38 +115,46 @@ def _calls(program):
     """(offset after the name, bare name) of every process call, in order."""
     view, code = program.view, program.code
     patterns = [_CALLS[program.language]]
-    inline = ()
+    found = {}
     if program.language == "python":
-        patterns.append(_named(_python_names(view)))
+        found = _named(view, *_python_names(view))
     elif program.language == "js":
         if "child_process" in code:
-            patterns.append(_named([re.escape(m.group(1) or m.group(2)) + r"\s*\.\s*exec"
-                                    for m in _JS_MODULE.finditer(code)]))
-            inline = [m for m in _JS_INLINE.finditer(code) if view[m.end()] == "("]
+            modules = {m.group(1) or m.group(2) for m in _JS_MODULE.finditer(code)}
+            found = _named(view, (), modules)
+            found.update((m.end(), "exec") for m in _JS_INLINE.finditer(code)
+                         if view[m.end()] == "(")
         else:
             patterns = []
         patterns.append(_JS_RUNTIME)
-    found = {m.end(): m.group(0) for rx in patterns if rx for m in rx.finditer(view)}
-    found.update((m.end(), "exec") for m in inline)
+    found.update((m.end(), m.group(0)) for rx in patterns for m in rx.finditer(view))
     return [(at, name.rsplit(".", 1)[-1].strip()) for at, name in sorted(found.items())]
 
 
 def _python_names(view):
-    names = [m.group(1) + r"\s*\.\s*(?:run|call)" for m in _PY_MODULE.finditer(view)]
+    """(names of `run` and its siblings, names of the module)."""
+    names = set()
     for m in _PY_NAMES.finditer(view):
         for item in m.group(1).split(","):
             words = item.split()
             if len(words) >= 3 and words[1] == "as":
-                names.append(words[2])
+                names.add(words[2])
             elif words and words[0] in ("run", "call"):
-                names.append(words[0])
-    return names
+                names.add(words[0])
+    return names, {m.group(1) for m in _PY_MODULE.finditer(view)}
 
 
-def _named(names):
-    if not names:
-        return None
-    return re.compile(r"(?<![\w$.])(?:%s)\s*(?=\()" % "|".join(names))
+_CALLED = re.compile(r"(?<![\w$.])(\w+)(?:\s*\.\s*(run|call|exec))?\s*(?=\()")
+
+
+def _named(view, names, modules):
+    """{offset after the name: name} for each call of one of `names`, or of
+    `run`, `call` or `exec` on one of `modules`. The names are looked up and not
+    spelled into a pattern, which would try each of them at every word."""
+    if not names and not modules:
+        return {}
+    return {m.end(): m.group(0) for m in _CALLED.finditer(view)
+            if m.group(1) in (modules if m.group(2) else names)}
 
 
 def _commands(program, at, name):

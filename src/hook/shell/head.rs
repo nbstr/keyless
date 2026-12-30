@@ -12,8 +12,9 @@
 
 use std::collections::BTreeSet;
 
+use super::glob::text_or_unquoted;
 pub use super::head_walk::{CommandString, HeadWalk, Reading, Word, head_walk};
-use super::quoting::{tokens, unquote};
+use super::quoting::tokens;
 use super::text::{from, py_strip, sub};
 
 pub use super::wrappers::is_wrapper;
@@ -91,7 +92,7 @@ pub fn wrapper_command_strings(stmt: &str) -> Vec<String> {
         out.push(if s.joined {
             tokens(text).join(" ")
         } else {
-            unquote(text).to_owned()
+            text_or_unquoted(text)
         });
     }
     out

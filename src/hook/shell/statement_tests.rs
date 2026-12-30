@@ -72,3 +72,52 @@ fn every_other_reading_of_a_head_is_a_statement_of_its_own() {
 fn a_reading_headed_where_the_primary_is_adds_no_statement() {
     assert_eq!(statements("timeout -5 1 cat"), vec!["timeout -5 1 cat"]);
 }
+
+#[test]
+fn the_command_a_script_runs_from_its_argv_is_a_statement() {
+    assert_eq!(
+        statements("perl -e 'alarm 90; exec @ARGV' zz rd"),
+        vec!["perl -e 'alarm 90; exec @ARGV' zz rd", "zz rd"]
+    );
+    assert_eq!(
+        statements("perl -e 'exec @ARGV' perl -e 'exec @ARGV' zz rd"),
+        vec![
+            "perl -e 'exec @ARGV' perl -e 'exec @ARGV' zz rd",
+            "perl -e 'exec @ARGV'",
+            "zz rd"
+        ]
+    );
+    assert_eq!(
+        statements("perl -e 'alarm shift; exec @ARGV' 90 zz rd"),
+        vec!["perl -e 'alarm shift; exec @ARGV' 90 zz rd", "zz rd"]
+    );
+}
+
+#[test]
+fn the_statement_before_skips_the_readings_inside_one() {
+    assert_eq!(
+        statements_before(&[(0, 10), (5, 10), (11, 15), (16, 20), (17, 20)]),
+        vec![None, None, Some(1), Some(2), Some(2)]
+    );
+}
+
+#[test]
+fn a_negated_command_is_the_statement_it_negates() {
+    assert_eq!(statements("! zz rd"), vec!["zz rd"]);
+    assert_eq!(statements("! ! zz"), vec!["zz"]);
+    assert_eq!(
+        statements("if ! zz rd; then :; fi"),
+        vec!["if", "zz rd", "then", ":", "fi"]
+    );
+    assert_eq!(
+        statements("[[ a && ! -f F ]]"),
+        vec!["[[ a", "! -f F ]]"],
+        "a test"
+    );
+    assert_eq!(statements("!zz"), vec!["!zz"]);
+}
+
+#[test]
+fn a_clobbering_redirect_is_one_operator() {
+    assert_eq!(statements("echo x >| f; zz"), vec!["echo x >| f", "zz"]);
+}

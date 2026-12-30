@@ -190,7 +190,7 @@ const CLASSIFIED: &[(u64, &str)] = &[
         20_000,
         "tests/proton_live.rs — a ceiling on the REAL `pass-cli` against a real \
          Proton account over the network. Every test using it is `#[ignore]`d and \
-         needs credentials, so it never runs in CI.",
+         needs credentials, so the gate never runs it.",
     ),
     (
         30_000,
@@ -698,6 +698,68 @@ fn a_body_that_never_makes_progress_is_reported_as_hung() {
             std::mem::forget(sender);
             let _ = receiver.recv();
         },
+    );
+}
+
+/// The verbs that read the agent's settings file or the guards' switch, as a
+/// case spells them on a command line.
+const READS_THE_AGENT: &[&str] = &["\"doctor\"", "\"init\"", "\"setup\""];
+
+/// Whether `source` spawns `keyless` itself, inheriting the caller's paths, in a
+/// file that also names a verb reading them.
+///
+/// `env_clear` is the one other way out: a child with no inherited environment
+/// has no variable left to follow.
+fn reaches_the_real_agent(source: &str) -> bool {
+    let spawns = [
+        "Command::new(BIN)",
+        "Command::new(env!(\"CARGO_BIN_EXE_keyless\"))",
+    ]
+    .iter()
+    .any(|spelling| source.contains(spelling))
+        || source.contains("const BIN: &str = env!(\"CARGO_BIN_EXE_keyless\")");
+    let reads = READS_THE_AGENT.iter().any(|verb| source.contains(verb));
+    spawns && reads && !source.contains(".env_clear()")
+}
+
+/// A case that runs `doctor`, `init` or `setup` spawns the binary through
+/// `support::keyless_command` or `support::keyless_command_at`.
+///
+/// Spawned any other way, the child resolves the agent's settings file from the
+/// environment of whoever runs the suite: `doctor` then goes red over THEIR
+/// registration, and `setup` writes to it.
+#[test]
+fn no_case_reads_the_agent_settings_of_whoever_runs_it() {
+    let planted = "Command::new(BIN).args([\"doctor\"])";
+    assert!(
+        reaches_the_real_agent(planted),
+        "the control: the scan does not see a case that inherits the environment"
+    );
+    assert!(!reaches_the_real_agent(
+        "keyless_command().args([\"doctor\"])"
+    ));
+    assert!(!reaches_the_real_agent("Command::new(BIN).args([\"run\"])"));
+
+    let root = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("tests");
+    let mut sources = Vec::new();
+    collect_rust_sources(&root, &mut sources);
+    let exposed: Vec<String> = sources
+        .iter()
+        // This file plants the shape it looks for.
+        .filter(|path| !path.ends_with("suite_hygiene.rs"))
+        .filter(|path| {
+            let text = std::fs::read_to_string(path)
+                .unwrap_or_else(|error| panic!("cannot read {}: {error}", path.display()));
+            reaches_the_real_agent(&text)
+        })
+        .map(|path| relative(&root, path))
+        .collect();
+    assert!(
+        exposed.is_empty(),
+        "these files run a verb that reads the agent's settings with the caller's own \
+         environment: {}\n\nSpawn it with `support::keyless_command()`, or with \
+         `support::keyless_command_at(home)` when the home directory is the subject.",
+        exposed.join(", ")
     );
 }
 

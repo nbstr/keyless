@@ -3,14 +3,12 @@
 mod stores_support;
 mod support;
 
-use std::time::{Duration, Instant};
-
 use keyless::State;
 use keyless::store::proton::Reason;
 
 use support::{
-    Backend, ONEPASSWORD_DECOY, OnePasswordListing, recorded, recorded_lines, run_with, scratch,
-    stub_op, stub_op_listing, witness, witness_env, witnessed, witnessed_env,
+    Backend, ONEPASSWORD_DECOY, OnePasswordListing, PATIENCE, recorded, recorded_lines, run_with,
+    scratch, stub_op, stub_op_listing, within, witness, witness_env, witnessed, witnessed_env,
 };
 
 use stores_support::{
@@ -67,11 +65,13 @@ fn an_op_that_never_answers_still_spawns_the_child() {
         &Reason::default(),
     );
 
-    let started = Instant::now();
-    let (outcome, notes) = run_with(&registry, &["DECOY"], &witness(&marker, "DECOY", 17), &[]);
-    let elapsed = started.elapsed();
+    let argv = witness(&marker, "DECOY", 17);
+    let (outcome, notes) = within(
+        PATIENCE,
+        "an_op_that_never_answers_still_spawns_the_child",
+        move || run_with(&registry, &["DECOY"], &argv, &[]),
+    );
 
-    assert!(elapsed < Duration::from_secs(10), "waited {elapsed:?}");
     assert_eq!(witnessed(&marker), "<unset>");
     assert_eq!(outcome.exit_code, 17);
     assert_eq!(outcome.state, State::Degraded);

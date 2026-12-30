@@ -60,8 +60,28 @@ _BASES = _temp_bases()
 _ROOT_RE = re.compile("(%s)/([A-Za-z0-9._-]+)" % "|".join(re.escape(b) for b in _BASES))
 
 
+def _listing():
+    out = set()
+    for base in _BASES:
+        try:
+            out.update(os.path.join(base, name) for name in os.listdir(base))
+        except OSError:
+            continue
+    return frozenset(out)
+
+
+# What the temp directories held before any suite ran. None of it is a fixture:
+# a test that names `/tmp/x` means a path, and copying whatever another program
+# keeps there would publish that program's file.
+#
+# debt: a file another program creates there DURING the export is still copied.
+#       Upgrade trigger: a corpus diff shows a tree no suite wrote.
+_NOT_OURS = _listing()
+
+
 # A sibling reached relatively: `../<name>` from a case whose cwd is a tree.
-_SIBLING_RE = re.compile(r"\.\./([A-Za-z0-9._-]+)")
+# `../../x` climbs out of the tree and names no sibling called `..`.
+_SIBLING_RE = re.compile(r"\.\./(?!\.\.?(?:/|$))([A-Za-z0-9._-]+)")
 
 
 def _roots_in(text):
@@ -70,12 +90,13 @@ def _roots_in(text):
     found = []
     for m in _ROOT_RE.finditer(text):
         path = m.group(0)
-        if (os.path.isdir(path) or os.path.isfile(path)) and not os.path.islink(path):
+        if path not in _NOT_OURS and not os.path.islink(path) and (
+                os.path.isdir(path) or os.path.isfile(path)):
             found.append(path)
     base = tempfile.gettempdir()
     for m in _SIBLING_RE.finditer(text):
         path = os.path.join(base, m.group(1))
-        if os.path.isdir(path) and not os.path.islink(path):
+        if path not in _NOT_OURS and os.path.isdir(path) and not os.path.islink(path):
             found.append(path)
     return found
 

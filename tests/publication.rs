@@ -1748,7 +1748,7 @@ fn the_tree_corpus_covers_every_path_in_the_published_commit() {
 // depth is ASSERTED rather than assumed, in both directions —
 // [`a_shallow_checkout_is_refused_rather_than_read_as_clean`] requires this
 // checkout not to be shallow AND proves the probe can tell, by making a shallow
-// clone and detecting it. Both CI jobs check out with `fetch-depth: 0`.
+// clone and detecting it.
 
 /// The revisions a history walk starts from: everything a push can send, plus
 /// this checkout's own `HEAD`. Never `--all`; the header above says why.

@@ -5,9 +5,8 @@
 //!
 //! A bare `-s NAME` lands in `$NAME` **and** in every variable that name's own
 //! declaration says it answers to. That is a fact the tool holds and a person
-//! cannot otherwise discover: it is not in `ls`, whose four tab-separated fields
-//! are a parser's contract and may not grow a fifth, and it is not visible at
-//! the point of use, because a run that works prints nothing.
+//! cannot otherwise discover: no listing says it, and it is not visible at the
+//! point of use, because a run that works prints nothing.
 //!
 //! The variables are read through [`Binding::declared`] — the same function the
 //! run itself calls — rather than re-derived from the route here. A second
@@ -314,8 +313,8 @@ mod tests {
     fn a_proven_name_says_which_variables_the_child_will_actually_see() {
         // The half of a proven row that is not about the lookup. `-s ALPHA`
         // lands in `$ALPHA` and in every variable that name's own declaration
-        // answers to, and that fact is in no other output: `ls` cannot grow a
-        // fifth field, and a run that works prints nothing. Unasserted, the tail
+        // answers to, and that fact is in no other output: no listing says it,
+        // and a run that works prints nothing. Unasserted, the tail
         // could be deleted or replaced with anything and the report stayed
         // green while promising the wrong variable.
         let load = loaded(

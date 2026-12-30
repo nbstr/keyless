@@ -6,6 +6,7 @@ use crate::audit::{Event, Peer};
 use crate::ipc::protocol::Request;
 use crate::mask::Masker;
 use crate::secret::Secret;
+use crate::shown::{WITHHELD, shown_argv};
 use crate::{NAME, State};
 
 use super::Connection;
@@ -70,10 +71,13 @@ impl Connection {
             None => Masker::new(),
         };
 
+        // A name whose value was found is a name, whatever it looks like.
         let names = if request.name.is_empty() {
             Vec::new()
-        } else {
+        } else if secret.is_some() || self.may_show(&request.name) {
             vec![request.name.clone()]
+        } else {
+            vec![WITHHELD.to_owned()]
         };
         let unresolved = if state == State::Injected {
             Vec::new()
@@ -81,7 +85,10 @@ impl Connection {
             names.clone()
         };
 
-        let mut event = Event::new("resolve", state, names, &request.argv, &masker)
+        // The claimed command line is the client's whole one, so it holds every
+        // request of the run and not only this one.
+        let argv = shown_argv(&request.argv);
+        let mut event = Event::new("resolve", state, names, &argv, &masker)
             // The caller's claim, recorded as such. `cwd` on a daemon row is
             // the client's, not the daemon's — the daemon's own working
             // directory is `/` and would say nothing.

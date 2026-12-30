@@ -1,11 +1,9 @@
 mod cli_support;
 mod support;
 
-use std::process::Command;
-
-use cli_support::{BIN, keyless, row_for, state_of, stdout_of};
+use cli_support::{keyless, row_for, state_of, stdout_of};
 use support::keychain::{Stub, stub_security};
-use support::{DECOY_VALUE, scratch};
+use support::{DECOY_VALUE, keyless_command_at, scratch};
 
 // ---------------------------------------------------------------------------
 // `init`.
@@ -106,9 +104,7 @@ fn a_home_with_no_keychain_is_reported_without_spawning_security() {
     )
     .expect("write config");
 
-    let mut command = Command::new(BIN);
-    command.env("HOME", &home);
-    let output = command
+    let output = keyless_command_at(&home)
         .args([
             "--config",
             &config.display().to_string(),
@@ -180,9 +176,7 @@ fn init_reports_the_guards_without_installing_them() {
     let settings = home.join(".claude").join("settings.json");
     std::fs::write(&settings, "{}").expect("write settings");
 
-    let mut command = Command::new(BIN);
-    command.env("HOME", &home);
-    let output = command
+    let output = keyless_command_at(&home)
         .args([
             "--config",
             &dir.join("config.json").display().to_string(),

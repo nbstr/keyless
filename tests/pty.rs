@@ -1097,8 +1097,8 @@ fn a_grandchild_holding_the_terminal_open_does_not_hang_the_run() {
             // session, so its descriptors are torn out from under it and the
             // master sees end-of-stream whatever `keyless` does. Linux performs no
             // such revoke: without a bound, this case never returns. The bound is
-            // real on exactly one of the two platforms, and it is the platform CI
-            // has to catch it on.
+            // real on exactly one of the two platforms, and it is Linux that
+            // has to catch it.
             //
             // ⚠️ Every line of the shell below is load-bearing, and the naive
             // version of it is a fixture that passes for the wrong reason.

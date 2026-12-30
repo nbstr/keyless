@@ -29,6 +29,7 @@ __all__ = ["SELF_GLOBBING", "LOCAL_SHELLS", "REMOTE_FS", "shell_globs",
 
 import re
 
+from .dollar_quotes import quoted_text
 from .shellview import head_of, rest_after_head, statements, tokens, unquote, words
 
 # Programs that interpret glob metacharacters in their own arguments — a path
@@ -143,16 +144,16 @@ def local_shell_payloads(cmd, depth=2):
         if not runs_local_shell_code(head, tokens(stmt)):
             continue
         if head == "eval":
-            inner = " ".join(tokens(rest_after_head(stmt)))
+            rest = rest_after_head(stmt)
+            inner = " ".join(quoted_text(rest[a:b]) or unquote(rest[a:b])
+                             for a, b in words(rest))
             found = [inner] if inner.strip() else []
         else:
             found = []
             for a, b in words(stmt):
-                tok = stmt[a:b]
-                if len(tok) >= 2 and tok[0] == tok[-1] and tok[0] in ("'", '"'):
-                    inner = unquote(tok)
-                    if inner.strip():
-                        found.append(inner)
+                inner = quoted_text(stmt[a:b])
+                if inner is not None and inner.strip():
+                    found.append(inner)
         for inner in found:
             out.append(inner)
             out.extend(local_shell_payloads(inner, depth - 1))

@@ -3,14 +3,12 @@
 mod stores_support;
 mod support;
 
-use std::time::{Duration, Instant};
-
 use keyless::State;
 use keyless::store::proton::Reason;
 
 use support::{
-    Backend, PROTON_DECOY, SCOPED_SESSION_DIR, run_with, scratch, stub_infisical, stub_pass_cli,
-    witness, witnessed,
+    Backend, PATIENCE, PROTON_DECOY, SCOPED_SESSION_DIR, run_with, scratch, stub_infisical,
+    stub_pass_cli, within, witness, witnessed,
 };
 
 use stores_support::{PROTON_REFERENCE, infisical_config, proton_config, registry_from};
@@ -49,8 +47,11 @@ fn an_absent_infisical_binary_still_spawns_the_child() {
 #[test]
 fn an_infisical_that_never_answers_still_spawns_the_child() {
     // The failure a local store cannot have: a connection accepted and then
-    // left open forever. Without a deadline this test does not fail, it hangs
-    // — so the elapsed assertion is what turns a lost timeout into a clean red.
+    // left open forever. The proof that the deadline fired is the note below:
+    // only an expired deadline writes `no answer within 300 ms`, and a stub
+    // left to finish writes something else. No elapsed time is asserted, since
+    // that also measures how long this machine takes to start the stub and the
+    // child. `within` reports a lookup that never comes back at all.
     let dir = scratch("infisical-hangs");
     let marker = dir.join("witness");
     let stub = stub_infisical(&dir, &Backend::Hangs);
@@ -67,14 +68,13 @@ fn an_infisical_that_never_answers_still_spawns_the_child() {
         &Reason::default(),
     );
 
-    let started = Instant::now();
-    let (outcome, notes) = run_with(&registry, &["DECOY"], &witness(&marker, "DECOY", 17), &[]);
-    let elapsed = started.elapsed();
-
-    assert!(
-        elapsed < Duration::from_secs(10),
-        "the lookup was not bounded: waited {elapsed:?}"
+    let argv = witness(&marker, "DECOY", 17);
+    let (outcome, notes) = within(
+        PATIENCE,
+        "an_infisical_that_never_answers_still_spawns_the_child",
+        move || run_with(&registry, &["DECOY"], &argv, &[]),
     );
+
     assert_eq!(witnessed(&marker), "<unset>");
     assert_eq!(outcome.exit_code, 17);
     assert_eq!(outcome.state, State::Degraded);
@@ -197,14 +197,13 @@ fn a_pass_cli_that_never_answers_still_spawns_the_child() {
         &Reason::default(),
     );
 
-    let started = Instant::now();
-    let (outcome, notes) = run_with(&registry, &["DECOY"], &witness(&marker, "DECOY", 23), &[]);
-    let elapsed = started.elapsed();
-
-    assert!(
-        elapsed < Duration::from_secs(10),
-        "the lookup was not bounded: waited {elapsed:?}"
+    let argv = witness(&marker, "DECOY", 23);
+    let (outcome, notes) = within(
+        PATIENCE,
+        "a_pass_cli_that_never_answers_still_spawns_the_child",
+        move || run_with(&registry, &["DECOY"], &argv, &[]),
     );
+
     assert_eq!(witnessed(&marker), "<unset>");
     assert_eq!(outcome.exit_code, 23);
     assert_eq!(outcome.state, State::Degraded);

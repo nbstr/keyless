@@ -2,10 +2,9 @@
 //!
 //! # Why this exists
 //!
-//! `keyless ls` lists the names in the config file, which answers "what have I
-//! declared?" and nothing else. Before this module there was no way to ask a
-//! store what is actually in it, so writing a correct config entry meant reading
-//! the item first — with a verb that prints its value. Setting the tool up
+//! The config file answers "what have I declared?" and nothing else. With no way
+//! to ask a store what is actually in it, writing a correct config entry means
+//! reading the item first — with a verb that prints its value. Setting the tool up
 //! required doing the exact thing the tool exists to prevent, and that is not a
 //! gap in the documentation, it is a hole in the design.
 //!

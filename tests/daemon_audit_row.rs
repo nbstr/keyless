@@ -2,7 +2,7 @@
 
 // The daemon is macOS-only (`src/lib.rs`), so this whole file is. On any other
 // platform the crate below compiles to nothing and the binary reports 0 tests —
-// ABSENT rather than ignored, which is why CI's `ignored == 15` assertion is
+// ABSENT rather than ignored, which is why the gate's `ignored == 15` assertion is
 // unchanged and still means "the Proton live suite, and nothing else".
 #![cfg(any(target_os = "macos", keyless_force_xnu))]
 
@@ -92,7 +92,9 @@ fn a_value_served_past_freshness_carries_its_staleness_in_the_audit_row() {
     config.stores.keychain.enabled = true;
     config.stores.keychain.binary = slow_after_first_store_stub(&dir, DECOY_VALUE, 3).into();
     config.cache_ttl_seconds = 1;
-    config.cache_stale_seconds = 5;
+    // Wide, so the second read is inside it however long the machine takes to
+    // get there.
+    config.cache_stale_seconds = 840;
 
     let running = start_daemon(&config, policy_allowing_self());
     let store = DaemonStore::new(running.socket().to_path_buf(), Duration::from_secs(10));

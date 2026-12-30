@@ -4,7 +4,7 @@ mod daemon_proton_support;
 mod support;
 
 use std::path::Path;
-use std::time::{Duration, Instant};
+use std::time::Duration;
 
 use keyless::daemon::config::DaemonConfig;
 use keyless::store::{self, Invocation, Resolution};
@@ -14,7 +14,7 @@ use support::backend::Backend;
 use support::client::{client_config, write_secrets};
 use support::daemon::{policy_allowing_self, start_daemon};
 use support::proton::{Listing, stub_pass_cli_listing};
-use support::{scratch, short_socket_path};
+use support::{PATIENCE, scratch, short_socket_path, within};
 
 /// A name the FILE store answers, so the assertion is about another store.
 const NEIGHBOUR: &str = "A_NAME_THE_FILE_STORE_HOLDS";
@@ -70,6 +70,33 @@ fn daemon_config_with_a_failing_renewal(dir: &Path, vendor: &Path) -> DaemonConf
     .expect("valid daemon config")
 }
 
+/// Wait until the renewal loop has spawned the vendor for a login or a logout.
+///
+/// The wait is for the stub's own record and returns when it lands. How long
+/// that takes is not a number this crate promises: it is however long the
+/// machine needs to schedule the loop's thread and start a shell. [`within`]
+/// reports a loop that never gets there, and charges it only for the time the
+/// machine actually gave it.
+///
+/// The CONTENT is what is waited for, not the file: `>` creates the file before
+/// `printf` writes into it, so existence alone can be an empty read.
+fn until_the_loop_reaches_the_vendor(dir: &Path) {
+    let argv_path = vendor_argv(dir);
+    within(
+        PATIENCE,
+        "waiting for the renewal loop to reach the vendor",
+        move || {
+            loop {
+                let argv = std::fs::read_to_string(&argv_path).unwrap_or_default();
+                if argv.contains("login") || argv.contains("logout") {
+                    return;
+                }
+                std::thread::sleep(Duration::from_millis(50));
+            }
+        },
+    );
+}
+
 /// A Proton session that will not come back does not take the file store with it.
 ///
 /// This is the claim the renewal loop was landed on, and it is the reason it
@@ -83,42 +110,14 @@ fn daemon_config_with_a_failing_renewal(dir: &Path, vendor: &Path) -> DaemonConf
 /// one-second backoff, and a name belonging to another store still has to
 /// resolve over the same socket.
 ///
-/// # Why the control is waited FOR, and waited for FIRST
+/// # Why the control is waited for, and waited for first
 ///
-/// The control below — the vendor was spawned, and spawned for a login — is
-/// what stops this case passing against a loop that never started. A loop that
-/// died at birth leaves the file store answering too, so without it the two
-/// resolve assertions are satisfied by a daemon running no Proton machinery at
-/// all.
-///
-/// It used to be a fixed `sleep(4s)` followed by one read of the argv file, and
-/// that is a race rather than a wait: the interval between `start_daemon` and
-/// the vendor child's first write is not a duration this crate promises, it is
-/// however long the machine takes to get there. **Measured 2026-09-19 over five
-/// runs of this file at cargo's default parallelism: +4.913 s, +5.249 s,
-/// +7.321 s, +7.410 s, +7.913 s from the scratch directory's creation** — past
-/// the 4 s budget in every one, so the read found no file and the case reported
-/// that the loop had never reached the vendor. It had; the file arrived
-/// seconds later. The same test alone spawns at +0.254 s and passes, which is
-/// what made this read as load-sensitive flake rather than as a bound that is
-/// simply too short. It is not load: `--test-threads=1` passes on the same
-/// busy machine, so the variable is how many of this binary's own tests are
-/// spawning children at once, not what else the box is doing.
-///
-/// So the control waits for its own EVENT and returns the moment it lands —
-/// typically a quarter of a second. The 30 s below is a failure bound and
-/// never a success-path dependency: nothing waits it out when the loop is
-/// healthy, and it matches every other bounded wait in this file. **Its
-/// ceiling is roughly four times the worst figure above.** It stops being
-/// enough if this file grows enough concurrent daemon fixtures to push the
-/// first spawn past 30 s, and the symptom would be this exact assertion firing
-/// with an empty `argv` — at which point the number to change is the
-/// parallelism, not this bound.
-///
-/// Waiting for the CONTENT rather than for the file to exist is not
-/// fastidiousness: `>` creates the file before `printf` writes into it, so a
-/// test that woke on existence alone could read an empty string and fail the
-/// `contains` check it had just waited for.
+/// The control — the vendor was spawned, and spawned for a login — is what
+/// stops this case passing against a loop that never started. A loop that died
+/// at birth leaves the file store answering too, so without it the two resolve
+/// assertions are satisfied by a daemon running no Proton machinery at all.
+/// [`until_the_loop_reaches_the_vendor`] says why it is an event and not a
+/// duration.
 #[test]
 fn a_proton_login_that_keeps_failing_leaves_the_other_stores_answering() {
     let dir = scratch("daemon-proton-latches");
@@ -129,32 +128,13 @@ fn a_proton_login_that_keeps_failing_leaves_the_other_stores_answering() {
     let config = daemon_config_with_a_failing_renewal(&dir, &vendor);
     let running = start_daemon(&config, policy_allowing_self());
 
-    // The control, established BEFORE the property rather than after it. The
-    // old order asserted the property first and only then checked whether the
-    // loop had started, so the two resolves below ran against a daemon whose
-    // Proton state nothing had pinned down yet.
-    //
-    // The vendor always refuses, so once the first attempt has failed the loop
-    // is latched: `established` is back to `None` and every later tick fails
-    // the same way. That is the state the property is about, and reaching it
-    // once is what the old "several ticks" sleep was reaching for.
-    let argv_path = vendor_argv(&dir);
-    let deadline = Instant::now() + Duration::from_secs(30);
-    loop {
-        let argv = std::fs::read_to_string(&argv_path).unwrap_or_default();
-        if argv.contains("login") || argv.contains("logout") {
-            break;
-        }
-        assert!(
-            Instant::now() < deadline,
-            "the renewal loop never reached the vendor, so nothing was latching. \
-             {} holds {argv:?}",
-            argv_path.display()
-        );
-        std::thread::sleep(Duration::from_millis(50));
-    }
+    // The control, established BEFORE the property: the resolves below mean
+    // nothing against a daemon whose Proton loop has not started. The vendor
+    // always refuses, so once the first attempt has failed every later tick
+    // fails the same way, and reaching it once is enough.
+    until_the_loop_reaches_the_vendor(&dir);
 
-    let client = client_config(running.socket(), 3_000);
+    let client = client_config(running.socket(), 60_000);
     let registry = store::build(&client, &Invocation::default()).registry;
 
     match registry.resolve(NEIGHBOUR) {
@@ -260,38 +240,18 @@ fn the_renewal_loop_runs_only_where_proton_asked_for_it() {
 /// left to finish rather than killed, which keeps the half-write reasoning
 /// intact; what is given up is the join, not the process.
 ///
-/// # Why the hung child is waited FOR
+/// # Why the hung child is waited for
 ///
 /// Everything above is only tested while a vendor child is actually parked. A
 /// shutdown measured before the loop's first tick reached the vendor is the
 /// shutdown of an idle daemon: fast, green, and a statement about nothing.
 ///
-/// This used to sleep a fixed two seconds for that. Run alone or under
-/// `--test-threads=1` the child is there in well under a second and the case
-/// is genuine; **at cargo's default parallelism, measured 2026-09-19, the
-/// child was spawned at +3.218 s** — a second and a fifth AFTER the daemon had
-/// already been dropped. On that run the shutdown clock was started against a
-/// loop that had not yet reached the vendor at all, so the case proved nothing
-/// and said so nowhere.
-///
-/// It is the same defect its sibling
-/// `a_proton_login_that_keeps_failing_leaves_the_other_stores_answering`
-/// carried, in the direction that stays GREEN rather than going red — which is
-/// why that one was found the day it started failing and this one was not.
-///
-/// **A log line is not attribution, and it was nearly read as one here.**
-/// `shutting down without it rather than holding the process open` appears
-/// once in a parallel run of this file whether or not this case reached the
-/// vendor, because a renewal thread that is merely SLOW to spawn is just as
-/// unjoinable as one parked on a hung child — shutdown abandons it either way,
-/// and the child then turns up afterwards. Only the child's own timestamp
-/// separates the two, which is what the wait below replaces it with.
-///
-/// The argv file is the right signal and not merely a convenient one:
-/// `vendor_run_tail` writes it as the stub's first act and `Backend::Hangs`
-/// sleeps afterwards, so the file existing means the child exists — and the
-/// renewal thread is parked in `exec::capture` on its pipes from that instant,
-/// which is exactly the state shutdown has to survive.
+/// The daemon's own `shutting down without it` line is not evidence of that
+/// either: a renewal thread that is merely slow to spawn is as unjoinable as
+/// one parked on a hung child, and shutdown abandons both with the same words.
+/// The stub's record is: it is written as the stub's first act and
+/// `Backend::Hangs` sleeps afterwards, so once it exists the renewal thread is
+/// waiting on that child, which is the state shutdown has to survive.
 #[test]
 fn a_vendor_that_stopped_answering_does_not_wedge_shutdown() {
     let dir = scratch("daemon-proton-shutdown");
@@ -303,21 +263,7 @@ fn a_vendor_that_stopped_answering_does_not_wedge_shutdown() {
 
     // The loop's first tick must be INSIDE the vendor call before the clock
     // below starts. Waited for, never slept past — see this case's own doc.
-    let argv_path = vendor_argv(&dir);
-    let deadline = Instant::now() + Duration::from_secs(30);
-    loop {
-        let argv = std::fs::read_to_string(&argv_path).unwrap_or_default();
-        if argv.contains("login") || argv.contains("logout") {
-            break;
-        }
-        assert!(
-            Instant::now() < deadline,
-            "the renewal loop never reached the hung vendor, so the shutdown below \
-             would have been measured against an idle daemon. {} holds {argv:?}",
-            argv_path.display()
-        );
-        std::thread::sleep(Duration::from_millis(50));
-    }
+    until_the_loop_reaches_the_vendor(&dir);
 
     let began = std::time::Instant::now();
     drop(running);

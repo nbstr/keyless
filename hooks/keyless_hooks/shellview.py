@@ -21,14 +21,16 @@ import bisect
 import re
 
 from .arithmetic import arithmetic_end as _arithmetic_end
+from .dollar_quotes import quoted_text
 from .heredoc_lex import HEREDOC_OPEN, Heredoc, heredocs
 from .languages import FOREIGN, runs_inline_code
 from .wrappers import (AMBIGUOUS, FLAG, GRAMMAR, OPTIONAL, STRING, UNKNOWN, VALUE,
                        WRAPPERS)
+from .parseonce import parse_once
 
 __all__ = [
     "strip_quoted", "strip_heredocs", "heredocs", "Heredoc", "stripped",
-    "statement_spans", "statement_before", "statements", "head_of", "head_or_wrapper", "words",
+    "statement_spans", "statements_before", "statements", "head_of", "head_or_wrapper", "words",
     "candidate_operands", "file_operands", "file_operands_spanned",
     "expand_local_assignments", "expansion",
     "interpreter_payloads", "rest_after_head", "first_positional",
@@ -61,6 +63,7 @@ _REDIRECT_TOKEN = re.compile(r"^\d*(?:>>|>&|>\||&>>|&>|>|<<<|<<|<&|<)")
 _OPERAND = re.compile(r"[A-Za-z0-9_.~$@{}\[\]*?/+:=-]+")
 
 
+@parse_once
 def strip_quoted(cmd):
     """Blank quoted interiors AND backslash escapes, preserving length.
 
@@ -136,6 +139,7 @@ def strip_quoted(cmd):
     return "".join(out)
 
 
+@parse_once
 def strip_heredocs(cmd):
     """Blank here-document bodies, preserving length.
 
@@ -194,6 +198,10 @@ def _separator_positions(view):
         if c == "}" and not (i > 0 and (view[i - 1].isspace() or view[i - 1] == ";")):
             i += 1
             continue
+        if c == "|" and i > 0 and view[i - 1] == ">":
+            # `>|` is one redirect, and what follows it is a file.
+            i += 1
+            continue
         if c in ";\n&|(){}":
             j = i + 1
             # Absorb a two-character operator so the position lands past it.
@@ -209,6 +217,25 @@ def _separator_positions(view):
     return sorted(set(p for p in pos if p <= n))
 
 
+def _past_negation(view, start, end):
+    """The offset past a `!` that negates the command starting at `start`, or `start`
+    when there is none. The caller asks again, so `! ! cmd` is `cmd`.
+
+    `! cmd` runs `cmd` and turns its exit code round, so the statement is `cmd`, and
+    every reader of its first word is right without knowing `!` exists. Only a `!`
+    that is a word of its own where a statement begins is the negation: `!foo` is a
+    history reference and `!(x)` a glob. `[[ a && ! -f F ]]` is cut at its `&&`, and
+    its `!` negates a test; no command starts with a dash, which tells the two apart.
+    """
+    at = start + 1
+    if view[start] != "!" or at < end and not view[at].isspace():
+        return start
+    while at < end and view[at].isspace():
+        at += 1
+    return start if at < end and view[at] == "-" else at
+
+
+@parse_once
 def statement_spans(cmd):
     """(start, end) spans of each statement, as offsets into the RAW command."""
     if not cmd:
@@ -231,7 +258,10 @@ def statement_spans(cmd):
             if view[start] in ";&|(){}\n" or view[start].isspace():
                 start += 1
                 continue
-            break
+            past = _past_negation(view, start, end)
+            if past == start:
+                break
+            start = past
         # And off the back — but only a closer with no opener of its own inside
         # the slice, so `$(env)` yields the statement `env` while `cat ${F}`
         # keeps its brace. A statement carrying a trailing `)` is not the same
@@ -316,15 +346,17 @@ def _argv_commands(spans, toks, reading):
             if not _WRAPPER_ARG.match(toks[first + k])]
 
 
-def statement_before(spans, idx):
-    """The index of the last statement written before the one `spans[idx]` belongs
-    to, or -1. Other readings of a statement lie inside it, so the one before a
-    pipe is not always `idx - 1`."""
+def statements_before(spans):
+    """For each of `spans`, the index of the last statement written before the one
+    it belongs to, or -1. Other readings of a statement lie inside it, so the one
+    before a pipe is not always the one before in the list."""
+    out = []
     outer, past = 0, -1
-    for k in range(idx + 1):
-        if spans[k][0] >= past:
-            outer, past = k, spans[k][1]
-    return outer - 1
+    for k, (start, end) in enumerate(spans):
+        if start >= past:
+            outer, past = k, end
+        out.append(outer - 1)
+    return out
 
 
 def statements(cmd):
@@ -640,6 +672,10 @@ def _advance(walk, state):
             continue
         if last[1] >= 0 and _WRAPPER_ARG.match(name):
             continue
+        if tok == "!" and last[0] == "time" and stmt.startswith("time", wrapped_at):
+            # `time` is a word of the shell's own grammar and `!` may follow it.
+            # After any other wrapper, `env ! x`, it names a program.
+            continue
         if gram is not None and gram.args_are_string:
             # `watch` joins its words and hands them to `sh -c`.
             walk.strings.append((start, len(stmt), True))
@@ -745,7 +781,7 @@ def wrapper_command_strings(stmt):
             continue
         whole = whole or joined
         text = stmt[start:end]
-        out.append(" ".join(tokens(text)) if joined else unquote(text))
+        out.append(" ".join(tokens(text)) if joined else quoted_text(text) or unquote(text))
     return out
 
 
@@ -1033,12 +1069,10 @@ def interpreter_payloads(cmd, interpreters, depth=2):
             # Only a shell runs its arguments; see `languages`.
             continue
         for start, end in spans:
-            tok = stmt[start:end]
-            if len(tok) >= 2 and tok[0] == tok[-1] and tok[0] in ("'", '"'):
-                inner = tok[1:-1]
-                if inner.strip():
-                    out.append(inner)
-                    out.extend(interpreter_payloads(inner, interpreters, depth - 1))
+            inner = quoted_text(stmt[start:end])
+            if inner is not None and inner.strip():
+                out.append(inner)
+                out.extend(interpreter_payloads(inner, interpreters, depth - 1))
     return out
 
 

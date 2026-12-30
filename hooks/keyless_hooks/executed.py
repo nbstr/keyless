@@ -10,18 +10,18 @@ backslash are prose.
 KL-SWITCH answered that privately first. KL-VAULT kept reading the raw command,
 so it refused a heredoc whose JSON quoted a vault verb in markdown backticks, and
 it missed `echo "$(sh -c '<verb>')"` and `bash <<EOF` outright. One answer, shared,
-is what makes the gates agree. KL-FILE and KL-ENV do not read through it yet —
-KL-FILE also flattens substitutions into their enclosing statement, so the move
-is not a swap — and that is tracked as nbstr/keyless#82.
+is what makes the gates agree. KL-FILE reads the narrower set a LOCAL shell runs,
+in `localtexts.py`, built on the same `executed_view`.
 """
 
 from .languages import BACKTICK_RUNS_SHELL, is_foreign
 from .programs.shellword import produced_program
 from .programs.source import LANGUAGE, doc_for, source_of
-from .shellview import (heredocs, head_of, interpreter_payloads, statement_before,
+from .shellview import (flatten_substitutions, heredocs, head_of,
+                        interpreter_payloads, statements_before,
                         statement_spans, statements, stripped, substitution_spans)
 
-__all__ = ["executed_view", "fed_bodies", "process_commands", "work_bound",
+__all__ = ["executed_view", "flatten_run_substitutions", "fed_bodies", "process_commands", "work_bound",
            "command_texts"]
 
 
@@ -90,6 +90,32 @@ def executed_view(cmd, docs=None):
     return "".join(out)
 
 
+_FLATTEN_DEPTH = 8
+
+
+def flatten_run_substitutions(text, depth=0):
+    """`text` with the delimiters of every substitution the shell RUNS blanked,
+    length preserved, so `cat $(echo .env)` reads as one statement headed `cat`.
+
+    `$( … )` in single quotes keeps its delimiters: no shell runs it, and
+    inlining it would hand its words to the program that receives the text.
+    """
+    if "$(" not in text and "`" not in text:
+        return text
+    if depth >= _FLATTEN_DEPTH:
+        # Deeper than anybody writes: blank every delimiter, quoted or not. That
+        # can only add an operand.
+        return flatten_substitutions(text)
+    out = list(text)
+    for a, b, backquoted in substitution_spans(executed_view(text)):
+        for k in range(a - (1 if backquoted else 2), a):
+            out[k] = " "
+        out[a:b] = flatten_run_substitutions(text[a:b], depth + 1)
+        if b < len(text):
+            out[b] = " "
+    return "".join(out)
+
+
 def fed_bodies(docs, interpreters):
     """The command lines inside here-document bodies handed to a program that
     runs them as code.
@@ -137,13 +163,14 @@ def process_commands(text, docs, interpreters):
     view = None
     spans = statement_spans(text)
     unused = list(docs)
+    before = statements_before(spans)
     for idx, (start, end) in enumerate(spans):
         stmt = text[start:end]
         head = head_of(stmt)
         if head not in LANGUAGE or head not in interpreters:
             continue
         source = source_of(stmt, head, _take_doc(stmt, unused))
-        k = statement_before(spans, idx) if source.stdin else -1
+        k = before[idx] if source.stdin else -1
         if k >= 0:
             view = stripped(text) if view is None else view
             if view[spans[k][1]:spans[k + 1][0]].strip() in ("|", "|&"):

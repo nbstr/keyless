@@ -8,7 +8,9 @@ use std::time::Duration;
 
 use keyless::store::{self, Invocation};
 
-use daemon_proton_support::session_fault::{SESSION_FAULT_SENTENCE, info_call_count};
+use daemon_proton_support::session_fault::{
+    SESSION_FAULT_SENTENCE, info_call_count, until_the_session_has_been_probed,
+};
 use daemon_proton_support::session_verbs::{LogoutAnswer, stub_with_session_verbs};
 use daemon_proton_support::warm_cache::{
     FRESHNESS_SECONDS, PAST_FRESHNESS, STALE_SECONDS, TRANSPORT_FAILURE, TRANSPORT_FRAGMENT,
@@ -81,15 +83,12 @@ fn a_vendor_failure_whose_info_also_fails_keeps_the_value_and_reports_the_store_
         "a session fault must keep the value the daemon already held"
     );
     until_the_vendor_has_been_asked(&dir, 2);
+    until_the_session_has_been_probed(&dir);
 
     assert_eq!(
         value_from(&registry, DECLARED),
         held,
         "the value survived the failing refresh and then did not survive the read after it"
-    );
-    assert!(
-        info_call_count(&dir) >= 1,
-        "a non-transport failure never asked the session whether it was still alive"
     );
 
     drop(running);
@@ -181,13 +180,15 @@ fn a_missing_session_json_is_a_session_fault_decided_without_spawning_anything()
     );
     until_the_vendor_has_been_asked(&dir, 2);
 
+    // Stopping the daemon waits for the refresh still running, and a probe would
+    // come at its end: counted before that, zero would only mean "not yet".
+    drop(running);
     assert_eq!(
         info_call_count(&dir),
         0,
         "a missing session.json still spawned a probe to confirm what the stat already knew"
     );
 
-    drop(running);
     let _ = std::fs::remove_dir_all(&dir);
 }
 

@@ -1,6 +1,8 @@
 use std::path::Path;
+use std::time::{Duration, Instant};
 
 use super::session_verbs::parse_verbs;
+use super::warm_cache::NEVER_HAPPENED;
 
 /// A vendor sentence that means nothing to the transport allowlist and
 /// matches no phrase measured anywhere in this crate — the shape "the
@@ -23,4 +25,19 @@ pub fn info_call_count(dir: &Path) -> usize {
         .into_iter()
         .filter(|line| line.verb == "info")
         .count()
+}
+
+/// Wait until `pass-cli info` has run once.
+///
+/// The probe follows a read's failure, so it is still to come when the read's
+/// own vendor call is counted.
+pub fn until_the_session_has_been_probed(dir: &Path) {
+    let deadline = Instant::now() + NEVER_HAPPENED;
+    while Instant::now() < deadline {
+        if info_call_count(dir) >= 1 {
+            return;
+        }
+        std::thread::sleep(Duration::from_millis(50));
+    }
+    panic!("a non-transport failure never asked the session whether it was still alive");
 }

@@ -260,8 +260,14 @@ def _nested_calls_stay_bounded():
 def _units():
     from keyless_hooks.argv_exec import command_starts
     from keyless_hooks.process_calls import shell_commands
-    from keyless_hooks.shellview import expand_local_assignments, statements
+    from keyless_hooks.shellview import (expand_local_assignments, statements,
+                                         statements_before)
+    from keyless_hooks.arithmetic import arithmetic_end
     from keyless_hooks.config import load
+    from keyless_hooks.cwdwalk import Walk
+    from keyless_hooks.dollar_quotes import quoted_text
+    from keyless_hooks.programs.shellword import shell_value
+    from keyless_hooks.secretpaths import _closed_brackets
     from keyless_hooks.vaultscan import _texts
 
     return [
@@ -282,6 +288,28 @@ def _units():
         ("a language with no scan is not read",
          lambda: shell_commands("lua", "os.system('a b')"), []),
         ("calls nested in calls stay bounded", _nested_calls_stay_bounded, True),
+        ("spaces and newlines between the words change nothing",
+         lambda: command_starts("perl", ["-e", "'exec  \t \n ( @ARGV )'", "a", "b"]), [2]),
+        ("a newline still ends the statement a name is bound in", lambda: command_starts(
+            "python3", ["-c", "'x, y\n\n  a = sys.argv[1:]\nos.execvp(a[0], a)'", "a", "b"]), [2]),
+        ("an unclosed bracket is spelled as the literal it is",
+         lambda: [_closed_brackets(p) for p in (
+             "/a[b", "/[ab]", "/[ab][c", "/[]a", "/[!]a", "/[]]a[", "/[a/b]", "/[[a]")],
+         ["/a[[]b", "/[ab]", "/[ab][[]c", "/[[]]a", "/[[]!]a", "/[]]a[[]", "/[[]a/b]", "/[[a]"]),
+        ("arithmetic ends at its own pair", lambda: [arithmetic_end(t, 0) for t in (
+            "$((1))", "((a)(b)) x", "$((a) b)", "$((a", "((a))", "$(a)")],
+         [6, 0, 0, 0, 5, 0]),
+        ("the statement before a reading is the one before the whole",
+         lambda: statements_before([(0, 4), (7, 30), (12, 20), (22, 30), (33, 40)]),
+         [-1, 0, 0, 0, 3]),
+        ("`$'…'` is decoded as the shell decodes it", lambda: [quoted_text(w) for w in (
+            r"$'a\nb'", r"$'\x6f\160'", r"$'it\'s'", r"$'\q\\'", '$"a b"', "'a\\nb'", "$x", "a")],
+         ["a\nb", "op", "it's", "\\q\\", "a b", "a\\nb", None, None]),
+        ("a program in `$'…'` is the text it holds, and a mixed word is not", lambda: [
+            shell_value(w) for w in (r"$'a\'b'", '$"a\\"b"', "$'a'b")], ["a'b", 'a"b', None]),
+        ("a chain of `cd`s stops growing at the longest path the system opens",
+         lambda: max(len(d) for ds in Walk("cd nowhere; " * 2000 + "ls", ["/"]).cwds
+                     for d in ds) <= 4096, True),
         ("one shift, one word later",
          lambda: command_starts("perl", ["-e", "'alarm shift; exec @ARGV'", "9", "a", "b"]),
          [2, 3]),

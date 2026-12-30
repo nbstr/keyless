@@ -61,8 +61,8 @@ pub enum Op {
     Resolve,
     /// Liveness and version check. Reads no secret and touches no store.
     Ping,
-    /// The declared names. Names only — this is `ls` over the socket, and it
-    /// is as incapable of returning a value as `ls` is.
+    /// Every name the daemon serves, declared or minted. Names only: the reply
+    /// has no field a value could travel in.
     Names,
     /// The item and address names under a prefix, carried in `name`.
     Items,

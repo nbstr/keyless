@@ -26,7 +26,7 @@ __all__ = ["MAX_SCRIPT_BYTES", "resolve", "regular", "size", "read", "home",
 
 # debt: a file over MAX_SCRIPT_BYTES, or past MAX_TOTAL_BYTES read in one call,
 #       is NOT read — so a runner inside it is not seen. The bound is cost: the
-#       scan takes ~1.7 s on a 250 KiB script, the hook's timeout is 10 s, and a
+#       scan takes ~1 s on a 250 KiB script, the hook's timeout is 10 s, and a
 #       hook that times out fails open for EVERY check. Refusing an unread file
 #       instead was measured against real work on 2026-12-04 and is wrong here:
 #       a dispatcher run many times a day sat 2% under the bound, and a test
@@ -45,6 +45,10 @@ MAX_TOTAL_BYTES = 512 * 1024
 _UNRESOLVABLE = re.compile(r"[$`*?\[\\]")
 
 
+# `$PWD/x.sh` is `x.sh`: the shell keeps PWD at the directory it stands in.
+_WORKING = re.compile(r"\$(?:PWD|\{PWD\})(?=/|\Z)")
+
+
 def home():
     return os.environ.get("HOME") or os.path.expanduser("~")
 
@@ -57,6 +61,8 @@ def resolve(word, cwd):
     for spelling in ("${HOME}", "$HOME"):
         if path.startswith(spelling):
             path = home() + path[len(spelling):]
+    if cwd and _WORKING.match(path):
+        path = cwd + path[path.index("}") + 1 if path[1] == "{" else 4:]
     if path == "~" or path.startswith("~/"):
         path = home() + path[1:]
     if _UNRESOLVABLE.search(path):

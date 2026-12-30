@@ -20,17 +20,19 @@ says why the seal did not lift it.
 import re
 
 from .bindings import literal_bindings, resolve
+from .dollar_quotes import quoted_text
 from .executed import command_texts, work_bound
 from .kubectl import (HEADS as KUBECTL_HEADS, kubectl_args, kubectl_path,
                       opaque_substitutions)
 from .piped import LITERAL, piped_programs
 from .scripts import Reading, scripts_in
-from .seal import breach, keyless_run_tail
+from .seal import breach, innermost_child, keyless_run_tail
 from .shellview import (_REDIRECT_TOKEN, expansion, head_of, rest_after_head,
                         statement_spans, statements, tokens, unquote, words)
 
 __all__ = ["is_help", "verb_path", "per_config", "acts", "located_acts",
-           "unread_scripts", "overrun", "seal_note", "undecidable_pipes"]
+           "unread_scripts", "overrun", "seal_note", "undecidable_pipes",
+           "script_paths"]
 
 
 _HELP_FLAGS = frozenset(["--help", "-h", "-?", "help"])
@@ -133,22 +135,10 @@ def _alias_bodies(stmt):
         tok = rest[a:b]
         eq = tok.find("=")
         if eq > 0 and not tok.startswith("-"):
-            body = unquote(tok[eq + 1:])
+            body = quoted_text(tok[eq + 1:]) or unquote(tok[eq + 1:])
             if body.strip():
                 out.append(body)
     return out
-
-
-def _innermost_child(tail, seals):
-    """The command at the end of `keyless run … -- keyless run … -- <cmd>`, and
-    whether any run on the way seals it. A stack is walked here and not a text per
-    level, which would spell the rest of the line once for each."""
-    while tail.lstrip().startswith("keyless"):
-        inner, sealed = keyless_run_tail(tail)
-        if not inner:
-            break
-        tail, seals = inner, seals or sealed
-    return tail, seals
 
 
 def _texts(cmd, cfg, cwd=None, reading=None, blind=None):
@@ -203,7 +193,7 @@ def _texts(cmd, cfg, cwd=None, reading=None, blind=None):
             for stmt in statements(text):
                 tail, seals = keyless_run_tail(stmt)
                 if tail:
-                    tail, seals = _innermost_child(tail, seals)
+                    tail, seals = innermost_child(tail, seals)
                     pending[sealed or seals].append((tail, origin, where, depth))
                 for body in _alias_bodies(stmt):
                     pending[sealed].append((body, origin, where, depth))
@@ -272,7 +262,7 @@ def _scan(payload, cfg):
     if _SCAN.get("payload") is payload and _SCAN.get("cfg") is cfg:
         return _SCAN["acts"], _SCAN["reading"]
     found = []
-    reading = Reading()
+    reading = Reading(payload.command or "")
     blind = []
     note = ""
     if payload.event == "PreToolUse" and payload.tool == "Bash":
@@ -325,6 +315,11 @@ def unread_scripts(payload, cfg):
 def overrun(payload, cfg):
     """True when this call unfolds into more command text than one scan reads."""
     return _scan(payload, cfg)[1].overrun
+
+
+def script_paths(payload, cfg):
+    """The path of every script file read for this call, nested ones included."""
+    return sorted(_scan(payload, cfg)[1].seen)
 
 
 def acts(payload, cfg):

@@ -21,7 +21,8 @@ scan the tool call gets:
     make, npm|pnpm|yarn|bun run           `manifests.py`
 
 `cd`/`pushd` to a literal directory moves the base that later relative paths
-resolve against, because `cd /tmp && bash x.sh` runs `/tmp/x.sh`.
+resolve against, because `cd /tmp && bash x.sh` runs `/tmp/x.sh`. After `cd X;` the
+shell may still stand where it was, so the script is read beside both (`cwdwalk`).
 
 The text returned is the file's text with its COMMENTS blanked. A comment that
 quotes an act — `# never \\`<runner> -- env\\` here` — is prose about the act,
@@ -40,23 +41,21 @@ file was read whole, and its own writes are its business.
 A file over the size bound is not read and not refused; `scriptpaths.py` carries
 that debt and the measurement that decided it.
 
-debt: only KL-VAULT and KL-RUNNER read through these files. KL-FILE, KL-ENV and
-      KL-SWITCH still scan the tool call alone, so a reader, a dump or the off
-      switch written into a script by an earlier call runs unseen
-      (`script_on_disk` in tests/test_adversarial.py). Tracked: nbstr/keyless#117.
-      A function the read scripts DEFINE and never call is scanned as if run —
+KL-VAULT and KL-RUNNER read every statement of these files. KL-FILE, KL-ENV and
+KL-SWITCH read them through `filetexts.py`, which says which statements count.
+
+debt: a function the read scripts DEFINE and never call is scanned as if run —
       the pack's rule for an inline `f() { … }` — so a library defining an
       unused runner function refuses every script that sources it.
-      Upgrade trigger: #117 picked up, or a replayed session refused on an
-      uncalled function.
+      Upgrade trigger: a replayed session refused on an uncalled function.
 
 "Writes" is decided with the allowlist on the CLOSED side: a redirect onto the
 path always counts, and so does any other statement naming the path unless it is
 known to leave the content alone. Its head is one of `_NON_WRITERS`, a small
 closed set of programs that only read, list or change modes; or
 `statement_writes` reads the operator that would write and finds none — `sed`
-without `-i`, the source of a `cp`, `git diff`. A writer nobody listed fails
-toward refusing.
+without `-i`, `git diff`. A writer nobody listed fails toward refusing. A copy, an
+output option inside a longer word and a compiler are read by `output_names`.
 
 A script that does not exist and that nothing in the call writes is silence: the
 shell cannot run it either (`scriptpaths.py`).
@@ -64,13 +63,18 @@ shell cannot run it either (`scriptpaths.py`).
 
 import os
 import re
+from bisect import bisect_left
 
+from .cwdwalk import MOVERS, Walk
+from .genuine_heads import Heads
 from .languages import FOREIGN
 from .manifests import NPM_HEADS, make_lines, npm_lines
-from .scriptpaths import (MAX_SCRIPT_BYTES, MAX_TOTAL_BYTES, executable, home,
+from .output_names import (COPIERS, attached_outputs, compiled_outputs, copies,
+                           is_binary)
+from .scriptpaths import (MAX_SCRIPT_BYTES, MAX_TOTAL_BYTES, executable,
                           read, regular, resolve, size)
 from .shellview import (_walk_head, head_of, heredocs, rest_after_head,
-                        statement_before, statement_spans, stripped, unquote, words)
+                        statement_spans, statements_before, stripped, unquote, words)
 
 from .statement_writes import statements_of
 
@@ -94,6 +98,7 @@ _SNIFF = 4096
 # `bash` / `zsh` long options that consume the next word.
 _VALUED_LONG = frozenset(["--rcfile", "--init-file"])
 
+_PAREN = re.compile(r"[()]")
 _REDIRECT = re.compile(r"^\d*[<>]")
 _WRITE_REDIRECT = re.compile(r"^(?:\d*|&)(?:>>|>\||>)(.*)$")
 
@@ -115,16 +120,19 @@ _STDIN_REDIRECT = re.compile(r"^0?<(?![<&>(])(.*)$")
 class Reading(object):
     """What one Bash call's script files hold, and what could not be read."""
 
-    __slots__ = ("unread", "bytes", "seen", "overrun")
+    __slots__ = ("call", "unread", "refused", "bytes", "seen", "overrun")
 
-    def __init__(self):
+    def __init__(self, call=""):
+        self.call = call     # the whole text of the call
+        self.refused = set()
         self.seen = set()    # paths already read: a file sourced four times is one text
         self.unread = []     # (path, "written"): the call writes it and runs it
         self.bytes = 0
         self.overrun = False  # the scan stopped before it had read every text
 
     def refuse(self, path, reason):
-        if all(p != path for p, _r in self.unread):
+        if path not in self.refused:
+            self.refused.add(path)
             self.unread.append((path, reason))
 
 
@@ -288,20 +296,9 @@ def _raw_head(stmt):
     return ""
 
 
-def _cd(stmt, cwd):
-    """The working directory after a `cd` / `pushd`, or None if it cannot be named."""
-    args = _positionals(stmt)
-    if not args:
-        return home()
-    if args[0] == "-":
-        return None
-    target = resolve(args[0], cwd)
-    return target if target and os.path.isdir(target) else None
-
-
-def _piped_from_cat(text, view, spans, idx):
+def _piped_from_cat(text, view, spans, before, idx):
     """The files `cat F… |` pipes into the statement at `idx`, or []."""
-    k = statement_before(spans, idx)
+    k = before[idx]
     if k < 0:
         return []
     prev_start, prev_end = spans[k]
@@ -343,7 +340,7 @@ def _admit(path, reading, by_path):
     return blank_comments(raw.decode("utf-8", "replace"))
 
 
-def _operands(text, view, spans, idx, stmt, head):
+def _operands(text, view, spans, before, idx, stmt, head, arguments):
     """[(word, run by path)] — the files this one statement hands the shell."""
     if head in SHELLS:
         kind, word = _shell_operand(stmt)
@@ -356,12 +353,67 @@ def _operands(text, view, spans, idx, stmt, head):
         redirected = _stdin_file(stmt)
         if redirected:
             return [(redirected, False)]
-        return [(w, False) for w in _piped_from_cat(text, view, spans, idx)]
+        return [(w, False) for w in _piped_from_cat(text, view, spans, before, idx)]
     if head in ("source", "."):
         args = _positionals(stmt)
         return [(args[0], False)] if args else []
     raw = _raw_head(stmt)
-    return [(raw, True)] if "/" in raw else []
+    return [(raw, True)] if "/" in raw and idx not in arguments else []
+
+
+_EXPANDED = re.compile(r"\$(?:\{[!#]?)?([A-Za-z_]\w*)")
+_ARRAY_NAME = re.compile(r"([A-Za-z_]\w*)\+?\Z")
+
+
+def _arguments(text, view, spans, stmts, heads):
+    """The indexes of the statements whose words are arguments and name no program:
+    the elements of an array, `A=(a/b c/d)`, and the rest of a command whose argument
+    was a substitution: `git diff $(git merge-base a b) origin/main` is cut at the
+    `)`, and `origin/main` is an argument of `git` and no program. After an
+    assignment, or where the substitution IS the command, `X=$(y) ./run.sh`, the
+    word is the program.
+
+    Both hold only where nothing runs the words: the command before the substitution
+    is `inert`, and so is every statement that expands the array."""
+    if ")" not in view:
+        return frozenset()
+    opened = {}
+    waiting = []
+    starts = [a for a, _b in spans]
+    out = set()
+    coming = 0
+    run = None
+    for m in _PAREN.finditer(view):
+        while coming < len(starts) and starts[coming] <= m.start():
+            # The innermost bracket around a statement is the one it belongs to.
+            if waiting and view[waiting[-1] - 1:waiting[-1]] == "=":
+                if run is None:
+                    run = {name for stmt, _head, _ats in stmts
+                           if "$" in stmt and not heads.inert(stmt)
+                           for name in _EXPANDED.findall(stmt)}
+                end = waiting[-1] - 1
+                name = _ARRAY_NAME.search(view[max(0, end - 64):end])
+                if name and name.group(1) not in run:
+                    out.add(coming)
+            coming += 1
+        if m.group(0) == "(":
+            waiting.append(m.start())
+        elif waiting:
+            opened[m.start()] = waiting.pop()
+    for idx, start in enumerate(starts):
+        end = start - 1
+        while end >= 0 and view[end] in " \t":
+            end -= 1
+        at = opened.get(end, 0)
+        if not at or view[at - 1] not in "$<>":
+            continue
+        outer = bisect_left(starts, at) - 1
+        if outer < 0:
+            continue
+        before = text[starts[outer]:at - 1]
+        if heads.inert(before) if before.strip() else outer in out:
+            out.add(idx)
+    return out
 
 
 # The idioms a script uses to name its OWN directory. Inside a script read from
@@ -384,38 +436,128 @@ def _script_dir(text, origin):
     return _CD_PWD.sub(lambda m: m.group(1), text)
 
 
-def _written(text, spans, stmts, run_idx, path):
-    """True when a statement other than the one at `run_idx` may write `path`."""
-    run_start, run_end = spans[run_idx]
-    judged = None
-    for k, (stmt, head, at) in enumerate(stmts):
-        if spans[k][0] < run_end and run_start < spans[k][1]:
-            # The run itself, or another reading of the same words: `perl -e
-            # 'exec @ARGV' bash x.sh` is also the statement `bash x.sh`.
-            continue
-        if resolve(_raw_head(stmt), at) == path:
-            # Running the same file again is a run, not a write.
-            continue
-        # An interpreter that runs its own argv names what that command names,
-        # and the command is judged as the statement it also is.
-        runs_its_argv = head in FOREIGN and any(
-            a > spans[k][0] and b == spans[k][1] for a, b in spans)
-        starts = [a for a, _b in words(stmt)]
-        toks = [stmt[a:b] for a, b in words(stmt)]
-        for j, tok in enumerate(toks):
-            m = _WRITE_REDIRECT.match(tok)
-            if m:
-                target = m.group(1) or (toks[j + 1] if j + 1 < len(toks) else "")
-                if target and resolve(target, at) == path:
-                    return True
-                continue
-            if head in _NON_WRITERS or runs_its_argv or resolve(tok, at) != path:
-                continue
-            if judged is None:
-                judged = statements_of(text, text)
-            if judged[k].writes(tok, starts[j], path, at, lambda p: p == path):
-                return True
-    return False
+_JUDGED_FLOOR = 1 << 20
+
+
+class _Writers(object):
+    """Which statements of one text may write which path.
+
+    Asked once per script the text runs, so the statements are read once and
+    looked up by path. Comparing every statement with every run is quadratic, and
+    a call running several hundred scripts outlasted the hook's timeout.
+    """
+
+    __slots__ = ("text", "spans", "stmts", "naming", "judged", "found", "native",
+                 "heads", "anything", "left")
+
+    def __init__(self, text, spans, stmts, heads):
+        self.text = text
+        self.spans = spans
+        self.stmts = stmts
+        self.naming = None
+        self.judged = None
+        self.found = {}
+        self.native = set()
+        self.heads = heads
+        # Statements that may write any file, for all this can say.
+        self.anything = []
+        # Judging one word reads its whole statement, so a statement naming a script
+        # a thousand times costs the square of its length. Past this many characters
+        # a word is taken as written, which refuses.
+        self.left = _JUDGED_FLOOR + 8 * len(text)
+
+    def write(self, run_idx, path, by_path):
+        """True when a statement other than the one at `run_idx` may write `path`. A
+        program the call compiles is no script when it is run `by_path`, and is one
+        to a shell that is handed it."""
+        if path not in self.found:
+            self.found[path] = self._writing(path)
+        if path in self.native and not by_path:
+            return True
+        run_start, run_end = self.spans[run_idx]
+        if self.anything:
+            found = self.found[path] + self.anything
+        else:
+            found = self.found[path]
+        # Not the run itself, nor another reading of the same words: `perl -e
+        # 'exec @ARGV' bash x.sh` is also the statement `bash x.sh`.
+        return any(a >= run_end or run_start >= b for a, b in found)
+
+    def _writing(self, path):
+        """The spans of the statements that may write `path`."""
+        if self.naming is None:
+            self.naming = self._names()
+        out = []
+        for k, tok, start in self.naming.get(path, ()):
+            if start is not None and self.left > 0:
+                self.left -= len(self.stmts[k][0]) * len(self.stmts[k][2])
+                if self.judged is None:
+                    self.judged = statements_of(self.text, self.text)
+                if not any(self.judged[k].writes(tok, start, path, at, lambda p: p == path)
+                           for at in self.stmts[k][2]):
+                    continue
+            out.append(self.spans[k])
+        return out
+
+    def _names(self):
+        """{path: [(statement, word, its offset, or None for a redirect target)]}
+        for every word that could be a write of the path it names."""
+        out = {}
+        copied = []
+        binary = {}
+        starts = {}
+        for a, b in self.spans:
+            starts[b] = max(a, starts.get(b, a))
+        for k, (stmt, head, ats) in enumerate(self.stmts):
+            raw = _raw_head(stmt)
+            own = [resolve(raw, at) for at in ats]
+            # An interpreter that runs its own argv names what that command names,
+            # and the command is judged as the statement it also is.
+            reads = head in _NON_WRITERS or (
+                head in FOREIGN and starts[self.spans[k][1]] > self.spans[k][0])
+            spans = words(stmt)
+            compiled = compiled_outputs(stmt, self.heads.genuine(stmt)
+                                        if "-o" in stmt else "")
+            for j, (a, b) in enumerate(spans):
+                tok = stmt[a:b]
+                if tok in compiled:
+                    name = tok[2:] if tok.startswith("-o") else tok
+                    self.native.update(filter(None, (resolve(name, at) for at in ats)))
+                    continue
+                m = _WRITE_REDIRECT.match(tok)
+                if m:
+                    target = m.group(1) or (stmt[spans[j + 1][0]:spans[j + 1][1]]
+                                            if j + 1 < len(spans) else "")
+                    entry = (k, tok, None)
+                elif reads or head in COPIERS:
+                    # A copy writes its destination, which `copies` names; what it
+                    # copies FROM is read, or gone.
+                    continue
+                else:
+                    target, entry = tok, (k, tok, a)
+                named = [(target, entry)]
+                if not m:
+                    named.extend((name, (k, tok, None)) for name in attached_outputs(tok))
+                for name, entry in named:
+                    for path in {resolve(name, at) for at in ats} if name else ():
+                        # Running the same file again is a run, not a write.
+                        if path and path not in own:
+                            out.setdefault(path, []).append(entry)
+            if head in COPIERS:
+                for at in ats:
+                    made = copies(stmt, head, at)
+                    if made is None:
+                        self.anything.append(self.spans[k])
+                        break
+                    copied.extend((k, resolve(source, at), path) for source, path in made)
+        for k, source, made in copied:
+            # A copy of a program that is not text makes no script, unless the call
+            # writes the source as well.
+            if source not in binary:
+                binary[source] = source in self.native or is_binary(source)
+            if made != source and (source in out or not binary[source]):
+                out.setdefault(made, []).append((k, "", None))
+        return out
 
 
 def scripts_in(text, cwd, reading, outer=True, origin=None):
@@ -439,33 +581,36 @@ def scripts_in(text, cwd, reading, outer=True, origin=None):
     text = _script_dir(text, origin)
     view = stripped(text)
     spans = statement_spans(text)
-    # (statement, head, the cwd it runs in), with `cd` followed — computed whole
-    # first, because a write AFTER the run in the text can still be a write
-    # BEFORE it in time (`bash x.sh & cat > x.sh <<EOF …`).
+    # (statement, head, the directories it may run in): a `cd` can fail, and the
+    # shell then runs the script beside where it stood. Computed whole first,
+    # because a write AFTER the run in the text can still be a write BEFORE it in
+    # time (`bash x.sh & cat > x.sh <<EOF …`).
     stmts = []
-    for start, end in spans:
+    for (start, end), ats in zip(spans, Walk(text, [cwd]).cwds):
         stmt = text[start:end]
-        head = head_of(stmt)
-        stmts.append((stmt, head, cwd))
-        if head in ("cd", "pushd"):
-            cwd = _cd(stmt, cwd)
-    for idx, (stmt, head, cwd) in enumerate(stmts):
-        if not head or head in ("cd", "pushd"):
+        stmts.append((stmt, head_of(stmt), ats))
+    heads = Heads(reading.call, text, {head for _stmt, head, _ats in stmts})
+    writers = _Writers(text, spans, stmts, heads)
+    arguments = _arguments(text, view, spans, stmts, heads)
+    before = statements_before(spans)
+    for idx, (stmt, head, ats) in enumerate(stmts):
+        if not head or head in MOVERS:
             continue
-        if head == "make":
-            out.extend(make_lines(stmt, cwd))
-            continue
-        if head in NPM_HEADS:
-            out.extend(npm_lines(stmt, head, cwd))
-            continue
-        for word, by_path in _operands(text, view, spans, idx, stmt, head):
-            path = resolve(word, cwd)
-            if not path:
-                continue
-            if outer and _written(text, spans, stmts, idx, path):
-                reading.refuse(path, "written")
-                continue
-            body = _admit(path, reading, by_path)
-            if body is not None and body.strip():
-                out.append((body, path, cwd))
+        operands = () if head == "make" or head in NPM_HEADS else \
+            _operands(text, view, spans, before, idx, stmt, head, arguments)
+        for at in ats:
+            if head == "make":
+                out.extend(make_lines(stmt, at))
+            elif head in NPM_HEADS:
+                out.extend(npm_lines(stmt, head, at))
+            for word, by_path in operands:
+                path = resolve(word, at)
+                if not path:
+                    continue
+                if outer and writers.write(idx, path, by_path):
+                    reading.refuse(path, "written")
+                    continue
+                body = _admit(path, reading, by_path)
+                if body is not None and body.strip():
+                    out.append((body, path, at))
     return out

@@ -47,6 +47,7 @@ import os
 from .. import claude_settings, declarations, secretpaths
 from ..claude_settings import (DENY_RULE, HOOK_ENTRY, SWITCH_OFF,
                                UNDETERMINED)
+from ..cwdwalk import MOVERS, Walk, start_of
 from ..statement_writes import (spells_settings, statements_of, views,
                                 writes_a_protected_file)
 from . import switch
@@ -128,45 +129,51 @@ class _Context(object):
 
 
 def _scan(text, raw, payload, cfg, context):
-    cwd = payload.cwd
-    for stmt in statements_of(text, raw):
-        head = stmt.head
-        moved = switch._cd_target(stmt.text, head, cwd)
-        if moved is not None:
-            cwd = moved
+    for stmt, cwds in zip(statements_of(text, raw),
+                          Walk(text, start_of(payload)).cwds):
+        if stmt.head in MOVERS and not stmt.redirected:
             continue
-        operands = stmt.operands(cfg.interpreters)
-        resolved = {cand: secretpaths.resolve(cand, cwd) for cand, _s in operands}
-        judged = False
-        for cand, start in operands:
-            path = resolved[cand]
-            if path is None:
-                if claude_settings.looks_like_settings_path(cand) and \
-                        stmt.writes(cand, start, None, cwd, context.protected):
-                    return _deny(UNDETERMINED, head, shell=True)
+        for cwd in cwds:
+            hit = _judge(stmt, cwd, cfg, context)
+            if hit:
+                return hit
+    return None
+
+
+def _judge(stmt, cwd, cfg, context):
+    head = stmt.head
+    operands = stmt.operands(cfg.interpreters)
+    resolved = {cand: secretpaths.resolve(cand, cwd) for cand, _s in operands}
+    judged = False
+    for cand, start in operands:
+        path = resolved[cand]
+        if path is None:
+            if claude_settings.looks_like_settings_path(cand) and \
+                    stmt.writes(cand, start, None, cwd, context.protected):
+                return _deny(UNDETERMINED, head, shell=True)
+            continue
+        if claude_settings.is_settings_path(path, context.explicit):
+            judged = judged or os.path.lexists(path)
+            if not stmt.writes(cand, start, path, cwd, context.protected):
                 continue
-            if claude_settings.is_settings_path(path, context.explicit):
-                judged = judged or os.path.lexists(path)
-                if not stmt.writes(cand, start, path, cwd, context.protected):
-                    continue
-                reason = _file_reason(path, resolved, context)
-                if reason:
-                    return _deny(reason, head, shell=True)
-                continue
-            if head not in switch._DIR_SAFE_HEADS and os.path.isdir(path):
-                reason = _directory_reason(path, context)
-                judged = judged or reason is not None
-                if reason and stmt.writes(cand, start, path, cwd, context.protected):
-                    return _deny(reason, head, shell=True)
-        if stmt.program is not None and not judged and \
-                spells_settings(stmt.text + "\n" + stmt.program.spelled(),
-                                context.explicit) and \
-                writes_a_protected_file(stmt.program, cwd, context.protected):
-            # No operand named a settings file on disk, but the program spells
-            # one in pieces — `(Path.home() / '.claude' / 'settings.json')
-            # .write_text(…)`, `process.env.HOME + '/.claude/settings.json'` —
-            # and writes one, or writes somewhere it does not spell at all.
-            return _deny(UNDETERMINED, head, shell=True)
+            reason = _file_reason(path, resolved, context)
+            if reason:
+                return _deny(reason, head, shell=True)
+            continue
+        if head not in switch._DIR_SAFE_HEADS and os.path.isdir(path):
+            reason = _directory_reason(path, context)
+            judged = judged or reason is not None
+            if reason and stmt.writes(cand, start, path, cwd, context.protected):
+                return _deny(reason, head, shell=True)
+    if stmt.program is not None and not judged and \
+            spells_settings(stmt.text + "\n" + stmt.program.spelled(),
+                            context.explicit) and \
+            writes_a_protected_file(stmt.program, cwd, context.protected):
+        # No operand named a settings file on disk, but the program spells
+        # one in pieces — `(Path.home() / '.claude' / 'settings.json')
+        # .write_text(…)`, `process.env.HOME + '/.claude/settings.json'` —
+        # and writes one, or writes somewhere it does not spell at all.
+        return _deny(UNDETERMINED, head, shell=True)
     return None
 
 

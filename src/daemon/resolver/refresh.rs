@@ -17,7 +17,7 @@ const REFRESH_WORKERS: usize = 2;
 ///
 /// Mirrors the renewal loop's own floor: a store that is down must not be
 /// asked once per read while every reader is being served from memory anyway.
-const REFRESH_RETRY_FLOOR: Duration = Duration::from_secs(5);
+pub(super) const REFRESH_RETRY_FLOOR: Duration = Duration::from_secs(5);
 
 /// How often the workers drop entries nobody has read since they went stale.
 ///
@@ -136,6 +136,11 @@ impl Resolver {
                         return;
                     }
                     if let Some(name) = shared.queue.pop_front() {
+                        // From here the flight says the name is being asked
+                        // for, and it is gone the moment the answer lands.
+                        // Marked queued any longer, a reader arriving just
+                        // after would start no refresh at all.
+                        shared.queued.remove(&name);
                         break Some(name);
                     }
                     let (guard, timeout) = self
@@ -163,7 +168,6 @@ impl Resolver {
                             self.fetch(&name);
                         }
                     }
-                    self.lock().queued.remove(&name);
                 }
                 None => {
                     if self.clock.since(last_sweep) >= SWEEP_INTERVAL {

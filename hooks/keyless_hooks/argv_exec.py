@@ -39,6 +39,13 @@ _LONG_CODE = ("--eval", "--print")
 _JS_SPAWN = r"(?<![\w$])(?:spawn(?:Sync)?|exec(?:File)?(?:Sync)?|Command)\s*\(\s*"
 _ARGV_N = r"ARGV\s*(?:\[\s*(\d+))?"
 
+# These patterns run over text a call chose, inside a hook that lets the call
+# through when it times out, so none may cost more than its input's length. Two
+# rules keep them so: `_tidy` leaves no run of spaces for adjacent `\s*` to share
+# out, and every gap that is not a space is `_GAP` characters at most.
+_GAP = "{0,200}"
+_SPACES = re.compile(r"\s+")
+
 # Per language: the rewrites that give every spelling of the argv one name, then
 # the process call whose first argument is it. The call's groups are indexes to
 # add up; `skips` counts the arguments a script removes before the call.
@@ -51,9 +58,9 @@ _SKIPS = {
 }
 _CALLS = {
     "perl": re.compile(
-        r"(?<![\w$@%&>-])(?:exec|system)\b\s*\(?\s*(?:\{[^{}]*\}\s*)?"
-        r"(?:\"|join\b[^,;]*,\s*)?(?:@ARGV\b\s*(?:\[\s*(\d+)\s*\.\.)?|\$ARGV\s*\[\s*(\d+))"
-        r"|(?<![\w$@%&>-])open\b[^;]*?\|[^;]*?,\s*@ARGV\b()()"),
+        r"(?<![\w$@%&>-])(?:exec|system)\b\s*\(?\s*(?:\{[^{}]" + _GAP + r"\}\s*)?"
+        r"(?:\"|join\b[^,;]" + _GAP + r",\s*)?(?:@ARGV\b\s*(?:\[\s*(\d+)\s*\.\.)?|\$ARGV\s*\[\s*(\d+))"
+        r"|(?<![\w$@%&>-])open\b[^;|]" + _GAP + r"\|[^;@]" + _GAP + r",\s*@ARGV\b()()"),
     "ruby": re.compile(
         r"(?<![\w$@:])(?:exec|system|spawn|popen\w*|capture\w*)\b\s*\(?\s*\[?\s*\*?" + _ARGV_N),
     "js": re.compile(
@@ -66,7 +73,7 @@ _CALLS = {
         + _ARGV_N + r"\s*:?\s*\]?\s*(?:\[\s*(\d+))?"),
     "php": re.compile(
         r"(?<![\w$>:])(?:exec|system|passthru|shell_exec|popen|proc_open|pcntl_exec)\s*\(\s*"
-        r"(?:(?:implode|join)\s*\([^,()]*,\s*)?(?:array_slice\s*\(\s*\$argv\s*,\s*(\d+)"
+        r"(?:(?:implode|join)\s*\([^,()]" + _GAP + r",\s*)?(?:array_slice\s*\(\s*\$argv\s*,\s*(\d+)"
         r"|\$argv\s*\[\s*(\d+))"),
 }
 # What the first argument is called: `argv[0]` names the script in Python, Node
@@ -155,6 +162,7 @@ def _skipped(language, code):
     does not run its arguments."""
     if "ARGV" not in code and "argv" not in code:
         return None
+    code = _tidy(code)
     skips = len(_SKIPS[language].findall(code))
     if language == "python":
         code = re.sub(r"\b(?:sys\s*\.\s*)?argv\b", "ARGV", code)
@@ -168,6 +176,12 @@ def _skipped(language, code):
     if not found:
         return None
     return max(max(found) - _FIRST[language], 0) + skips
+
+
+def _tidy(code):
+    """`code` with each run of white space made one character, a newline when the
+    run holds one: it still ends a statement."""
+    return _SPACES.sub(lambda m: "\n" if "\n" in m.group(0) else " ", code)
 
 
 def _aliases(code):

@@ -6,15 +6,9 @@
 //! `pass` statement, a line of prose inside a string, and a script's `argv` were
 //! each refused as a vault read. So this names the languages that are not shell,
 //! and nothing else; a program missing from [`FOREIGN`] is treated as shell,
-//! the direction that keeps scanning.
-//!
-//! debt: a foreign body or `-c` payload contributes no shell text except Perl,
-//!       Ruby and PHP backticks, so a print verb handed to the language's own
-//!       process API (`os.system("…")`, `execSync("…")`) is not seen by KL-VAULT
-//!       or KL-RUNNER. Reading those bodies as shell did not see it either: the
-//!       verb sits in a string argument the shell view blanks.
-//!       Upgrade trigger: a replayed session or an adversarial row reaches a
-//!       print verb through one of those calls. nbstr/keyless#89.
+//! the direction that keeps scanning. The shell such code does run is read
+//! where it is handed to a process API ([`super::process_calls`]) or
+//! back-quoted in a language that runs one.
 
 /// Interpreters whose code is a language of their own, with the short-option
 /// LETTERS that hand them that code inline. A bundled flag counts (`perl -ne`,

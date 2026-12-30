@@ -378,6 +378,26 @@ impl std::fmt::Debug for Pass<'_> {
     }
 }
 
+/// The exclusive `flock` on a generation its creator has not published.
+///
+/// Released by asking, never by closing alone. The lock belongs to the open
+/// file, and every child another thread forks holds a copy of that until it
+/// execs, so a lock given up by closing would outlive its holder for as long as
+/// such a child takes. Asking releases it for every copy at once. Each way a
+/// generation stops being built drops this: a publish, the [`Building`] guard,
+/// and the [`Generations`] holding it.
+///
+/// A process that crashes asks for nothing, and there the kernel releases the
+/// lock when the last copy closes. A sweep in between passes over the leftover
+/// once, and the next one retires it.
+struct BuildLock(fs::File);
+
+impl Drop for BuildLock {
+    fn drop(&mut self) {
+        let _ = self.0.unlock();
+    }
+}
+
 /// A generation its creator has not published yet.
 ///
 /// Dropping it gives the generation up, so whatever is left on disk is retired
@@ -443,7 +463,7 @@ pub struct Generations {
     /// The generations this process has created and not yet published, each
     /// with the exclusive `flock` on its directory that says so to every other
     /// process. See [`Generations::create`].
-    building: Mutex<BTreeMap<GenerationName, fs::File>>,
+    building: Mutex<BTreeMap<GenerationName, BuildLock>>,
 }
 
 /// What a pending session fault is about — read by
@@ -632,7 +652,7 @@ impl Generations {
         if let Ok(held) = fs::File::open(&dir)
             && held.lock().is_ok()
         {
-            self.lock_building().insert(name.clone(), held);
+            self.lock_building().insert(name.clone(), BuildLock(held));
         }
         Ok((name, dir))
     }
@@ -646,7 +666,7 @@ impl Generations {
         }
     }
 
-    fn lock_building(&self) -> MutexGuard<'_, BTreeMap<GenerationName, fs::File>> {
+    fn lock_building(&self) -> MutexGuard<'_, BTreeMap<GenerationName, BuildLock>> {
         self.building.lock().unwrap_or_else(PoisonError::into_inner)
     }
 
@@ -1478,6 +1498,35 @@ mod tests {
              candidate: {candidates:?}"
         );
 
+        let _ = fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn a_lock_given_up_is_released_even_while_a_forked_child_holds_a_copy() {
+        let dir = scratch("candidates-forked-copy");
+        let daemon = Generations::at(dir.clone());
+        let (current, _) = daemon.create(None).expect("create current");
+        daemon.publish(&current, None).expect("publish current");
+
+        let login = Generations::at(dir.clone());
+        let (left_behind, _) = login.create(None).expect("create a generation");
+        // What a child has between `fork` and `exec`: the same open file.
+        let copy = login
+            .lock_building()
+            .get(&left_behind)
+            .expect("the generation is held")
+            .0
+            .try_clone()
+            .expect("duplicate the descriptor");
+        drop(login);
+
+        let later = SystemTime::now() + Duration::from_secs(3600);
+        let candidates = daemon.candidates(later, Duration::from_secs(1));
+        assert!(
+            candidates.iter().any(|c| c.name() == Some(&left_behind)),
+            "a lock its holder gave up still protects the generation: {candidates:?}"
+        );
+        drop(copy);
         let _ = fs::remove_dir_all(&dir);
     }
 

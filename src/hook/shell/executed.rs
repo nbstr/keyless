@@ -12,6 +12,7 @@ use super::head::head_of;
 use super::heredoc::{Heredoc, heredocs};
 use super::languages::{BACKTICK_RUNS_SHELL, is_foreign};
 use super::payloads::interpreter_payloads;
+use super::process_commands::process_commands;
 use super::statement::statements;
 use super::substitution::substitution_spans;
 use super::text::{Chars, py_strip, sub};
@@ -148,6 +149,8 @@ fn read_as_payload(doc: &Heredoc, text: &str, payloads: &[String]) -> bool {
     let (Some(start), Some(&(_, end))) = (doc.start, doc.spans.last()) else {
         return false;
     };
+    // Only a doc inside a quoted string can sit inside a payload, which is the
+    // inside of one; the test spares the search for every other doc.
     if !doc.nested {
         return false;
     }
@@ -177,9 +180,10 @@ pub fn work_bound(text: &str) -> usize {
 
 /// Every text the shell will RUN as a command line, starting from `cmd`.
 ///
-/// Three extractors, applied to each other's output until nothing new
+/// Four extractors, applied to each other's output until nothing new
 /// appears: a substitution the shell executes, a string handed to an
-/// interpreter, and a here-document body fed to one. Once each was not enough:
+/// interpreter, a here-document body fed to one, and a command a program in
+/// another language hands to a process API. Once each was not enough:
 /// in `echo "$(sh -c 'op read x')"` the verb is inside the payload of the
 /// substitution's body, and in `sh -c 'echo "$(op read x)"'` inside the
 /// substitution of the payload. The texts stop once their characters pass
@@ -218,6 +222,7 @@ pub fn command_texts(cmd: &str, interpreters: &dyn Names) -> Vec<String> {
                 .collect();
             next.extend(payloads);
             next.extend(fed_bodies(&fed, interpreters));
+            next.extend(process_commands(&text, &docs, interpreters));
         }
         frontier = next;
     }

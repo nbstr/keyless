@@ -33,8 +33,9 @@ import sys
 import tempfile
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
-from harness import Suite, bash, drive  # noqa: E402
+from harness import (CPU_CEILING_S, HookCpu, Suite, bash, drive)  # noqa: E402
 
 OP = "o" + "p read op://vault/item/field"
 RAILWAY = "rail" + "way variables"
@@ -54,6 +55,7 @@ def run():
         _the_recipe_is_in_every_refusal(s)
     finally:
         shutil.rmtree(root, ignore_errors=True)
+    _stacked(s)
     return s
 
 
@@ -227,6 +229,27 @@ def _the_recipe_is_in_every_refusal(s):
                    "| grep -q <pattern>'", v.message)
         s.check_in("%s says the output is withheld, not redacted" % label,
                    "withheld from you, not redacted", v.message)
+
+
+
+def _stacked(s):
+    """`keyless run` in front of `keyless run`: one seal seals what is under it."""
+    from keyless_hooks.seal import innermost_child
+    for label, tail, want in (
+            ("a plain stack", "keyless run -s A -- keyless run -s B -- x y", ("x y", False)),
+            ("sealed at the top", "keyless run --sealed -- keyless run -- x", ("x", True)),
+            ("sealed below", "keyless run -- keyless run --sealed -- x", ("x", True)),
+            ("no separator", "keyless run -s A keyless run -s B x", ("x", False)),
+            ("another verb", "keyless run -- keyless items", ("keyless items", False)),
+            ("nothing under it", "keyless items", ("keyless items", False)),
+            ("a command of another name", "keyless-x run -- y", ("keyless-x run -- y", False))):
+        s.check("stack: %s" % label, innermost_child(tail, False), want)
+    s.check("stack: a seal above is kept", innermost_child("keyless run -- x", True),
+            ("x", True))
+    with HookCpu() as cpu:
+        v = drive(bash("keyless run -s A -- " * 2000 + "op read op://a/b"))
+    s.check("stack: a verb under two thousand runs", v.kind, "deny")
+    s.check("stack: and in time", cpu.spent < CPU_CEILING_S, True)
 
 
 if __name__ == "__main__":

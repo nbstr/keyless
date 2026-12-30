@@ -31,11 +31,11 @@ import os
 import re
 
 from . import claude_settings, programs, secretpaths, written_operands
-from .executed import command_texts
+from .executed import command_texts, flatten_run_substitutions
 from .languages import is_foreign
 from .shellview import (HEREDOC_OPEN, candidate_operands, delegated_head,
                         expand_local_assignments, file_operands_spanned,
-                        flatten_substitutions, head_of, heredocs,
+                        head_of, heredocs,
                         positional_span, statement_spans, tokens, unquote,
                         words)
 
@@ -107,7 +107,9 @@ def views(cmd, base, interpreters):
     quotes a path in prose is not an act on it. The views over it: as written,
     an assignment resolved (`F=~/.config/keyless/hooks.json; echo x > $F`), and
     substitution delimiters flattened into the enclosing statement (quotes kept,
-    so a quoted argument stays one word). Then every text the shell will RUN — a
+    so a quoted argument stays one word; only the delimiters of a substitution the
+    shell runs, so `v=$(python3 -c '…open(p)…')` keeps the parentheses of its
+    program and is judged as the read it is). Then every text the shell will RUN — a
     substitution body, `bash -c '…'`, and a here-document fed to a shell — from
     `executed.command_texts`. A program in a language of its own is not shell:
     `Statement` judges it as the program it is, so its text is never re-read as
@@ -124,7 +126,7 @@ def views(cmd, base, interpreters):
     """
     shells = frozenset(h for h in interpreters if not is_foreign(h))
     out = [(view, cmd) for view in
-           [base, expand_local_assignments(base), flatten_substitutions(base)]]
+           [base, expand_local_assignments(base), flatten_run_substitutions(base)]]
     out.extend((text, text) for text in command_texts(cmd, shells))
     seen = set()
     unique = []

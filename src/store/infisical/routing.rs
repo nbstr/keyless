@@ -4,7 +4,7 @@ use crate::config::{Config, SecretRoute};
 
 use super::listing::Location;
 
-/// What `ls` prints where an environment would go, when a name has none.
+/// What stands where an environment would go, when a name has none.
 ///
 /// A word rather than a blank, because a blank column reads as "nothing to say
 /// here" and this is the opposite: it is the one fact that stops the name
@@ -27,7 +27,7 @@ pub struct Route {
 }
 
 impl Route {
-    /// One field for `ls`: `staging:/backend`, or `no-env:/backend`.
+    /// Where it points, in one field: `staging:/backend`, or `no-env:/backend`.
     #[must_use]
     pub fn describe(&self) -> String {
         format!("{}:{}", self.env.as_deref().unwrap_or(NO_ENV), self.path)
@@ -36,8 +36,8 @@ impl Route {
 
 /// Every declared name's Infisical coordinates, plus what an undeclared one gets.
 ///
-/// Public, and shared by the adapter and by `ls`, so the two cannot disagree
-/// about where a name points. A listing that showed a different environment from
+/// Public, so the adapter and anything that reports where a name points read one
+/// answer and cannot disagree. A listing that showed a different environment from
 /// the one the lookup uses would be worse than showing none at all — it would be
 /// the same invisible-environment hazard, wearing the clothes of the fix.
 #[derive(Debug, Clone, Default)]

@@ -3,7 +3,8 @@
 //! run, and which variables a command binds to a literal.
 //!
 //! This is the Python pack's `shellview`, `shellglob`, `languages`, `executed`,
-//! `bindings` and `pattern_token`, ported function for function and held to them
+//! `bindings`, `pattern_token`, `process_calls`, `call_arguments` and
+//! `programs.source`/`programs.shellword`, ported function for function and held to them
 //! call for call by `tests/hook_grammar.rs` on every input the battery and the
 //! generated corpora feed them (`hooks/tests/export_grammar.py`). It is
 //! infrastructure, not a check: nothing here decides a verdict.
@@ -48,12 +49,21 @@
 //! lookarounds and the one backreference the Python modules use are each
 //! rewritten in [`lookarounds`] as a match plus an explicit test, beside the
 //! reasoning that makes the rewrite exact. `tests/hook_grammar.rs` runs each
-//! rewrite against Python's own `re` on every input the corpora give it.
+//! rewrite against Python's own `re` on every input the corpora give it. The
+//! process-call patterns carry lookarounds of their own, rewritten the same way
+//! beside them in `process_patterns` and `program_tokens`, and held to Python
+//! through every `command_texts` call the corpora make.
 
+pub mod argv_exec;
+mod argv_patterns;
 pub mod arithmetic;
 pub mod assignment;
 pub mod bindings;
+mod call_arguments;
+mod call_piece;
+mod call_text;
 pub mod delegation;
+pub mod dollar_quotes;
 pub mod executed;
 pub mod expansion;
 pub mod glob;
@@ -70,7 +80,15 @@ pub mod operands;
 pub mod pattern_token;
 pub mod patterns;
 pub mod payloads;
+mod process_call_sites;
+pub mod process_calls;
+pub mod process_commands;
+mod process_patterns;
+mod program_options;
+pub mod program_source;
+mod program_tokens;
 pub mod quoting;
+pub mod shellword;
 pub mod statement;
 pub mod substitution;
 pub mod text;
@@ -98,8 +116,12 @@ pub use operands::{
 };
 pub use pattern_token::{Lists, is_unmistakable_regex, pattern_token_start, received};
 pub use payloads::interpreter_payloads;
+pub use process_calls::{may_start_a_process, shell_commands};
+pub use process_commands::process_commands;
+pub use program_source::{Language, Source, source_of};
 pub use quoting::{is_wholly_quoted, raw_words, strip_quoted, tokens, unquote, words};
-pub use statement::{separator_positions, statement_spans, statements};
+pub use shellword::{produced_program, shell_value};
+pub use statement::{separator_positions, statement_spans, statements, statements_before};
 pub use substitution::{flatten_substitutions, substitution_payloads, substitution_spans};
 
 use std::collections::{BTreeSet, HashSet};

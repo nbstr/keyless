@@ -36,6 +36,7 @@ use serde_json::{Map, Value};
 use crate::hook::call::{Call, ToolKind};
 use crate::hook::config::Config;
 use crate::hook::event::Event;
+use crate::hook::pyos::Raised;
 use crate::hook::shell::patterns::is_redirect;
 use crate::hook::shell::text::{from, py_space, py_strip, sub};
 use crate::hook::shell::{head_or_wrapper, statement_spans, words};
@@ -118,9 +119,19 @@ fn classify(stmt: &str) -> Option<Dump> {
     })
 }
 
-/// The KL-ENV check.
+/// The KL-ENV check, as the registry runs it. It raises nothing: every path
+/// through [`decide`] answers.
+///
+/// # Errors
+///
+/// None; the `Result` is the registry's signature.
+pub fn run(call: &Call, cfg: &Config) -> Result<Option<Opinion>, Raised> {
+    Ok(decide(call, cfg))
+}
+
+/// The KL-ENV check's decision.
 #[must_use]
-pub fn run(call: &Call, cfg: &Config) -> Option<Opinion> {
+pub fn decide(call: &Call, cfg: &Config) -> Option<Opinion> {
     if call.event != Event::PreToolUse || call.kind != ToolKind::Shell {
         return None;
     }

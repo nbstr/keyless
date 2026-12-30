@@ -2,10 +2,10 @@ use super::{SCOPED, parts_store, scratch};
 use crate::error::StoreError;
 use crate::store::proton::session_dir::{SESSION_FILE, SESSION_SUBDIR, session_file_present};
 use crate::store::proton::store::ProtonStore;
-use crate::store::proton_session::Generations;
+use crate::store::proton_session::{GenerationName, Generations};
 use std::path::Path;
-use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::{Arc, mpsc};
 use std::time::{Duration, Instant};
 
 #[test]
@@ -53,13 +53,71 @@ fn a_store_with_no_generations_reads_its_configured_directory_directly() {
     );
 }
 
+/// A new generation, under a name of its own.
+///
+/// A name is a millisecond and a pid, and every `Generations` here shares this
+/// process's pid, so two created in one millisecond would be one directory.
+/// `create` refuses the second, and the next millisecond has a name for it.
+fn created(generations: &Generations) -> GenerationName {
+    loop {
+        match generations.create(None) {
+            Ok((name, _)) => return name,
+            Err(error) if error.kind() == std::io::ErrorKind::AlreadyExists => {
+                std::thread::sleep(Duration::from_millis(1));
+            }
+            Err(error) => panic!("create a generation: {error}"),
+        }
+    }
+}
+
 #[test]
 fn a_read_is_never_made_to_wait_for_a_renewal() {
-    // A renewal in progress must never make an ordinary read pause, let
-    // alone time out. Proven against a real `Generations` under real,
-    // continuous publishing pressure from another thread, rather than
-    // against a single replace.
+    // A renewal in progress must never make an ordinary read pause, let alone
+    // time out. So the renewal here does not end until every read has: it holds
+    // a generation it created and has not published, the way a login does for
+    // as long as the vendor takes. A read that waited on it would never return.
     let dir = scratch("read-never-waits");
+    let generations = Arc::new(Generations::at(dir.clone()));
+    let first = created(&generations);
+    generations
+        .publish(&first, None)
+        .expect("publish the first generation");
+    let store = parts_store()
+        .in_session_dir(Some(dir.clone()))
+        .with_generations(Some(Arc::clone(&generations)));
+
+    // From another process, as `keylessd login` is, and from this one.
+    let login = Generations::at(dir.clone());
+    let elsewhere = created(&login);
+    let _building = login.building(&elsewhere);
+    let renewal = created(&generations);
+    let renewing = generations.building(&renewal);
+
+    let (read, reads) = mpsc::channel();
+    let reader = std::thread::spawn(move || {
+        for _ in 0..200 {
+            let pass = store
+                .enter()
+                .expect("a read must never be refused by a renewal");
+            let _ = read.send(pass.dir().to_path_buf());
+        }
+    });
+    for _ in 0..200 {
+        // The bound is on a hang and nothing else.
+        let entered = reads
+            .recv_timeout(Duration::from_secs(60))
+            .expect("a read waited on a renewal in progress");
+        assert_eq!(entered, dir.join(first.as_str()));
+    }
+    reader.join().expect("the reading thread panicked");
+    drop(renewing);
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
+#[test]
+fn a_read_is_never_refused_while_generations_are_being_published() {
+    // The pointer is swapped under the readers as fast as this machine can.
+    let dir = scratch("read-under-publishing");
     let generations = Arc::new(Generations::at(dir.clone()));
     let (first, _) = generations
         .create(None)
@@ -67,7 +125,6 @@ fn a_read_is_never_made_to_wait_for_a_renewal() {
     generations
         .publish(&first, None)
         .expect("publish the first generation");
-
     let store = parts_store()
         .in_session_dir(Some(dir.clone()))
         .with_generations(Some(Arc::clone(&generations)));
@@ -84,23 +141,13 @@ fn a_read_is_never_made_to_wait_for_a_renewal() {
             }
         })
     };
-
-    // A read that ever waited on the publisher would show up here: a
-    // single `enter()` has nothing to do but read one small file, so any
-    // one of two hundred calls taking anywhere near a network-sized delay
-    // means a read was made to wait.
     for _ in 0..200 {
-        let started = Instant::now();
-        let pass = store
-            .enter()
-            .expect("a read must never be refused by a renewal");
-        drop(pass);
-        assert!(
-            started.elapsed() < Duration::from_millis(50),
-            "a read waited on a renewal in progress"
+        drop(
+            store
+                .enter()
+                .expect("a read must never be refused by a renewal"),
         );
     }
-
     stop.store(true, Ordering::Relaxed);
     publisher.join().expect("the publishing thread panicked");
     let _ = std::fs::remove_dir_all(&dir);

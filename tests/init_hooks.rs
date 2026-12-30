@@ -3,9 +3,8 @@
 mod init_support;
 mod support;
 
-use std::process::Command;
-
-use init_support::{BIN, Guarded, flat, state_of, stdout_of};
+use init_support::{Guarded, flat, state_of, stdout_of};
+use support::keyless_command_at;
 
 #[test]
 fn the_guards_row_is_absent_until_the_pack_is_registered_and_proven_after() {
@@ -71,13 +70,12 @@ fn an_installer_that_fails_is_a_broken_row_and_not_a_proven_one() {
     )
     .expect("write the failing installer");
 
-    let output = Command::new(BIN)
+    let output = keyless_command_at(&machine.home())
         .args(["init", "--store", "keychain", "--hooks"])
         .arg("--config")
         .arg(machine.root.join("config.json"))
         .arg("--audit")
         .arg(machine.root.join("audit.jsonl"))
-        .env("HOME", machine.home())
         .env("XDG_CONFIG_HOME", machine.root.join("xdg-config"))
         .env("XDG_STATE_HOME", machine.root.join("xdg-state"))
         .env("KEYLESS_HOOKS_DIR", &pack)

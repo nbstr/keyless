@@ -58,6 +58,7 @@ pub struct CommandString {
 /// command-string option values, in the order the walk met them.
 #[derive(Debug, Clone, PartialEq, Eq, Default)]
 pub struct HeadWalk {
+    pub spans: Vec<(usize, usize)>,
     pub readings: Vec<Reading>,
     pub values: BTreeSet<usize>,
     pub strings: Vec<CommandString>,
@@ -143,6 +144,10 @@ pub(super) struct Walker<'a> {
 }
 
 impl Walker<'_> {
+    /// Queue a reading from `state` unless it was walked already. The walk
+    /// checks again when it pops a state, which alone decides the readings;
+    /// this check keeps a statement of many ambiguous options from piling the
+    /// stack up.
     pub(super) fn fork(&mut self, state: State) {
         if !self.seen.contains(&state) {
             self.stack.push(state);
@@ -263,6 +268,14 @@ impl Walker<'_> {
             if last.is_some() && is_wrapper_arg(&name) {
                 continue;
             }
+            if tok == "!"
+                && last.as_ref().is_some_and(|w| w.name == "time")
+                && wrapped_at.is_some_and(|at| from(self.stmt, at).starts_with("time"))
+            {
+                // `time` is a word of the shell's own grammar and `!` may follow
+                // it. After any other wrapper, `env ! x`, it names a program.
+                continue;
+            }
             if gram.is_some_and(|gram| gram.args_are_string) {
                 // `watch` joins its words and hands them to `sh -c`.
                 self.out.strings.push(CommandString {
@@ -310,12 +323,18 @@ impl Walker<'_> {
 /// so the readings stay linear in the statement's length however many
 /// ambiguous options it carries.
 pub fn head_walk(stmt: &str) -> HeadWalk {
+    head_walk_at(stmt, 0, words(stmt))
+}
+
+/// [`head_walk`] for a command that starts at word `index` of `stmt`, whose
+/// words are `spans`: the command an inline script runs from its own argv.
+pub fn head_walk_at(stmt: &str, index: usize, spans: Vec<(usize, usize)>) -> HeadWalk {
     let mut w = Walker {
         stmt,
-        spans: words(stmt),
+        spans,
         out: HeadWalk::default(),
         seen: HashSet::new(),
-        stack: vec![START],
+        stack: vec![State { i: index, ..START }],
     };
     while let Some(state) = w.stack.pop() {
         if w.seen.contains(&state) {
@@ -325,6 +344,7 @@ pub fn head_walk(stmt: &str) -> HeadWalk {
         let reading = w.advance(state);
         w.out.readings.push(reading);
     }
+    w.out.spans = w.spans;
     w.out
 }
 

@@ -248,6 +248,9 @@ pub struct Resolver {
     /// What every age here is read off. Real time, not awake time — see
     /// [`super::clock`].
     clock: Clock,
+    /// [`REFRESH_GRACE`], except where a test says which side of it a refresh
+    /// lands on.
+    grace: Duration,
     shared: Mutex<Shared>,
     /// Wakes a refresh worker when a name is queued, and on shutdown.
     work: Condvar,
@@ -284,6 +287,7 @@ impl Resolver {
             stale: Duration::ZERO,
             silent: Duration::ZERO,
             clock: Clock::system(),
+            grace: REFRESH_GRACE,
             shared: Mutex::new(Shared::default()),
             work: Condvar::new(),
             stop: AtomicBool::new(false),
@@ -317,6 +321,13 @@ impl Resolver {
     #[cfg(test)]
     fn with_clock(mut self, clock: Clock) -> Self {
         self.clock = clock;
+        self
+    }
+
+    /// Wait `grace` for a refresh instead of [`REFRESH_GRACE`].
+    #[cfg(test)]
+    fn with_grace(mut self, grace: Duration) -> Self {
+        self.grace = grace;
         self
     }
 
@@ -400,7 +411,7 @@ impl Resolver {
         // the freshness window, and one that does not costs this caller a
         // second rather than a vendor process's whole latency.
         let flight = self.queue_refresh(name);
-        if let Some(fetched) = flight.and_then(|flight| wait_for_timeout(&flight, REFRESH_GRACE)) {
+        if let Some(fetched) = flight.and_then(|flight| wait_for_timeout(&flight, self.grace)) {
             // The store answered. Its answer replaced or evicted the entry in
             // the worker; either way it is what this caller gets. A silent
             // failure says nothing about the value, and falls through to the
@@ -425,11 +436,11 @@ impl Resolver {
     /// Used on a reload, and by tests that need the next call to be a real one.
     /// A refresh already in flight lands after this and finds its own entry
     /// gone, so the cache stays empty rather than refilling behind the caller.
+    /// One still queued stays queued: its flight is what a reader arriving now
+    /// joins, and only the worker that takes the name can fulfil it.
     pub fn clear_cache(&self) {
         let mut shared = self.lock();
         shared.cache.clear();
-        shared.queue.clear();
-        shared.queued.clear();
         shared.silent_since.clear();
         shared.generation = shared.generation.wrapping_add(1);
     }

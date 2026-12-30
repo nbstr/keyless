@@ -1,9 +1,10 @@
 //! Text a statement hands to a program that runs it.
 
 use super::Names;
+use super::dollar_quotes::quoted_text;
 use super::head::{head_of, wrapper_command_strings};
 use super::languages::runs_inline_code;
-use super::quoting::{is_wholly_quoted, raw_words, unquote, words};
+use super::quoting::{raw_words, words};
 use super::statement::statements;
 use super::text::{py_strip, sub};
 
@@ -38,13 +39,12 @@ pub fn interpreter_payloads(cmd: &str, interpreters: &dyn Names, depth: usize) -
             continue;
         }
         for (start, end) in words(stmt) {
-            let tok = sub(stmt, start, end);
-            if is_wholly_quoted(tok) {
-                let inner = unquote(tok);
-                if !py_strip(inner).is_empty() {
-                    out.push(inner.to_owned());
-                    out.extend(interpreter_payloads(inner, interpreters, depth - 1));
-                }
+            if let Some(inner) = quoted_text(sub(stmt, start, end))
+                && !py_strip(&inner).is_empty()
+            {
+                let nested = interpreter_payloads(&inner, interpreters, depth - 1);
+                out.push(inner);
+                out.extend(nested);
             }
         }
     }

@@ -65,24 +65,25 @@ whose content does not exist when the check runs.
 
 ## What it does
 
-Twelve checks, one process per event. Each names the working alternative in the
+Thirteen checks, one process per event. Each names the working alternative in the
 same breath as the refusal, so the agent's next action is the right one rather
 than a retry or a question.
 
 | id | fires on | verdict |
 |---|---|---|
-| `KL-FILE` | a file whose content is a credential — `.env`, `~/.aws/credentials`, `~/.ssh/id_*`, `.npmrc`, `.claude.json`, … | **rewrite** on `Read`, **deny** on `Bash`/`Grep` |
+| `KL-FILE` | a file whose content is a credential — `.env`, `~/.aws/credentials`, `~/.ssh/id_*`, `.npmrc`, `.claude.json`, … — typed, named relative to a directory the command `cd`s into, or printed by a script file the call runs | **rewrite** on `Read`, **deny** on `Bash`/`Grep` |
 | `KL-VAULT` | a vault CLI verb that prints plaintext, across 16 stores — typed, or inside a script file the call runs — anywhere but inside `keyless run --sealed` | **deny** |
-| `KL-RUNNER` | a vendor runner — `infisical run`, `op run`, `pass-cli run`, `doppler run`, `railway run` — which hands the store's values to a child whose output nothing filters; also inside any script FILE the call runs (`bash x.sh`, `./x.sh`, `source`, `bash < x.sh`, a `make` target, an `npm run` script, nested to three files; one larger than 256 KiB is skipped and not read), and a script written by the same call that runs it; and a command that unfolds into more command text than one scan reads; and a shell reading its program from a pipe whose producer builds it at run time (`curl … \| sh`, `echo "$CMD" \| bash`). A literal piped program (`echo '<cmd>' \| sh`) is read like a `-c` string. A runner, or such a pipe, inside `keyless run --sealed` is allowed | **deny** |
-| `KL-ENV` | an environment dump — `env`, `printenv`, `set`, `export -p`, and the whole-environment object reaching a printer or serialiser inside an interpreter | **rewrite** when bare, **deny** when it captures |
+| `KL-RUNNER` | a vendor runner — `infisical run`, `op run`, `pass-cli run`, `doppler run`, `railway run` — which hands the store's values to a child whose output nothing filters; also inside any script FILE the call runs (`bash x.sh`, `./x.sh`, `source`, `bash < x.sh`, a `make` target, an `npm run` script, nested to three files; one larger than 256 KiB is skipped and not read), and a script written by the same call that runs it, also through `dd of=`, `curl -oF`, `--output=F` or a copy into a directory (a program the call compiles, `cc -o F … && ./F`, is no script); and a command that unfolds into more command text than one scan reads; and a shell reading its program from a pipe whose producer builds it at run time (`curl … \| sh`, `echo "$CMD" \| bash`). A literal piped program (`echo '<cmd>' \| sh`) is read like a `-c` string. A runner, or such a pipe, inside `keyless run --sealed` is allowed | **deny** |
+| `KL-ENV` | an environment dump — `env`, `printenv`, `set`, `export -p`, and the whole-environment object reaching a printer or serialiser inside an interpreter — also inside `bash -c`, a printed `"$( … )"`, or a script file the call runs | **rewrite** when bare, **deny** when it captures or sits where the mask cannot be spliced |
 | `KL-ENVVAR` | a credential-named variable being echoed | **warn** |
 | `KL-ASSIGN` | a credential literal typed into a shell assignment — `export X=…`, `X=… cmd` | **deny** |
 | `KL-HEREDOC` | a credential literal written into a file through a here-document — `cat > f <<EOF` | **deny**, **warn** when no file is named |
 | `KL-WRITE` | a credential literal in a `Write`, `Edit`, `MultiEdit` or `NotebookEdit` | **rewrite**, **deny** or **warn** — see below |
 | `KL-DEST` | a `Write`/`Edit`/`MultiEdit`/`NotebookEdit` landing on an existing credential file, which copies its whole content to the host's file-history store on the way through | **deny** |
 | `KL-CLOBBER` | a shell command that would destroy a credential file: `ln -f`/`ln -sf` onto an existing protected regular file, `rm`/`unlink`/`shred` of one, and any link onto its own path. A `cd X; …` is checked both in X and where the call started, because a failed `cd` leaves it there; `cd X && …` only in X. A link where nothing exists, or onto a symlink, passes, which is how a worktree gets the main checkout's file. `cp` and `mv` onto one are KL-FILE's. Out of reach: `rm -r` of a directory holding one, `find -delete`, `git clean -x`, and a script file the call runs | **deny** |
-| `KL-SWITCH` | a session reaching for the pack's own off switch — `keyless disable`/`uninstall`, its own uninstall scripts, a write to `hooks.json`, or a Claude Code settings write that drops a keyless hook entry or recorded deny rule or turns `disableAllHooks` on — and every write to `config.json` but one that only ADDS a declared name | **deny** |
-| `KL-SEEN` | a credential shape in tool output | **warn** |
+| `KL-SWITCH` | a session reaching for the pack's own off switch — `keyless disable`/`uninstall`, its own uninstall scripts, a write to `hooks.json`, or a Claude Code settings write that drops a keyless hook entry or recorded deny rule or turns `disableAllHooks` on — and every write to `config.json` but one that only ADDS a declared name; also the verb, or a plain write to one of those files, inside a script file the call runs | **deny** |
+| `KL-CONFIG` | a `keyless run` whose own command picks its config — `--config`, `KEYLESS_CONFIG`, `XDG_CONFIG_HOME` — when that config can choose the program that reads a store: it sets a `binary`, cannot be read, or is written by the same command. A readable config that sets none passes | **deny** |
+| `KL-SEEN` | a credential shape in tool output. Rotation is prescribed for a vendor or positional match; one that rests on a field NAME alone is reported as a question | **warn** |
 
 ### It prefers rewriting to refusing — where the rewrite is a repair
 
@@ -496,6 +497,8 @@ equal to the pattern, and it expanded against the working directory onto every
 dotfile there. The token is identified by POSITION rather than by text, because
 `grep .env .env` spells a pattern and a real read the same way.
 
+A pattern or an exclusion handed over by an OPTION is treated the same way, glued or not: `--regexp=RE`, `-e RE`, `--exclude=GLOB`, `git log --grep=RE`, `rg -g '!GLOB'` lose their expansion and keep their literal match. `--include` selects files to read, so it keeps both, and an UNQUOTED glob standing alone after its option is expanded by the shell into files, so it does too. A message — `git commit -m`, `gh … --title` — names no file at all, and neither does a property read such as `job.env` outside the string literals of inline JavaScript or Python (`keyless_hooks/optionvalues.py`, `memberreads.py`).
+
 `pattern_subcommands` is for a head whose own first positional is a SUBCOMMAND,
 so the pattern sits one place further along — `git grep -nE "<re>" -- <pathspec>`
 is the observed case. It is spelled as the PAIR `git grep`, never as `git`, or
@@ -644,7 +647,7 @@ other direction.
 |---|---|
 | `echo .env \| xargs cat` | the operand reaches the reader through a pipe at run time; no static view of the command text contains it as an operand of `cat` |
 | `cat $ENVFILE`, where the variable was set by an **earlier** call | the hook sees one command at a time and holds no model of shell state, so that name cannot be resolved to a path |
-| `bash reader.sh`, where an **earlier** call wrote `cat .env` into it | `KL-VAULT` and `KL-RUNNER` read the script files a call runs; `KL-FILE` does not yet (nbstr/keyless#117). Writing and running it in ONE call is refused, because the hook reads before the call and cannot see what will run |
+| `bash loop.sh`, whose loop reads the file and echoes each line | a script is refused for a statement whose output can be followed to the transcript — `cat .env`, `grep KEY .env`, `echo "$(cat .env)"` — and not for loading the file, which is what most scripts that name one do. A value that reaches `echo` through a variable is past that, and so are `set -x`, a program in a language of its own and a run redirected to a file the next call reads. `keyless_hooks/printed.py` holds the list |
 | `keyless run --sealed -- op read … --out-file out.txt` | a sealed run withholds the child's streams and confines no process, so a program that writes the value to a file through its own flag is not seen. The shell's own redirection and `tee` inside a seal are refused, because they are the accident-shaped way out; see [ADR-0007](../docs/adr/0007-a-sealed-run-withholds-its-output.md) |
 | a value the agent already holds in context | nothing here can un-see something. `KL-SEEN` reports it and cannot redact it — `PostToolUse` has no redaction channel |
 | `python3 -c "c = ['op', 'read', …]; os.execvp(c[0], c)"` | a command handed to a language's process API is read off the call's own literals, or one name bound to a literal. A value the program computes is not evaluated |
@@ -795,6 +798,15 @@ hooks/
 │   ├── executed.py            every text a command runs as a command line
 │   ├── process_calls.py       the commands another language's program runs
 │   ├── argv_exec.py           a one-liner that runs its own arguments
+│   ├── localtexts.py          the texts THIS machine's shell runs, and where
+│   ├── dollar_quotes.py       a word in `$'…'`, as the program receives it
+│   ├── output_names.py        files a statement writes without spelling their path
+│   ├── cwdwalk.py             the directories a statement may run in, after `cd`
+│   ├── filetexts.py           the script files a call runs, for KL-FILE, KL-ENV, KL-SWITCH
+│   ├── printed.py             which statements of a script reach the transcript
+│   ├── memberreads.py         a property read in inline code is not a path
+│   ├── optionvalues.py        an option's value that is a pattern or a message
+│   ├── parseonce.py           one parse per text, shared by every check
 │   ├── seal.py                which command a sealed run seals, and when a seal stops counting
 │   ├── secretpaths.py         is this a secret file, and what names does it declare
 │   ├── targets.py             what a file's own reader does with ${NAME}

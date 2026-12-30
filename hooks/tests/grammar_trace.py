@@ -20,6 +20,7 @@ the lists the grammar reads, a `Heredoc` is `{"heredoc": {...}}`, a head walk's
 `Reading` is `{"reading": {...}}`, a tuple is a list. Offsets are Python's, counted in code points; the Rust side converts.
 """
 
+import inspect
 import json
 import os
 import sys
@@ -103,7 +104,9 @@ def targets():
     for name, fn in functions().items():
         if name in _UNTRACED:
             continue
-        code = fn.__code__
+        # A shared parse (`parseonce`) wraps its function; the wrapper's code is one
+        # name for all of them, and says nothing about which was asked.
+        code = inspect.unwrap(fn).__code__
         out[os.path.realpath(code.co_filename) + "\0" + code.co_name] = name
     return out
 

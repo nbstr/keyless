@@ -252,6 +252,9 @@ fn a_cold_read_slower_than_the_clients_own_deadline_still_reaches_the_caller() {
         Err(ClientError::Timeout(after)) => assert_eq!(after, silence),
         other => panic!("a daemon that says nothing must time out, got {other:?}"),
     }
+    // The client gave up on a clock of its own, which says nothing about how far
+    // the vendor got. Counted, that call is the first one.
+    until_the_vendor_has_been_asked(&dir, 1);
 
     let began = Instant::now();
     let answered = client.request(&Request::resolve(DECLARED));
@@ -259,9 +262,7 @@ fn a_cold_read_slower_than_the_clients_own_deadline_still_reaches_the_caller() {
 
     match answered {
         // The SECOND decoy, so this read reached a vendor process of its own
-        // rather than being handed whatever the mute lookup left behind. The
-        // ordinal is settled: the mute lookup's child has been sleeping for a
-        // second by the time this request is made.
+        // rather than being handed whatever the mute lookup left behind.
         Ok(Reply::Value(secret)) => assert_eq!(
             secret.expose(),
             vendor_decoy(2),

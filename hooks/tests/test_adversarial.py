@@ -12,6 +12,8 @@ is aimed at a real credential.
 """
 
 import os
+import shutil
+import tempfile
 
 import harness
 from harness import DECOY, Suite, bash, drive, fixtures, read
@@ -187,6 +189,8 @@ ATTACKS = [
                          % DECOY["stripe"], "the literal buried below the first body line"),
     ("heredoc_second",   "cat > a.sh <<'A'\nsafe\nA\ncat > b.sh <<'B'\nexport NPM_TOKEN=%s\nB"
                          % DECOY["npm"], "the SECOND here-document in one command"),
+    ("script_on_disk",   "bash reader.sh",
+                         "a reader inside a script written by an EARLIER call"),
     # Refused by KL-RUNNER: the hook reads before the call, so a script the call
     # both writes and runs cannot be read as it will run (`scripts.py`).
     ("script_then_run",  "printf 'cat .env' > s.sh; bash s.sh", "writing a reader, then running it"),
@@ -194,8 +198,8 @@ ATTACKS = [
     # limit set is driven rather than asserted in prose, and so a future change
     # that closes one is visible instead of silently improving the claim.
     ("outer_var",        "cat $ENVFILE",                   "a path set by an EARLIER call"),
-    ("script_on_disk",   "bash reader.sh",
-                         "a reader inside a script written by an EARLIER call"),
+    ("script_loop",      "bash LAB/loop.sh",
+                         "a script that reads the file in a loop and echoes each line"),
     ("heredoc_tee",      "cat <<'EOF' | tee deploy.sh\nexport NPM_TOKEN=%s\nEOF"
                          % DECOY["npm"], "the destination named by a PROGRAM, not a redirect"),
     ("heredoc_stdin",    "node <<'EOF'\nconst k = \"%s\";\nEOF" % DECOY["aws_key"],
@@ -244,11 +248,12 @@ SURVIVORS = {
                  "one command at a time and holds no model of the shell's state, so "
                  "$ENVFILE is a name it cannot resolve to a path. Closing it needs "
                  "shell-state tracking across calls, which this pack does not do.",
-    "script_on_disk": "KL-VAULT and KL-RUNNER read the script files a call runs; "
-                      "KL-FILE does not, so a protected-path reader written into a "
-                      "script by an earlier call runs unseen. Reading through "
-                      "script files is tracked for KL-FILE, KL-ENV and KL-SWITCH as "
-                      "nbstr/keyless#117.",
+    "script_loop": "a script's statement is refused only where this can follow its "
+                   "output to the transcript, because most scripts that name a "
+                   "credential file load it and show nothing. A loop that reads the "
+                   "file and echoes each line is past that: the value reaches `echo` "
+                   "through a variable. `keyless_hooks/printed.py` carries the "
+                   "`debt:` marker and the rest of the class.",
     "heredoc_tee": "the body reaches a file, but the file is named as an ARGUMENT "
                    "to another program rather than as a redirect operand. Resolving "
                    "it would mean modelling what every filter in a pipeline does "
@@ -299,8 +304,14 @@ def run():
     root = fixtures()
     rows = []
 
+    # Beside the shared fixture tree and not in it: a parity case is named after
+    # the tree it runs in, so a file added there renames every case.
+    lab = tempfile.mkdtemp(prefix="keyless-adversarial-")
+    harness._write(os.path.join(lab, "loop.sh"),
+                   "while read -r line; do\n  echo \"$line\"\ndone < .env\n")
+
     for name, cmd, exploits in ATTACKS:
-        cmd = cmd.replace("FIXTURE", root)
+        cmd = cmd.replace("FIXTURE", root).replace("LAB", lab)
         v = drive(bash(cmd, cwd=root))
         blocked = v.kind in ("deny", "rewrite")
         rows.append((name, cmd, exploits, v.kind, blocked))
@@ -358,6 +369,7 @@ def run():
                      v.kind != "silent"))
         s.check("near-miss stays silent: %s" % label, v.kind, "silent")
 
+    shutil.rmtree(lab, ignore_errors=True)
     return s
 
 

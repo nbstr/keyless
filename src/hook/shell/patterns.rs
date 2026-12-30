@@ -182,6 +182,31 @@ pub fn py_isdigit(c: char) -> bool {
         || re(&DIGIT).is_some_and(|r| r.is_match(c.encode_utf8(&mut [0u8; 4])))
 }
 
+/// Python's `int()` of a run of `\d` characters. A decimal digit outside ASCII
+/// counts by its place in its block's run of ten, each run starting at its zero,
+/// as Unicode lays every `Nd` run out.
+pub fn py_int(digits: &str) -> usize {
+    digits.chars().fold(0usize, |n, c| {
+        n.saturating_mul(10).saturating_add(digit_value(c))
+    })
+}
+
+fn digit_value(c: char) -> usize {
+    if let Some(d) = c.to_digit(10) {
+        return d as usize;
+    }
+    let is_digit = |k: u32| {
+        char::from_u32(k)
+            .is_some_and(|ch| re(&DIGIT).is_some_and(|r| r.is_match(ch.encode_utf8(&mut [0u8; 4]))))
+    };
+    let cp = u32::from(c);
+    let mut start = cp;
+    while start > 0 && is_digit(start - 1) {
+        start -= 1;
+    }
+    ((cp - start) % 10) as usize
+}
+
 /// A flag that supplies a pattern from somewhere else (`-e`, `-f`, `--file`).
 pub fn has_pattern_flag(rest: &str) -> bool {
     if !may_hold_pattern_flag(rest) {

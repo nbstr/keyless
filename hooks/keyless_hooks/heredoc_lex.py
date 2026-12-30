@@ -10,6 +10,8 @@ contexts rather than a pattern over lines.
 
 import re
 
+from .parseonce import parse_once
+
 from .arithmetic import arithmetic_end as _arithmetic_end
 
 __all__ = ["Heredoc", "HEREDOC_OPEN", "heredocs"]
@@ -275,6 +277,7 @@ def _read_bodies(cmd, i, pending, lex, found):
     return i, []
 
 
+@parse_once
 def heredocs(cmd):
     """Every here-document in the command, in the order they open.
 

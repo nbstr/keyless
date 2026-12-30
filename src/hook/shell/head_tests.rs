@@ -145,3 +145,23 @@ fn of_nested_watches_only_the_outermost_joins() {
         vec!["watch ls -l"]
     );
 }
+
+#[test]
+fn a_bang_after_time_is_the_shells_own_and_after_another_wrapper_a_program() {
+    assert_eq!(head_of("time ! zz rd"), "zz");
+    assert_eq!(head_of("env ! zz"), "!");
+    assert_eq!(head_of("time env ! zz"), "!", "the bang follows env");
+    assert_eq!(
+        head_of("!zz rd"),
+        "!zz",
+        "a history reference, not a negation"
+    );
+}
+
+#[test]
+fn a_command_string_in_ansi_c_quotes_is_decoded() {
+    assert_eq!(
+        wrapper_command_strings("su -c $'zz\\nrd' root"),
+        vec!["zz\nrd"]
+    );
+}

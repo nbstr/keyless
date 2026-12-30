@@ -18,7 +18,7 @@ use keyless::cmd::run::{Binding, Output, RunRequest, TtyPolicy, Unresolved, run_
 use keyless::cmd::setup::uninstall::uninstall;
 use keyless::cmd::setup::{SetupRequest, setup};
 use keyless::cmd::status::Style;
-use keyless::cmd::write::{new, put};
+use keyless::cmd::write::{Target, new, put};
 use keyless::config::Config;
 use keyless::paths::Paths;
 use keyless::store::Invocation;
@@ -131,7 +131,6 @@ fn dispatch() -> i32 {
             let mut bindings = Vec::new();
             let mut unusable = Vec::new();
             for spec in &args.secret {
-                let printable = spec.to_string_lossy().into_owned();
                 // `declared`, not `parse`: a bare `-s NAME` also lands in the
                 // variables that name's own declaration says it answers to, so
                 // the label and the variable never have to be reconciled by
@@ -143,13 +142,14 @@ fn dispatch() -> i32 {
                     Some(Ok(binding)) => bindings.push(binding),
                     Some(Err(reason)) => {
                         warnings.push(reason);
-                        unusable.push(printable);
+                        unusable.push(spec.to_string_lossy().into_owned());
                     }
                     None => {
-                        warnings.push(format!(
-                            "`{printable}` is not valid UTF-8, so it names no secret"
-                        ));
-                        unusable.push(printable);
+                        // Bytes no name is made of, so none of them is shown.
+                        warnings.push(
+                            "a `-s` request is not valid UTF-8, so it names no secret".to_owned(),
+                        );
+                        unusable.push(spec.to_string_lossy().into_owned());
                     }
                 }
             }
@@ -221,9 +221,13 @@ fn dispatch() -> i32 {
             };
             warn_if_undeclared(&load.config, &args.name);
             let route = load.config.route(&args.name);
+            let target = Target {
+                name: &args.name,
+                declared: load.config.secrets.contains_key(&args.name),
+            };
             let written = new(
                 writer.as_ref(),
-                &args.name,
+                target,
                 &route,
                 args.length,
                 &mut io::stdout(),
@@ -231,7 +235,7 @@ fn dispatch() -> i32 {
             );
             finish_write(
                 "new",
-                &args.name,
+                target,
                 writer.as_ref(),
                 written,
                 &paths,
@@ -246,6 +250,10 @@ fn dispatch() -> i32 {
             };
             warn_if_undeclared(&load.config, &args.name);
             let route = load.config.route(&args.name);
+            let target = Target {
+                name: &args.name,
+                declared: load.config.secrets.contains_key(&args.name),
+            };
             let interactive = io::stdin().is_terminal();
 
             // Echo is switched off around the read and restored afterwards. If it
@@ -259,7 +267,7 @@ fn dispatch() -> i32 {
                             "{NAME}: cannot switch terminal echo off ({error}), so the value \
                              would be printed as you typed it. Pipe it in instead: \
                              `printf '%s' \"$value\" | {NAME} put {}`",
-                            args.name
+                            keyless::shown::shown_request(&args.name)
                         );
                         return 74;
                     }
@@ -270,7 +278,7 @@ fn dispatch() -> i32 {
 
             let written = put(
                 writer.as_ref(),
-                &args.name,
+                target,
                 &route,
                 &mut io::stdin(),
                 interactive,
@@ -280,7 +288,7 @@ fn dispatch() -> i32 {
             drop(quiet);
             finish_write(
                 "put",
-                &args.name,
+                target,
                 writer.as_ref(),
                 written,
                 &paths,
@@ -337,8 +345,8 @@ fn dispatch() -> i32 {
                 freshness: &keyless::freshness::check(),
                 checkout: &keyless::checkout::check(),
                 hook_env: &keyless::cmd::doctor::HookEnv::discover(),
-                // The stream being decorated is the one asked about, exactly as
-                // `ls` asks about its own. A redirected report gets clean text.
+                // The stream being decorated is the one asked about. A redirected
+                // report gets clean text.
                 style: Style::detect(io::stdout().is_terminal()),
             };
             match doctor(&request, &mut io::stdout()) {

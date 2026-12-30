@@ -49,8 +49,7 @@
 //! # Under the daemon
 //!
 //! Refused. Behind `keylessd` the daemon's own config says where a name lives,
-//! and this file only lists names: a declaration written here would be shown by
-//! `ls` and read by nothing, and it could not be verified, because the lookup
+//! so a declaration written here would be read by nothing, and it could not be verified, because the lookup
 //! would be answered from the daemon's config rather than the one being written.
 
 pub mod change;
@@ -72,6 +71,7 @@ use serde_json::Value;
 
 use crate::NAME;
 use crate::config::Config;
+use crate::shown::{WITHHELD_ADVICE, for_row, reads_like_a_name};
 use crate::store::Registry;
 
 use change::{Change, carry_labels, classify, render};
@@ -220,12 +220,18 @@ pub fn declare(
         match verify(&(request.lookup)(&candidate), request.name) {
             Verdict::Resolved { store } => Some(store),
             verdict => {
+                let (_, masker) = for_row(request.name, old.is_some());
                 writeln!(
                     notes,
                     "{NAME}: not written. {}\n\
                      \x20 would have been  {}",
-                    refusal(&verdict),
-                    now.as_deref().unwrap_or_default()
+                    // A store quotes the name it was asked for.
+                    if old.is_some() || reads_like_a_name(request.name) {
+                        refusal(&verdict)
+                    } else {
+                        format!("No store answered for it. {WITHHELD_ADVICE}")
+                    },
+                    masker.mask_str(now.as_deref().unwrap_or_default())
                 )?;
                 let decision = match verdict {
                     Verdict::Unavailable(_) => "unverified",

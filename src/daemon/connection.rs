@@ -12,6 +12,7 @@ use crate::attest::{Attestation, Policy, attest};
 use crate::audit::AuditLog;
 use crate::ipc::protocol::{Op, Reply, Request, read_frame, write_frame};
 use crate::secret::Secret;
+use crate::shown::{MAX_NAME_CHARS, WITHHELD_ADVICE, reads_like_a_name};
 use crate::store::catalogue::{Catalogue, Rebuilder, Rebuilt, Route};
 use crate::{NAME, State};
 
@@ -20,9 +21,6 @@ use super::credential;
 use super::heartbeat::Heartbeat;
 use super::resolver::{Answer, FailureKind, Outcome, Resolver};
 
-/// Longest name a client may ask for. Names go into audit rows, so an unbounded
-/// one is a way to push a row over the atomic-write cap.
-const MAX_NAME_CHARS: usize = 128;
 pub(super) struct Connection {
     pub(super) policy: Arc<Policy>,
     pub(super) resolver: Arc<Resolver>,
@@ -224,6 +222,18 @@ impl Connection {
                     advisory,
                 );
             }
+            // Nothing the store or the catalogue says about it is passed on:
+            // each sentence quotes the text or names what begins as it does.
+            Outcome::Absent if !self.may_show(&request.name) => (
+                Decision::new("absent"),
+                State::Refused,
+                Reply::Refused(WITHHELD_ADVICE.to_owned()),
+            ),
+            Outcome::Failed { kind, .. } if !self.may_show(&request.name) => (
+                Decision::with_reason(kind.as_str(), WITHHELD_ADVICE),
+                State::Degraded,
+                Reply::Failed(WITHHELD_ADVICE.to_owned()),
+            ),
             Outcome::Absent => (
                 Decision::new("absent"),
                 State::Refused,
@@ -237,6 +247,12 @@ impl Connection {
         };
         self.record(request, attestation, decision, state, None, served);
         (reply, advisory)
+    }
+
+    /// Whether a name nothing answered for may be quoted back or recorded: it
+    /// reads like one, or the catalogue knows it. See [`crate::shown`].
+    fn may_show(&self, name: &str) -> bool {
+        reads_like_a_name(name) || matches!(self.catalogue.route(name), Route::Known(_))
     }
 
     fn advice(&self, name: &str) -> String {

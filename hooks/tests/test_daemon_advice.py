@@ -58,7 +58,7 @@ class FakeDaemon(object):
     Never asked to resolve a value, never capable of sending one.
     """
 
-    def __init__(self, tag, names=(), delay=0.0, respond=True):
+    def __init__(self, tag, names=(), delay=0.0, respond=True, reply=None):
         self.path = _short_socket_path(tag)
         try:
             os.unlink(self.path)
@@ -67,6 +67,7 @@ class FakeDaemon(object):
         self._names = list(names)
         self._delay = delay
         self._respond = respond
+        self._reply = reply
         self.received = []
         self._server = socket.socket(socket.AF_UNIX, socket.SOCK_STREAM)
         self._server.bind(self.path)
@@ -92,7 +93,7 @@ class FakeDaemon(object):
             if self._delay:
                 time.sleep(self._delay)
             if self._respond:
-                reply = (json.dumps(
+                reply = (json.dumps(self._reply or
                     {"v": 1, "status": "info", "names": self._names}) + "\n")
                 conn.sendall(reply.encode("utf-8"))
         except OSError:
@@ -211,6 +212,30 @@ def run():
                elapsed < _LATENCY_CEILING_S, True)
     finally:
         wedged.stop()
+
+    # ── a daemon that answers, and refuses ──────────────────────────────────
+    # What a real `keylessd` says to this guard: it attests its peer, and an
+    # interpreter is not one it serves. It answered, so "did not answer" is false.
+    denying = FakeDaemon("denying", reply={"v": 1, "status": "denied",
+                                           "reason": "decoy reason"})
+    try:
+        root = os.path.join(tmp, "daemon-denies")
+        _write_file(os.path.join(root, ".env"), "ASKED_FOR=whatever\nDECLARED=x\n")
+        cfg = keyless_config(
+            os.path.join(tmp, "daemon-denies-cfg", "config.json"), secrets=["DECLARED"],
+            daemon={"enabled": True, "socket": denying.path, "timeout_ms": 3000})
+        v = drive(bash("cat %s/.env" % root, cwd=root), env={"KEYLESS_CONFIG": cfg})
+        s.check("denying daemon: deny still fires", v.kind, "deny")
+        s.check_in("denying daemon: a refusal is said as one",
+                   "ASKED_FOR — the daemon refused to tell this guard", v.message)
+        s.check("denying daemon: never said as a silence",
+                "did not answer in time" in v.message, False)
+        s.check("denying daemon: never claims the name is unservable",
+                "ASKED_FOR — keyless does not serve" in v.message, False)
+        s.check_in("denying daemon: a declared name still gets its remedy",
+                   "keyless run -s DECLARED --", v.message)
+    finally:
+        denying.stop()
 
     # ── a malformed keyless config degrades to "nothing declared" ───────────
     root = os.path.join(tmp, "malformed-config")

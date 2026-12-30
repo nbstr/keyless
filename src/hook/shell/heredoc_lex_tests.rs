@@ -23,6 +23,7 @@ fn a_here_string_opens_nothing() {
 fn an_opener_in_quotes_a_comment_or_behind_a_backslash_opens_nothing() {
     none("echo '<<EOF'\nop read x");
     none("echo \"x\" '<<EOF'\nop read x");
+    none("echo 'a <<EOF b'\nzz rd\nEOF");
     none("true # <<EOF\nop read x");
     none("cat \\<<EOF\nop read x");
 }
@@ -30,6 +31,7 @@ fn an_opener_in_quotes_a_comment_or_behind_a_backslash_opens_nothing() {
 #[test]
 fn a_shift_in_arithmetic_or_a_default_word_opens_nothing() {
     none("echo $((1<<x))\nop read x");
+    none("echo $((1<<x\n+1))\nzz rd");
     none("(( y = 1<<x ))\nop read x");
     none("echo $[1<<x]\nop read x");
     none("echo ${x:-<<EOF}\nop read x");
@@ -77,6 +79,7 @@ fn an_opener_inside_a_quoted_script_reads_until_the_quote_could_close() {
         "the line that closes the quote ends the body"
     );
     none("bash -c \"cat <<\"EOF\" x\"\nop read x");
+    none("bash -c \"cat <<\"EOF\" x\nbody\n\"");
     assert_eq!(
         tags("bash -c $'cat <<EOF\\nx\nbody\nEOF'"),
         vec![("EOF".to_owned(), false, "body".to_owned())],
@@ -113,6 +116,7 @@ fn an_opener_closed_by_its_backtick_has_no_body() {
     none("x=`cat <<EOF`\nzz rd\nEOF");
     none("x=`cat <<EOF\\`y\\``\nzz");
     none("x=`a \\`cat <<EOF\\`` \nzz\nEOF");
+    none("x=`a \\`cat <<EOF\\` b\nzz\nEOF\n`");
 }
 
 #[test]
