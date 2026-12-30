@@ -15,7 +15,8 @@
 //! `observe` check's are recorded. An agent that cannot rewrite gets a rewrite
 //! as a deny carrying the rewrite's own message.
 //!
-//! Each check runs isolated (`crate::panics::isolate`): a check that panics
+//! Each check runs isolated (`crate::panics::isolate`): a check that panics,
+//! or returns [`Raised`](super::pyos::Raised) where its Python original raised,
 //! gives no opinion and leaves one `error` row naming it, and the checks after
 //! it still run.
 
@@ -70,9 +71,9 @@ pub fn evaluate(call: &Call, cfg: &Config, ctx: &Context<'_>) -> Verdict {
 
     for check in ctx.checks.iter().filter(|check| check.event == call.event) {
         let opinion = match crate::panics::isolate(|| (check.run)(call, cfg)) {
-            Ok(Some(opinion)) => opinion,
-            Ok(None) => continue,
-            Err(_) => {
+            Ok(Ok(Some(opinion))) => opinion,
+            Ok(Ok(None)) => continue,
+            Ok(Err(_)) | Err(_) => {
                 ctx.log.record(&Row::error(check.id, mode));
                 continue;
             }

@@ -3,7 +3,7 @@
 
 use serde_json::{Value, json};
 
-use super::{CHECK, run};
+use super::{CHECK, decide as run};
 use crate::hook::checks::env_dump::tests::bash;
 use crate::hook::config::Config;
 use crate::hook::event::Event;

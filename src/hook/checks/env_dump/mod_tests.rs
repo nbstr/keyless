@@ -3,7 +3,7 @@
 
 use serde_json::{Value, json};
 
-use super::{CHECK, MASK, run};
+use super::{CHECK, MASK, decide as run};
 use crate::hook::call::{Call, ToolKind};
 use crate::hook::config::Config;
 use crate::hook::event::Event;

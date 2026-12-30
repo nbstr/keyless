@@ -11,6 +11,7 @@ use serde_json::{Map, Value};
 use crate::hook::call::{Call, ToolKind};
 use crate::hook::config::Config;
 use crate::hook::event::Event;
+use crate::hook::pyos::Raised;
 use crate::hook::shell::patterns::var_refs;
 use crate::hook::shell::text::sub;
 use crate::hook::shell::{head_or_wrapper, statements, words};
@@ -52,9 +53,19 @@ fn is_secret_name(name: &str, cfg: &Config) -> bool {
         .any(|(a, b)| parts.contains(a) && parts.contains(b))
 }
 
-/// The KL-ENVVAR check.
+/// The KL-ENVVAR check, as the registry runs it. It raises nothing: every path
+/// through [`decide`] answers.
+///
+/// # Errors
+///
+/// None; the `Result` is the registry's signature.
+pub fn run(call: &Call, cfg: &Config) -> Result<Option<Opinion>, Raised> {
+    Ok(decide(call, cfg))
+}
+
+/// The KL-ENVVAR check's decision.
 #[must_use]
-pub fn run(call: &Call, cfg: &Config) -> Option<Opinion> {
+pub fn decide(call: &Call, cfg: &Config) -> Option<Opinion> {
     if call.event != Event::PreToolUse || call.kind != ToolKind::Shell {
         return None;
     }
