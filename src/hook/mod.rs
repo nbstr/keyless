@@ -26,7 +26,10 @@
 //!   names, what its reader expands, which script a command runs and what
 //!   keyless serves, ported from the Python modules of the same names on
 //!   [`pyos`], Python's own path and glob semantics;
-//! - [`shell`]: the shell grammar every command-shaped check reads through.
+//! - [`shell`]: the shell grammar every command-shaped check reads through;
+//! - [`scripts`], [`kubectl`] and [`vaultscan`]: which script files a command
+//!   runs, what a `kubectl` call renders, and which vault verbs a call invokes,
+//!   which the vault family reads.
 //!
 //! [`respond`] is the whole decision as a function from the payload to the
 //! bytes for stdout. Shadow mode (`"engine": "shadow"` in `hooks.json`) runs the
@@ -53,18 +56,22 @@ pub mod adapter;
 pub mod call;
 pub mod checks;
 pub mod config;
+pub mod cwdwalk;
 pub mod decisions;
 pub mod defaults;
 pub mod engine;
 pub mod env;
 pub mod event;
+pub mod kubectl;
 pub mod pyos;
 pub mod registry;
 pub mod scriptpaths;
+pub mod scripts;
 pub mod secretpaths;
 pub mod served;
 pub mod shell;
 pub mod targets;
+pub mod vaultscan;
 pub mod verdict;
 
 use std::ffi::OsString;
