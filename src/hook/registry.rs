@@ -7,7 +7,7 @@
 //! without them.
 
 use super::call::Call;
-use super::checks;
+use super::checks::{self, env_dump};
 use super::config::Config;
 use super::event::Event;
 use super::pyos::Raised;
@@ -75,6 +75,18 @@ pub const CHECKS: &[Check] = &[
         event: Event::PreToolUse,
         tier: Tier::Block,
         run: checks::file_read::run,
+    },
+    Check {
+        id: env_dump::CHECK,
+        event: Event::PreToolUse,
+        tier: Tier::Block,
+        run: env_dump::run,
+    },
+    Check {
+        id: env_dump::named_var::CHECK,
+        event: Event::PreToolUse,
+        tier: Tier::Warn,
+        run: env_dump::named_var::run,
     },
     // After KL-WRITE in the Python order, whose rewrite of a protected file's
     // creation a deny here would discard.

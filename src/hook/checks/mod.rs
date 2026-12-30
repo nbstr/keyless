@@ -9,6 +9,7 @@
 //! in the Python module, and stays there until that module is deleted.
 
 pub mod dest_write;
+pub mod env_dump;
 pub mod file_read;
 #[cfg(test)]
 #[allow(clippy::unwrap_used)]

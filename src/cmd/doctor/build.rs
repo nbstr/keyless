@@ -7,10 +7,11 @@
 //! only one of the two can ever be a tick.
 
 use std::io::{self, Write};
+use std::path::Path;
 
 use crate::checkout::Checkout;
 use crate::cmd::status::{Mark, Style, action, heading, row};
-use crate::freshness::{self, Freshness};
+use crate::freshness::Freshness;
 
 /// One row of the BUILD section, before it is printed.
 ///
@@ -59,13 +60,19 @@ const BUILD_SUBJECT_WIDTH: usize = 8;
 /// case prints as `unproven` and costs no exit code — a comparison that could
 /// not be made must never read as one that passed, and must not read as a fault
 /// either.
+///
+/// `source` is the checkout both rows name: [`crate::freshness::source_dir`] in
+/// a real report. It is a parameter because its length decides where the
+/// detail wraps, and a test that cannot choose it cannot reach a wrap that
+/// splits a phrase.
 pub(super) fn report_build(
     freshness: &Freshness,
     checkout: &Checkout,
+    source: &Path,
     style: Style,
     out: &mut dyn Write,
 ) -> io::Result<i32> {
-    let rows: Vec<BuildRow> = [build_row(freshness), checkout_row(checkout)]
+    let rows: Vec<BuildRow> = [build_row(freshness, source), checkout_row(checkout, source)]
         .into_iter()
         .flatten()
         .collect();
@@ -100,7 +107,7 @@ pub(super) fn report_build(
 }
 
 /// The binary against the source beside it.
-fn build_row(freshness: &Freshness) -> Option<BuildRow> {
+fn build_row(freshness: &Freshness, source: &Path) -> Option<BuildRow> {
     let (mark, state, detail, next) = match freshness {
         Freshness::NoSourceTree => return None,
         Freshness::Current => (
@@ -110,7 +117,7 @@ fn build_row(freshness: &Freshness) -> Option<BuildRow> {
                 "newer than every source file in {}. That is the whole claim: \
                  whether that checkout is itself current is the row below, and \
                  this one cannot see it",
-                freshness::source_dir().display()
+                source.display()
             ),
             None,
         ),
@@ -123,10 +130,7 @@ fn build_row(freshness: &Freshness) -> Option<BuildRow> {
                  older code",
                 newest.display()
             ),
-            Some(format!(
-                "cargo build --release   (in {})",
-                freshness::source_dir().display()
-            )),
+            Some(format!("cargo build --release   (in {})", source.display())),
         ),
     };
     Some(BuildRow {
@@ -143,8 +147,8 @@ fn build_row(freshness: &Freshness) -> Option<BuildRow> {
 /// Every arm names the directory, because the person reading this is not
 /// necessarily standing in it — and on a machine with two clones of this
 /// repository, "which one" is the entire question.
-fn checkout_row(checkout: &Checkout) -> Option<BuildRow> {
-    let here = freshness::source_dir().display().to_string();
+fn checkout_row(checkout: &Checkout, source: &Path) -> Option<BuildRow> {
+    let here = source.display().to_string();
     let (mark, state, detail, next) = match checkout {
         Checkout::NoSourceTree => return None,
         Checkout::CannotAsk { reason } => (Mark::Unproven, "unproven", reason.clone(), None),
@@ -255,7 +259,7 @@ mod tests {
     use crate::cmd::doctor::tests::{flat, state_of};
     use crate::cmd::status::Style;
     use crate::freshness::Freshness;
-    use std::path::PathBuf;
+    use std::path::{Path, PathBuf};
 
     /// A checkout verdict that says nothing, so a test about the BUILD row is
     /// about the BUILD row.
@@ -265,9 +269,31 @@ mod tests {
 
     /// One BUILD section, rendered plain, with the number of problems it counted.
     fn build_section(freshness: &Freshness, checkout: &Checkout) -> (String, i32) {
+        build_section_at(freshness, checkout, Path::new("/src/keyless"))
+    }
+
+    /// The same, naming `source` as the checkout.
+    fn build_section_at(
+        freshness: &Freshness,
+        checkout: &Checkout,
+        source: &Path,
+    ) -> (String, i32) {
         let mut out: Vec<u8> = Vec::new();
-        let problems = report_build(freshness, checkout, Style::PLAIN, &mut out).expect("write");
+        let problems =
+            report_build(freshness, checkout, source, Style::PLAIN, &mut out).expect("write");
         (String::from_utf8(out).expect("utf-8"), problems)
+    }
+
+    /// A checkout path at which the rendered section splits `phrase` across
+    /// lines, so an assertion on it is tested against the wrap and not beside it.
+    fn splitting_source(checkout: &Checkout, phrase: &str) -> PathBuf {
+        (0..120)
+            .map(|extra| PathBuf::from(format!("/src/{}", "k".repeat(extra))))
+            .find(|source| {
+                let (text, _) = build_section_at(&Freshness::Current, checkout, source);
+                flat(&text).contains(phrase) && !text.contains(phrase)
+            })
+            .unwrap_or_else(|| panic!("no path length splits {phrase:?}"))
     }
 
     /// The one line of a rendered section whose subject column says `subject`.
@@ -348,9 +374,12 @@ mod tests {
         );
         assert_eq!(problems, 0, "an unanswered question is not a fault: {text}");
         assert_eq!(state_of(&text, "build"), "unproven", "{text}");
-        assert!(text.contains("cannot locate the running binary"), "{text}");
         assert!(
-            !text.contains("newer than every source file"),
+            flat(&text).contains("cannot locate the running binary"),
+            "{text}"
+        );
+        assert!(
+            !flat(&text).contains("newer than every source file"),
             "an unknown verdict must not borrow the passing row's words: {text}"
         );
     }
@@ -359,16 +388,16 @@ mod tests {
     fn a_checkout_behind_its_upstream_is_a_problem_and_names_the_count_and_the_fix() {
         // The defect this section was extended for: the binary matches its
         // source, the source is six commits old, and the old report said
-        // `proven` and exited 0.
-        let (text, problems) = build_section(
-            &Freshness::Current,
-            &Checkout::Behind {
-                upstream: "origin/master".to_owned(),
-                behind: 6,
-                ahead: 0,
-                fetched_ago: Some(std::time::Duration::from_secs(7_200)),
-            },
-        );
+        // `proven` and exited 0. Rendered at a checkout path whose length
+        // splits `pull --ff-only` across two lines, which is how #155 met it.
+        let behind = Checkout::Behind {
+            upstream: "origin/master".to_owned(),
+            behind: 6,
+            ahead: 0,
+            fetched_ago: Some(std::time::Duration::from_secs(7_200)),
+        };
+        let source = splitting_source(&behind, "pull --ff-only");
+        let (text, problems) = build_section_at(&Freshness::Current, &behind, &source);
         assert_eq!(problems, 1, "{text}");
         assert!(
             flat(&text).contains("at least 6 commit(s) behind origin/master"),
@@ -378,7 +407,39 @@ mod tests {
             flat(&text).contains("as of a fetch 2h ago"),
             "a verdict from a ref must carry that ref's age: {text}"
         );
-        assert!(text.contains("pull --ff-only"), "{text}");
+        assert!(flat(&text).contains("pull --ff-only"), "{text}");
+    }
+
+    /// The fix line names the checkout, so the checkout path's length decides
+    /// where the wrap falls, and at some lengths it falls inside `pull
+    /// --ff-only`. A phrase assertion must survive every one of them: this
+    /// sweeps the length until the raw render really splits the phrase, and
+    /// requires the flat read to find it at every length, the split ones
+    /// included. It holds the class #155 belongs to, not one site.
+    #[test]
+    fn a_phrase_the_wrap_splits_is_still_found_at_every_path_length() {
+        let behind = Checkout::Behind {
+            upstream: "origin/master".to_owned(),
+            behind: 6,
+            ahead: 0,
+            fetched_ago: None,
+        };
+        let mut split = 0;
+        for extra in 0..120 {
+            let source = PathBuf::from(format!("/src/{}", "k".repeat(extra)));
+            let (text, _) = build_section_at(&Freshness::Current, &behind, &source);
+            if !text.contains("pull --ff-only") {
+                split += 1;
+            }
+            assert!(
+                flat(&text).contains("pull --ff-only"),
+                "at a {extra}-character path:\n{text}"
+            );
+        }
+        assert!(
+            split > 0,
+            "no path length split the phrase, so nothing here exercised the wrap"
+        );
     }
 
     #[test]
@@ -431,10 +492,7 @@ mod tests {
             line_for(&text, "build").trim_start().starts_with('+'),
             "the control: the build row above IS a tick in the same render:\n{text}"
         );
-        assert!(
-            flat(checkout).contains("as of a fetch 7d ago"),
-            "{checkout}"
-        );
+        assert!(flat(&text).contains("as of a fetch 7d ago"), "{text}");
         assert!(
             flat(&text).contains("NOTHING here contacted the remote"),
             "the row must say what it did not do: {text}"

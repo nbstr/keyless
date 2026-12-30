@@ -41,7 +41,7 @@ mod support;
 use std::path::{Path, PathBuf};
 use std::process::{Command, Output};
 
-use support::{install_executable, scratch};
+use support::{flat, install_executable, scratch};
 
 const BIN: &str = env!("CARGO_BIN_EXE_keyless");
 
@@ -327,7 +327,7 @@ fn a_forwarded_name_the_store_does_not_hold_is_named_rather_than_returned() {
         "this machine's own PATH was reported as a credential: {row}"
     );
     assert!(
-        out.contains("byte-for-byte the one that was handed in"),
+        flat(&out).contains("byte-for-byte the one that was handed in"),
         "the collision must be named, not merely reported as a failure: {out}"
     );
     assert!(
