@@ -8,7 +8,8 @@ use serde_json::{Map, Value};
 
 /// The words a declaration may carry beside its coordinates.
 ///
-/// A label says what a name is FOR — a sentence for `ls`, a second variable the
+/// A label says what a name is FOR — a sentence for whoever reads the
+/// config, a second variable the
 /// value answers to — and never where the value is read from. That is the
 /// whole distinction [`Change`] is built on: changing a label is not a
 /// retarget, changing anything else is.

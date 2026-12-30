@@ -44,16 +44,10 @@ impl Request {
 
     /// Ask what the daemon will serve.
     ///
-    /// Names only — this is `ls` over the socket, and [`Op::Names`] is as
-    /// incapable of returning a value as `ls` is.
-    ///
-    /// # Why this constructor did not exist until now
-    ///
-    /// The daemon has answered [`Op::Names`] since the verb was added, and
-    /// nothing in this crate ever sent one: the handler was reachable only by a
-    /// hand-written frame. So `keyless ls` on a machine whose secrets live
-    /// behind the daemon printed an EMPTY listing — the one case where the
-    /// listing is the only way to find out what is available at all.
+    /// Names only: a reply to [`Op::Names`] has no field a value could travel
+    /// in. The client's own listings, `items` and `fields`, ask [`Op::Items`]
+    /// and [`Op::Fields`] instead, which say which store answers and whether an
+    /// address holds anything.
     ///
     /// Asks for no heartbeat, for [`Request::ping`]'s reason: this reads no
     /// store and cannot be slow about it.

@@ -49,8 +49,7 @@
 //! # Under the daemon
 //!
 //! Refused. Behind `keylessd` the daemon's own config says where a name lives,
-//! and this file only lists names: a declaration written here would be shown by
-//! `ls` and read by nothing, and it could not be verified, because the lookup
+//! so a declaration written here would be read by nothing, and it could not be verified, because the lookup
 //! would be answered from the daemon's config rather than the one being written.
 
 pub mod change;

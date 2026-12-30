@@ -2,10 +2,9 @@
 //!
 //! # The defect this file is the control for
 //!
-//! `Op::Names` had a handler in the daemon and no sender anywhere in the crate,
-//! so `keyless ls` on a machine whose secrets live behind the daemon printed
-//! NOTHING — on exactly the installs where the session's own config is empty by
-//! design and the listing is the only way to find out a name exists.
+//! On a machine whose secrets live behind the daemon the session's own config is
+//! empty by design, so a listing is the only way to find out that a name exists.
+//! One that never asked the daemon would print NOTHING on exactly those installs.
 //!
 //! Every assertion here is about NAMES. A client may learn what the daemon will
 //! serve; it may never learn what a store HOLDS, which is why no test below

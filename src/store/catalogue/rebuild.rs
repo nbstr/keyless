@@ -38,7 +38,7 @@ struct Work {
     /// window is the length of a vault walk — one `vault list` plus one `item
     /// list` per vault — and the requests arriving inside it are not rare: a
     /// daemon that has never enumerated queues one on every `Op::Names`, so a
-    /// caller polling `keyless ls` while the first rebuild runs costs one
+    /// caller polling for names while the first rebuild runs would cost one
     /// enumeration per poll, each a permanent off-machine audit entry.
     ///
     /// A request that arrives while one is running wants what that one is
@@ -298,7 +298,7 @@ impl Rebuilder {
         // Floored on the same terms as `rebuild_for`, and for a reason the `running`
         // guard does not cover: a rebuild that FAILED installs nothing, so
         // `indexed_at()` stays `None` and the daemon asks again on every
-        // listing. Against a store that is down, N `keyless ls` invocations
+        // listing. Against a store that is down, N listings
         // would buy N whole vault walks — and each of those is a permanent
         // off-machine audit entry. The FIRST attempt is unfloored, because
         // `failed_at` is only set once one has already been made.

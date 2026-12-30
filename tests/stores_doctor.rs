@@ -47,9 +47,7 @@ fn doctor_reports_an_expired_proton_session_as_a_problem() {
     //
     // Read against a whitespace-collapsed copy: the report wraps a long detail
     // across lines for a person to read, so a phrase can straddle a newline.
-    // `doctor` is the human surface and `ls` is the parseable one — see
-    // `crate::cmd::ls` for the four tab-separated fields a program should read
-    // instead of this.
+    // `doctor` is the human surface; a program reads `items --json`.
     let flat = report.split_whitespace().collect::<Vec<_>>().join(" ");
     assert!(
         flat.contains("authenticated client"),

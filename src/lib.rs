@@ -79,6 +79,7 @@ pub mod panics;
 pub mod paths;
 pub mod random;
 pub mod secret;
+pub mod shown;
 pub mod store;
 pub mod termination;
 pub mod time;

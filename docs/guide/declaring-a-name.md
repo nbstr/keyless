@@ -28,7 +28,7 @@ is refused, and the refusal names this verb.
 | `infisical` | `--env`, `--path`, `--key` | `--env` |
 | `keychain` | `--service`, `--account` | none |
 
-Every store also takes `--note` (a sentence `ls` shows) and `--var` (another
+Every store also takes `--note` (a sentence for whoever reads the config) and `--var` (another
 variable the value is injected as). A flag the named store does not read is
 refused rather than written: a Proton entry carrying `--env` would be stored,
 ignored by every lookup, and read by the next person as if it meant something.
@@ -105,7 +105,7 @@ useless to the sessions it exists for.
   refusal (`refused-retarget`, `refused-absent`, `refused-empty`, `unverified`,
   …), and its `reason` carries the old and the new pointer.
 - **Not under the daemon.** Behind `keylessd` the daemon's own config says where
-  a name lives; a declaration here would be listed by `ls` and read by nothing,
+  a name lives; a declaration here would be read by nothing,
   and the check would be answered from the daemon's config instead of the one
   being written. Both verbs refuse, exit `78`.
 

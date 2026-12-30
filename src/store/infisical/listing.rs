@@ -32,7 +32,7 @@ pub struct Location {
 }
 
 impl Location {
-    /// The one field a listing shows, in the spelling `ls` already prints:
+    /// The coordinate in one field, in the spelling `--vault` takes:
     /// `staging:/backend`.
     #[must_use]
     pub fn describe(&self) -> String {

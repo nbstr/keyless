@@ -16,6 +16,7 @@ use std::io::{self, Write};
 
 use crate::config::Config;
 use crate::error::StoreError;
+use crate::shown::{reads_like_a_name, shown};
 use crate::store::address::{self, AddressRow, FieldState, Listing, matches_prefix};
 use crate::store::catalogue::naming::{mint_bare, normalise};
 use crate::store::catalogue::nearest_to;
@@ -125,15 +126,17 @@ fn finish(
         }
     };
     if listing.rows.is_empty() {
-        let nearest = if listing.nearest.is_empty() {
+        // The nearest names begin as the text does, so they go when it does.
+        let nearest = if listing.nearest.is_empty() || !reads_like_a_name(asked) {
             String::new()
         } else {
             format!("; nearest: {}", listing.nearest.join(", "))
         };
         writeln!(
             notes,
-            "{}: no {what} matches `{asked}`{nearest}",
-            crate::NAME
+            "{}: no {what} matches `{}`{nearest}",
+            crate::NAME,
+            shown(asked)
         )?;
         if format == Format::Json {
             address::write_json(&[], out)?;

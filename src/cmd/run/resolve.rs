@@ -8,6 +8,7 @@ use super::{Binding, RunRequest};
 use crate::NAME;
 use crate::audit::Failure;
 use crate::secret::Secret;
+use crate::shown::{WITHHELD_ADVICE, hidden_in, reads_like_a_name, shown_request, spellings};
 use crate::store::address::{retry_line, write_table};
 use crate::store::{Registry, Resolution};
 
@@ -46,6 +47,10 @@ pub(super) struct Gathered {
     pub(super) reasons: Vec<String>,
     /// Every name that did not arrive, refused or degraded, for the audit row.
     pub(super) failures: Vec<Failure>,
+    /// What was asked for and is not shown, in every spelling a message could
+    /// carry it. The audit row is masked with these; the child's output is not,
+    /// because nothing resolved and there is no value of a store's to protect.
+    pub(super) hidden: Vec<Secret>,
     pub(super) identities: Vec<String>,
     /// One line per refused request, as the caller spelled it. Any entry
     /// refuses the whole run.
@@ -64,7 +69,16 @@ pub(super) fn gather(
 ) -> Gathered {
     let mut resolved: Vec<(Vec<String>, Secret)> = Vec::new();
     let mut injected_names: Vec<String> = Vec::new();
-    let mut unresolved: Vec<String> = request.unusable.to_vec();
+    let mut unresolved: Vec<String> = request
+        .unusable
+        .iter()
+        .map(|spec| shown_request(spec))
+        .collect();
+    let mut hidden: Vec<Secret> = request
+        .unusable
+        .iter()
+        .flat_map(|spec| hidden_in(spec))
+        .collect();
     let mut reasons: Vec<String> = Vec::new();
     // Which backends answered, for the audit row. A `run` can only ever reach a
     // reader — the write identities are not in a `Registry` and cannot be —
@@ -93,6 +107,7 @@ pub(super) fn gather(
         .unusable
         .iter()
         .map(|spec| {
+            let spec = shown_request(spec);
             format!("`{spec}`: required, and it names no secret that can be looked up; the warning above says why")
         })
         .collect();
@@ -102,19 +117,43 @@ pub(super) fn gather(
         request.bindings,
         notes,
     )) {
+        if !reads_like_a_name(&binding.env) {
+            hidden.extend(spellings(&binding.env).map(Secret::new));
+        }
+        // No store answered, and it does not read like a name. Every sentence
+        // built from it goes too: a store quotes what it was asked, and the
+        // nearest served names are the ones that begin as it does.
+        let withheld_name =
+            fate(&resolution) != Fate::Inject && !request.registry.may_show(&binding.name);
+        let explained = if withheld_name {
+            hidden.extend(spellings(&binding.name).map(Secret::new));
+            format!(
+                "no store answered for it ({}). {WITHHELD_ADVICE}",
+                resolution.kind()
+            )
+        } else {
+            resolution.reason()
+        };
+        let addresses = || {
+            if withheld_name {
+                String::new()
+            } else {
+                addresses_of(request.registry, binding)
+            }
+        };
         if fate(&resolution) != Fate::Inject {
             failures.push(Failure::new(
-                &binding.name,
+                request.registry.shown(&binding.name),
                 resolution.kind(),
-                &resolution.reason(),
+                &explained,
             ));
         }
         if fate(&resolution) == Fate::Refuse {
             refusals.push(format!(
                 "`{}`: {}{}",
-                binding.spelled(),
-                resolution.reason(),
-                addresses_of(request.registry, binding)
+                binding.spelled(request.registry),
+                explained,
+                addresses()
             ));
             continue;
         }
@@ -142,19 +181,19 @@ pub(super) fn gather(
                     failures.push(Failure::new(&binding.name, "unusable-value", NUL_IN_VALUE));
                     withheld.push(format!(
                         "`{}`: required, and {NUL_IN_VALUE}",
-                        binding.spelled()
+                        binding.spelled(request.registry)
                     ));
                 }
             }
-            other => {
-                unresolved.push(binding.name.clone());
-                let reason = format!(
-                    "{}{}",
-                    other.reason(),
-                    addresses_of(request.registry, binding)
-                );
-                withheld.push(format!("`{}`: required, and {reason}", binding.spelled()));
-                reasons.push(format!("{}: {reason}", binding.name));
+            _ => {
+                let name = request.registry.shown(&binding.name);
+                unresolved.push(name.to_owned());
+                let reason = format!("{explained}{}", addresses());
+                withheld.push(format!(
+                    "`{}`: required, and {reason}",
+                    binding.spelled(request.registry)
+                ));
+                reasons.push(format!("{name}: {reason}"));
             }
         }
     }
@@ -165,6 +204,7 @@ pub(super) fn gather(
         unresolved,
         reasons,
         failures,
+        hidden,
         identities,
         refusals,
         withheld,
@@ -255,7 +295,7 @@ fn resolve_all(
                         notes,
                         "{NAME}: warning: cannot look `{}` up concurrently ({error}); \
                          doing it in turn",
-                        binding.name
+                        registry.shown(&binding.name)
                     );
                     slots[index] = Some(registry.resolve(&binding.name));
                 }

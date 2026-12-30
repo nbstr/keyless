@@ -442,7 +442,7 @@ fn torn_note(lines: &[usize]) -> String {
 ///
 /// It exists because the alternative is a hole. A report that lists names and
 /// says nothing about scope leaves the reader to fill scope in from somewhere,
-/// and the somewhere is a note in `ls` that nothing has re-read since the day it
+/// and the somewhere is a note in the config that nothing has re-read since the day it
 /// was typed. Saying "not checked here, ask the provider" costs five lines and
 /// removes the vacancy.
 fn report_capability_boundary(style: Style, out: &mut dyn Write) -> io::Result<()> {
@@ -464,7 +464,7 @@ fn report_capability_boundary(style: Style, out: &mut dyn Write) -> io::Result<(
     note(
         out,
         style,
-        "what the credential may DO or WHOSE it is. An `ls` note claiming a scope",
+        "what the credential may DO or WHOSE it is. A declared note claiming a scope",
     )?;
     note(
         out,
@@ -707,7 +707,7 @@ mod tests {
     #[test]
     fn the_scope_boundary_is_stated_whether_or_not_names_were_probed() {
         // The absence of a capability check is a printed line, not a hole. A
-        // hole is what a hand-written `ls` note drifts into, and a note nothing
+        // hole is what a hand-written config note drifts into, and a note nothing
         // re-reads is how a token carrying 383 permission groups travelled as
         // `Zone:Read` + `DNS:Edit` through three briefs.
         let load = loaded(r#"{"secrets":{"DECOY":{}}}"#);

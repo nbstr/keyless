@@ -45,7 +45,7 @@ fn a_location_reads_an_environment_and_an_optional_path() {
             .expect("valid")
             .describe(),
         "staging:/backend",
-        "the listing must name a coordinate in the spelling `ls` prints"
+        "the listing must name a coordinate in the spelling `--vault` takes"
     );
 }
 

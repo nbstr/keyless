@@ -1,6 +1,8 @@
 //! Parsing a `--secret` request, and the variables a secret may never land in.
 
 use super::Binding;
+use crate::shown::{WITHHELD, reads_like_a_name, shown};
+use crate::store::Registry;
 
 impl Binding {
     /// Parse `NAME` or `ENV=NAME`.
@@ -19,6 +21,7 @@ impl Binding {
             None => (spec.trim(), spec.trim()),
         };
         if !is_valid_env_name(env) {
+            let env = shown(env);
             return Err(format!(
                 "`{env}` is not a usable environment variable name (letters, digits and underscore, not starting with a digit)"
             ));
@@ -74,15 +77,19 @@ impl Binding {
         Ok(binding)
     }
 
-    /// The request as the caller spelled it, for a line on stderr.
+    /// The request as the caller spelled it, for a line on stderr — except a
+    /// half that does not read like a name; see [`crate::shown`].
     ///
     /// `ENV=NAME` when the two differ, so an empty name still shows up as
     /// the `ENV=` the caller typed rather than as nothing at all.
-    pub(super) fn spelled(&self) -> String {
+    pub(super) fn spelled(&self, registry: &Registry) -> String {
+        let name = registry.shown(&self.name);
         if self.env == self.name {
-            self.name.clone()
+            name.to_owned()
+        } else if reads_like_a_name(&self.env) {
+            format!("{}={name}", self.env)
         } else {
-            format!("{}={}", self.env, self.name)
+            WITHHELD.to_owned()
         }
     }
 

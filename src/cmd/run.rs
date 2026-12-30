@@ -76,6 +76,7 @@ use nix::unistd::Pid;
 use crate::audit::{AuditLog, Event, Failure};
 use crate::error::RunError;
 use crate::mask::Masker;
+use crate::shown::shown_request;
 use crate::store::Registry;
 use crate::tty::relay::{Prepared, Relay};
 use crate::{NAME, State};
@@ -297,6 +298,7 @@ pub fn run_with(
         mut unresolved,
         reasons,
         mut failures,
+        hidden,
         identities,
         mut refusals,
         withheld,
@@ -334,11 +336,23 @@ pub fn run_with(
             .map(|((_, secret), name)| (name.as_str(), secret)),
     ));
 
+    // The row is masked with more than the child's output is: what was asked
+    // for and does not read like a name may be typed again in the child's own
+    // arguments. See [`crate::shown`].
+    let row_masker = Masker::from_secrets(
+        resolved
+            .iter()
+            .zip(&injected_names)
+            .map(|((_, secret), name)| (name.as_str(), secret))
+            .chain(hidden.iter().map(|text| ("withheld", text))),
+    );
+    drop(hidden);
+
     if on_unresolved == Unresolved::Refuse {
         refusals.extend(withheld);
     }
     if !refusals.is_empty() {
-        return Ok(refuse(&request, &refusals, failures, &masker, notes));
+        return Ok(refuse(&request, &refusals, failures, &row_masker, notes));
     }
 
     if state == State::Degraded {
@@ -419,7 +433,7 @@ pub fn run_with(
                 })
                 .collect();
             failures.extend(refused_by_the_kernel(&injected_names, &source));
-            return Ok(refuse(&request, &refusals, failures, &masker, notes));
+            return Ok(refuse(&request, &refusals, failures, &row_masker, notes));
         }
         Err(source) if state == State::Injected && caused_by_the_environment(&source) => {
             let _ = writeln!(
@@ -508,12 +522,18 @@ pub fn run_with(
     }
 
     if let Some(log) = request.audit {
-        let event = Event::new("run", state, injected_names.clone(), request.argv, &masker)
-            .with_unresolved(unresolved.clone())
-            .with_failures(failures, &masker)
-            .with_identities(identities.clone())
-            .with_sealed(sealed)
-            .with_exit_code(exit_code);
+        let event = Event::new(
+            "run",
+            state,
+            injected_names.clone(),
+            request.argv,
+            &row_masker,
+        )
+        .with_unresolved(unresolved.clone())
+        .with_failures(failures, &row_masker)
+        .with_identities(identities.clone())
+        .with_sealed(sealed)
+        .with_exit_code(exit_code);
         if let Err(error) = log.append(&event) {
             let _ = writeln!(notes, "{NAME}: warning: {error}");
         }
@@ -567,8 +587,13 @@ fn refuse(
     let unresolved: Vec<String> = request
         .unusable
         .iter()
-        .cloned()
-        .chain(request.bindings.iter().map(|binding| binding.name.clone()))
+        .map(|spec| shown_request(spec))
+        .chain(
+            request
+                .bindings
+                .iter()
+                .map(|binding| request.registry.shown(&binding.name).to_owned()),
+        )
         .collect();
     if let Some(log) = request.audit {
         let event = Event::new("run", state, Vec::new(), request.argv, masker)
