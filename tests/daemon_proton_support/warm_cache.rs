@@ -16,9 +16,9 @@ pub const FRESHNESS_SECONDS: u64 = 1;
 
 /// How long a value may still be served once it is past freshness.
 ///
-/// A minute, so no case below reaches the far edge of it and none of them is
-/// accidentally measuring the sweep.
-pub const STALE_SECONDS: u64 = 60;
+/// As wide as the daemon allows beside [`FRESHNESS_SECONDS`], so no case below
+/// reaches the far edge of it however slowly the machine runs it.
+pub const STALE_SECONDS: u64 = 840;
 
 /// Comfortably past [`FRESHNESS_SECONDS`].
 pub const PAST_FRESHNESS: Duration = Duration::from_millis(1_200);
@@ -94,9 +94,9 @@ pub fn value_from(registry: &store::Registry, name: &str) -> String {
 
 /// Wait until the stand-in vendor has been asked for a value `times` over.
 ///
-/// The tally is appended when a call STARTS, so this waits for a spawn rather
-/// than for an answer — which is what a case wants before it changes what the
-/// next call will do.
+/// The tally is appended once a call has read its instruction, so this waits for
+/// a spawn rather than for an answer — which is what a case wants before it
+/// changes what the next call will do.
 pub fn until_the_vendor_has_been_asked(dir: &Path, times: usize) {
     let deadline = Instant::now() + NEVER_HAPPENED;
     while Instant::now() < deadline {
@@ -111,14 +111,27 @@ pub fn until_the_vendor_has_been_asked(dir: &Path, times: usize) {
     );
 }
 
-/// Read `name` until it degrades, and hand back the reason it gave.
+/// Read `name` until it degrades because its store could not be reached, and
+/// hand back the reason.
+///
+/// The store is unreachable by now, and that failure keeps a value that is
+/// held. So this read degrades only once the entry is gone. A read that joins
+/// the verdict still in flight carries the VERDICT instead, which says nothing
+/// about the entry behind it, so it is read again rather than believed.
 pub fn until_the_read_degrades(registry: &store::Registry, name: &str) -> String {
     let deadline = Instant::now() + NEVER_HAPPENED;
+    let mut last = String::from("it resolved");
     while Instant::now() < deadline {
         match registry.resolve(name) {
-            Resolution::Found { .. } => std::thread::sleep(Duration::from_millis(50)),
-            other => return other.reason(),
+            Resolution::Found { .. } => {}
+            other => {
+                last = other.reason();
+                if last.contains(TRANSPORT_FRAGMENT) {
+                    return last;
+                }
+            }
         }
+        std::thread::sleep(Duration::from_millis(50));
     }
-    panic!("`{name}` never stopped resolving, so nothing was ever evicted");
+    panic!("`{name}` never degraded on its store's silence, so nothing was evicted: {last}");
 }

@@ -103,9 +103,9 @@ impl Backend {
             //
             // `wc -l` is left-padded on this platform, hence the `tr`.
             Backend::Controlled => format!(
-                "echo one >> '{calls}'\n\
+                "next=$(cat '{next}' 2>/dev/null || echo answers)\n\
+                 echo one >> '{calls}'\n\
                  call=$(wc -l < '{calls}' | tr -d ' ')\n\
-                 next=$(cat '{next}' 2>/dev/null || echo answers)\n\
                  case \"$next\" in\n\
                  \x20 slow:*) sleep \"${{next#slow:}}\" ;;\n\
                  \x20 fails:*) printf '%s\\n' \"${{next#fails:}}\" >&2; exit 1 ;;\n\
@@ -158,9 +158,12 @@ pub fn vendor_decoy(call: usize) -> String {
 
 /// Tell the controlled stand-in what to do from now on.
 ///
-/// Takes effect on the next call to START. A call already running has read the
-/// file already, so a test that needs the change to bite waits for the running
-/// one first — [`vendor_call_count`] is how.
+/// Takes effect on the next call to START. A call that [`vendor_call_count`]
+/// counts has read its instruction already, because the stub reads before it
+/// tallies, so a test that must not change a running call waits for the count.
+///
+/// Renamed into place: a call that starts meanwhile reads the old instruction
+/// or the new one, never an empty file, which would be an answer.
 pub fn set_next_call(dir: &Path, next: &NextCall) {
     let encoded = match next {
         NextCall::Answers => "answers".to_owned(),
@@ -174,7 +177,9 @@ pub fn set_next_call(dir: &Path, next: &NextCall) {
             format!("fails:{said}")
         }
     };
-    std::fs::write(next_call_path(dir), encoded).expect("write the vendor's next call");
+    let staged = dir.join("vendor.next.new");
+    std::fs::write(&staged, encoded).expect("write the vendor's next call");
+    std::fs::rename(&staged, next_call_path(dir)).expect("put the vendor's next call in place");
 }
 
 /// How many times the controlled stand-in has been asked for a value.
