@@ -33,14 +33,18 @@ carries the measurements behind both of those.
 """
 
 import os
+import re
 import resource
+import signal
 import statistics
 import subprocess
 import sys
 import time
 
-import harness
-from harness import Suite, bash, fixtures, read
+sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+
+import harness  # noqa: E402
+from harness import Suite, bash, fixtures, read  # noqa: E402
 
 HOOK = harness.HOOK
 ROUNDS = 25
@@ -146,6 +150,117 @@ _INTERPRETERS = [
 ]
 
 
+# What a pattern may cost on 64 KB of one repeated word, in CPU seconds. A linear
+# one takes milliseconds; a cubic one is stopped at `_PATTERN_STOP_S`.
+_PATTERN_LIMIT_S = 1.0
+_PATTERN_STOP_S = 2.0
+
+# Each starts a match and never ends it: a call name, a name before `=`, an
+# opener, a run of spaces for adjacent `\s*` to share out.
+_TRIGGERS = (
+    "open |", "open ", "exec ", "exec join ", "exec {", "system(", "join,", "shift ",
+    "ARGV ", "ARGV[", "@ARGV", "= ARGV", "a=", "a,", "a = ", "a.", "x", "$", "$a ", " ",
+    "\t", "\n", "(", "[", "{", '"', "'", "`", "\\", "/*", "/* *", "(* *", "#", "--",
+    "q{", "qx ", "%x", "%w(", "$`", "import a,", "from subprocess import a, ",
+    "subprocess as ", "subprocess . ", "os . P_a , ", "args = ", "child_process')) ",
+    "c = require( ", "await ", "import c from ", "Deno . ", "do shell ", "IO . ",
+    "array_slice( $argv , ", "implode(',', ", "9 ", "*",
+)
+
+
+class _Stopped(Exception):
+    pass
+
+
+def _cpu(work):
+    """The CPU seconds `work` takes, stopped at `_PATTERN_STOP_S`."""
+    def stop(_signum, _frame):
+        raise _Stopped()
+
+    before = signal.signal(signal.SIGVTALRM, stop)
+    start = time.process_time()
+    signal.setitimer(signal.ITIMER_VIRTUAL, _PATTERN_STOP_S)
+    try:
+        work()
+    except _Stopped:
+        pass
+    finally:
+        signal.setitimer(signal.ITIMER_VIRTUAL, 0)
+        signal.signal(signal.SIGVTALRM, before)
+    return time.process_time() - start
+
+
+def _patterns(module):
+    for name, value in sorted(vars(module).items()):
+        if isinstance(value, re.Pattern):
+            yield name, value
+        elif isinstance(value, dict):
+            for key, rx in value.items():
+                if isinstance(rx, re.Pattern):
+                    yield "%s[%s]" % (name, key), rx
+
+
+# Patterns only ever matched at one offset of a text already cut to one argument.
+_ANCHORED = ("_NAME", "_OPTION", "_QUOTE_WORD", "_ENDS")
+
+
+def _pattern_control(s):
+    """Every pattern that reads another language's program is linear.
+
+    The program is text the call chose, and a hook that times out lets the call
+    through, so a pattern that backtracks is a way past every check. EVERY
+    pattern of the modules is swept, read off the modules, so one added later is
+    covered by being there.
+    """
+    from keyless_hooks import argv_exec, call_arguments, process_calls
+    swept = 0
+    for module in (argv_exec, call_arguments, process_calls):
+        for name, rx in _patterns(module):
+            swept += 1
+            worst, on = 0.0, ""
+            for before in ("", "exec "):
+                for word in _TRIGGERS:
+                    text = before + word * (65536 // len(word))
+                    if module is argv_exec:
+                        text = argv_exec._tidy(text)
+                    if name.split("[")[0] in _ANCHORED:
+                        cost = _cpu(lambda: rx.match(text))
+                    else:
+                        cost = _cpu(lambda: sum(1 for _ in rx.finditer(text)))
+                    if cost > worst:
+                        worst, on = cost, before + word
+                    if cost > _PATTERN_LIMIT_S:
+                        break
+            s.check("control: %s.%s is linear%s" % (
+                module.__name__.rsplit(".", 1)[-1], name,
+                "" if worst < _PATTERN_LIMIT_S else " on %r" % on),
+                worst < _PATTERN_LIMIT_S, True)
+    s.check("control: the sweep found the patterns", swept > 30, True)
+
+    names = "import subprocess;" + "".join(
+        "a%d=1;subprocess.run(a%d);" % (i, i) for i in range(2000))
+    s.check("control: a new name for each call costs one pass, not one each",
+            _cpu(lambda: process_calls.shell_commands("python", names)) < _PATTERN_LIMIT_S, True)
+
+
+def _walk_control(s):
+    """The walks every command goes through are linear in it.
+
+    Each case is a run of openers nothing closes, or a list as long as the
+    command: asked again from every offset, either costs the square of its length.
+    """
+    from keyless_hooks.arithmetic import arithmetic_end
+    from keyless_hooks.secretpaths import expansions_spanned
+    from keyless_hooks.shellview import statements_before
+    run, spans = "(" * 65536, [(2 * k, 2 * k + 1) for k in range(20000)]
+    for name, work in (
+            ("arithmetic in a run of `(`",
+             lambda: [arithmetic_end(run, i) for i in range(len(run))]),
+            ("a glob of a run of `[`", lambda: expansions_spanned("[" * 65536, "/")),
+            ("the statement before each of many", lambda: statements_before(spans))):
+        s.check("control: %s is linear" % name, _cpu(work) < _PATTERN_LIMIT_S, True)
+
+
 def _host_control(s):
     """Prove the assertion shape, not just today's numbers on today's machine.
 
@@ -215,7 +330,7 @@ def _host_control(s):
 
 
 class _Controls(object):
-    """The arithmetic half of this suite, with no timing in it.
+    """The half of this suite whose verdict no host can change.
 
     ⚠️ THIS EXISTS BECAUSE `mutate.py` DRIVES `run.py --fast`, WHICH OMITS THE
     TIMING LAYER ENTIRELY. Before it did, no mutation of this file could ever be
@@ -223,9 +338,11 @@ class _Controls(object):
     ran without it, and the result was reported as a gate nothing tests. Measured:
     a mutation that broke the two-host control ESCAPED with the suite green.
 
-    The controls are pure arithmetic over recorded samples and cost nothing, so
-    they run on every invocation including the fast one. Only the part that spends
-    seconds measuring is skipped.
+    Two kinds of control. The first is arithmetic over recorded samples. The
+    second asks whether a pattern is linear, in CPU time and with a limit hundreds
+    of times what a linear one takes, so a loaded host cannot turn it red. Both run
+    on every invocation including the fast one. Only the part that spends seconds
+    measuring the hook is skipped.
     """
 
     __name__ = "test_latency_controls"
@@ -234,6 +351,8 @@ class _Controls(object):
     def run():
         s = Suite("latency-controls")
         _host_control(s)
+        _pattern_control(s)
+        _walk_control(s)
         return s
 
 
@@ -321,12 +440,34 @@ def run():
           "read %.1f ms (< 25), scan %.1f ms (< 60)\n"
           % (floor_cost, worked_cost, read_cost, scan_cost))
     _repetition(s)
+    _hostile(s)
     return s
 
 
 # The harness gives a hook ten seconds, and lets the call through when it takes
 # longer. This is the CPU a repeated shape may cost, well under that.
 _REPEATED_LIMIT_S = 3.0
+
+
+def _hostile(s):
+    """64 KB of one unfinished word inside a one-liner, in front of a verb: the
+    hook still answers in the time it is given."""
+    from test_foreign_commands import V
+    for head, flag, name in (("perl", "-e", "ARGV"), ("ruby", "-e", "ARGV"),
+                             ("python3", "-c", "argv subprocess"),
+                             ("node", "-e", "argv child_process"), ("php", "-r", "argv")):
+        for word in ("open |", "exec ", "exec" + " " * 60, "a,", "(", "["):
+            code = "%s exec%s %s" % (name, word * (65536 // len(word)), name)
+            before = resource.getrusage(resource.RUSAGE_CHILDREN)
+            harness.drive(bash("%s %s '%s' %s" % (head, flag, code, V)))
+            after = resource.getrusage(resource.RUSAGE_CHILDREN)
+            cost = after.ru_utime + after.ru_stime - before.ru_utime - before.ru_stime
+            s.check("hostile: 64 KB of %r in %s costs under %g s of CPU"
+                    % (word[:8], head, _HOSTILE_LIMIT_S), cost < _HOSTILE_LIMIT_S, True)
+
+
+# Under the harness's ten seconds, and above what 64 KB costs the older checks.
+_HOSTILE_LIMIT_S = 7.0
 
 
 def _repetition(s):

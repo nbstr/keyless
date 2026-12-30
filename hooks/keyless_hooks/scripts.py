@@ -70,7 +70,7 @@ from .manifests import NPM_HEADS, make_lines, npm_lines
 from .scriptpaths import (MAX_SCRIPT_BYTES, MAX_TOTAL_BYTES, executable, home,
                           read, regular, resolve, size)
 from .shellview import (_walk_head, head_of, heredocs, rest_after_head,
-                        statement_before, statement_spans, stripped, unquote, words)
+                        statement_spans, statements_before, stripped, unquote, words)
 
 from .statement_writes import statements_of
 
@@ -301,7 +301,7 @@ def _cd(stmt, cwd):
 
 def _piped_from_cat(text, view, spans, idx):
     """The files `cat F… |` pipes into the statement at `idx`, or []."""
-    k = statement_before(spans, idx)
+    k = statements_before(spans)[idx]
     if k < 0:
         return []
     prev_start, prev_end = spans[k]

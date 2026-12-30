@@ -28,7 +28,7 @@ from .wrappers import (AMBIGUOUS, FLAG, GRAMMAR, OPTIONAL, STRING, UNKNOWN, VALU
 
 __all__ = [
     "strip_quoted", "strip_heredocs", "heredocs", "Heredoc", "stripped",
-    "statement_spans", "statement_before", "statements", "head_of", "head_or_wrapper", "words",
+    "statement_spans", "statements_before", "statements", "head_of", "head_or_wrapper", "words",
     "candidate_operands", "file_operands", "file_operands_spanned",
     "expand_local_assignments", "expansion",
     "interpreter_payloads", "rest_after_head", "first_positional",
@@ -316,15 +316,17 @@ def _argv_commands(spans, toks, reading):
             if not _WRAPPER_ARG.match(toks[first + k])]
 
 
-def statement_before(spans, idx):
-    """The index of the last statement written before the one `spans[idx]` belongs
-    to, or -1. Other readings of a statement lie inside it, so the one before a
-    pipe is not always `idx - 1`."""
+def statements_before(spans):
+    """For each of `spans`, the index of the last statement written before the one
+    it belongs to, or -1. Other readings of a statement lie inside it, so the one
+    before a pipe is not always the one before in the list."""
+    out = []
     outer, past = 0, -1
-    for k in range(idx + 1):
-        if spans[k][0] >= past:
-            outer, past = k, spans[k][1]
-    return outer - 1
+    for k, (start, end) in enumerate(spans):
+        if start >= past:
+            outer, past = k, end
+        out.append(outer - 1)
+    return out
 
 
 def statements(cmd):

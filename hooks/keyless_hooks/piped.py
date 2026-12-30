@@ -28,7 +28,7 @@ import re
 from .executed import executed_view
 from .scripts import SHELLS, _shell_operand
 from .seal import keyless_run_tail
-from .shellview import (head_of, heredocs, statement_before, statement_spans, statements,
+from .shellview import (head_of, heredocs, statements_before, statement_spans, statements,
                         stripped, substitution_spans, unquote, words)
 
 __all__ = ["piped_programs"]
@@ -54,8 +54,9 @@ def piped_programs(text):
         return out
     view = stripped(text)
     spans = statement_spans(text)
+    before = statements_before(spans)
     for idx in range(1, len(spans)):
-        k = statement_before(spans, idx)
+        k = before[idx]
         if k < 0:
             continue
         prev_start, prev_end = spans[k]
