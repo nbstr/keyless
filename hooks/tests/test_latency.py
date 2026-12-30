@@ -449,6 +449,34 @@ def run():
 _REPEATED_LIMIT_S = 3.0
 
 
+def _script_products(s):
+    """Two lists the call chooses, a copy's sources and its destinations or a
+    script's namings and the length of the statement naming it, cost their sum."""
+    each = range(1600)
+    move = "".join("cd n%d; " % i for i in range(4))
+    pairs = " ".join("-t d%d a%d.sh" % (i, i) for i in each)
+    for name, cmd in (
+            ("a copy with a destination per source", "cp %s; bash d1/a1.sh" % pairs),
+            ("the same after directories that may not exist", move + "cp %s; bash d1/a1.sh" % pairs),
+            ("a string a shell runs, again and again",
+             "".join("bash -c $'echo %d\\n'; " % i for i in each)
+             + "echo x > reader.sh; bash reader.sh"),
+            ("a chain of directories that may not exist",
+             "".join("cd n%d; cp a d; bash d/a; " % i for i in each)),
+            ("one statement naming a script again and again",
+             "sed -n 1p " + "reader.sh " * 1600 + "; bash reader.sh"),
+            ("a statement naming each script the call runs",
+             "sed -n 1p " + " ".join("q%d.sh" % i for i in each) + "; "
+             + "".join("bash q%d.sh; " % i for i in each))):
+        before = resource.getrusage(resource.RUSAGE_CHILDREN)
+        kind = harness.drive(bash(cmd)).kind
+        after = resource.getrusage(resource.RUSAGE_CHILDREN)
+        cost = after.ru_utime + after.ru_stime - before.ru_utime - before.ru_stime
+        s.check("a product of two lists refuses: " + name, kind, "deny")
+        s.check("a product of two lists costs under %g s of CPU: %s" % (_REPEATED_LIMIT_S, name),
+                cost < _REPEATED_LIMIT_S, True)
+
+
 def _hostile(s):
     """64 KB of one unfinished word inside a one-liner, in front of a verb: the
     hook still answers in the time it is given."""
@@ -480,8 +508,10 @@ def _repetition(s):
     from test_foreign_commands import EXEC, V, padded
     deep = [("scripts running their argv", EXEC * 320),
             ("the same, taking their own seconds", "perl -e 'alarm shift; exec @ARGV' 9 " * 320),
-            ("keyless runs", "keyless run -s A -- " * 320), ("watch", "watch " * 320)]
+            ("keyless runs", "keyless run -s A -- " * 320), ("watch", "watch " * 320),
+            ("negations", "! " * 320)]
     worst = 0.0
+    _script_products(s)
     for verb, want in ((V, "deny"), ("ls -la", "silent")):
         cases = [("320 deep, " + name, stack + verb) for name, stack in deep]
         cases += [("behind 320, " + name, cmd) for name, cmd in padded(verb, 320)]

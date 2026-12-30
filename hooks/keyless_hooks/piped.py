@@ -28,7 +28,8 @@ import re
 from .executed import executed_view
 from .scripts import SHELLS, _shell_operand
 from .seal import keyless_run_tail
-from .shellview import (head_of, heredocs, statements_before, statement_spans, statements,
+from .shellview import (head_of, heredocs, rest_after_head,
+                        statements_before, statement_spans, statements,
                         stripped, substitution_spans, unquote, words)
 
 __all__ = ["piped_programs"]
@@ -112,10 +113,14 @@ def _substituted_programs(text):
 def _runs_output(view, at, command_word):
     """True when what stands at `at` is run as code: the statement's first word
     (`command_word`), or an argument of `eval`, `source` or a shell."""
-    before = re.split(r"[;&|(\n]", view[:max(at, 0)])[-1].strip()
-    if not before:
-        return command_word
-    return before.split()[0] in _RUNS_ITS_ARGUMENT
+    before = re.split(r"[;&|(\n]", view[:max(at, 0)])[-1]
+    stmts = statements(before)
+    head = head_of(stmts[-1]) if stmts else ""
+    if head:
+        return head in _RUNS_ITS_ARGUMENT
+    # Nothing but keywords, `!`, wrappers and assignments stands before it, so it is
+    # the command itself, unless it is glued to one of them: `X=$(…)`.
+    return command_word and (not before or before[-1].isspace())
 
 
 def _reads_stdin(stmt):
@@ -141,7 +146,8 @@ def _reads_stdin(stmt):
 
 
 def _has_operand(stmt):
-    toks = [stmt[a:b] for a, b in words(stmt)][1:]
+    rest = rest_after_head(stmt)
+    toks = [rest[a:b] for a, b in words(rest)]
     return any(t and t != "-" and not t.startswith("-") for t in toks)
 
 

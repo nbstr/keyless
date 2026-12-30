@@ -21,6 +21,7 @@ import bisect
 import re
 
 from .arithmetic import arithmetic_end as _arithmetic_end
+from .dollar_quotes import quoted_text
 from .heredoc_lex import HEREDOC_OPEN, Heredoc, heredocs
 from .languages import FOREIGN, runs_inline_code
 from .wrappers import (AMBIGUOUS, FLAG, GRAMMAR, OPTIONAL, STRING, UNKNOWN, VALUE,
@@ -197,6 +198,10 @@ def _separator_positions(view):
         if c == "}" and not (i > 0 and (view[i - 1].isspace() or view[i - 1] == ";")):
             i += 1
             continue
+        if c == "|" and i > 0 and view[i - 1] == ">":
+            # `>|` is one redirect, and what follows it is a file.
+            i += 1
+            continue
         if c in ";\n&|(){}":
             j = i + 1
             # Absorb a two-character operator so the position lands past it.
@@ -210,6 +215,24 @@ def _separator_positions(view):
     for m in re.finditer(r"(?:^|[\s;&|(){}\n])(%s)(?=[\s\n])" % "|".join(_KEYWORDS), view):
         pos.append(m.end(1))
     return sorted(set(p for p in pos if p <= n))
+
+
+def _past_negation(view, start, end):
+    """The offset past a `!` that negates the command starting at `start`, or `start`
+    when there is none. The caller asks again, so `! ! cmd` is `cmd`.
+
+    `! cmd` runs `cmd` and turns its exit code round, so the statement is `cmd`, and
+    every reader of its first word is right without knowing `!` exists. Only a `!`
+    that is a word of its own where a statement begins is the negation: `!foo` is a
+    history reference and `!(x)` a glob. `[[ a && ! -f F ]]` is cut at its `&&`, and
+    its `!` negates a test; no command starts with a dash, which tells the two apart.
+    """
+    at = start + 1
+    if view[start] != "!" or at < end and not view[at].isspace():
+        return start
+    while at < end and view[at].isspace():
+        at += 1
+    return start if at < end and view[at] == "-" else at
 
 
 @parse_once
@@ -235,7 +258,10 @@ def statement_spans(cmd):
             if view[start] in ";&|(){}\n" or view[start].isspace():
                 start += 1
                 continue
-            break
+            past = _past_negation(view, start, end)
+            if past == start:
+                break
+            start = past
         # And off the back — but only a closer with no opener of its own inside
         # the slice, so `$(env)` yields the statement `env` while `cat ${F}`
         # keeps its brace. A statement carrying a trailing `)` is not the same
@@ -646,6 +672,10 @@ def _advance(walk, state):
             continue
         if last[1] >= 0 and _WRAPPER_ARG.match(name):
             continue
+        if tok == "!" and last[0] == "time" and stmt.startswith("time", wrapped_at):
+            # `time` is a word of the shell's own grammar and `!` may follow it.
+            # After any other wrapper, `env ! x`, it names a program.
+            continue
         if gram is not None and gram.args_are_string:
             # `watch` joins its words and hands them to `sh -c`.
             walk.strings.append((start, len(stmt), True))
@@ -751,7 +781,7 @@ def wrapper_command_strings(stmt):
             continue
         whole = whole or joined
         text = stmt[start:end]
-        out.append(" ".join(tokens(text)) if joined else unquote(text))
+        out.append(" ".join(tokens(text)) if joined else quoted_text(text) or unquote(text))
     return out
 
 
@@ -1039,12 +1069,10 @@ def interpreter_payloads(cmd, interpreters, depth=2):
             # Only a shell runs its arguments; see `languages`.
             continue
         for start, end in spans:
-            tok = stmt[start:end]
-            if len(tok) >= 2 and tok[0] == tok[-1] and tok[0] in ("'", '"'):
-                inner = tok[1:-1]
-                if inner.strip():
-                    out.append(inner)
-                    out.extend(interpreter_payloads(inner, interpreters, depth - 1))
+            inner = quoted_text(stmt[start:end])
+            if inner is not None and inner.strip():
+                out.append(inner)
+                out.extend(interpreter_payloads(inner, interpreters, depth - 1))
     return out
 
 

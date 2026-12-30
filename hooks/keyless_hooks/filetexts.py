@@ -71,7 +71,7 @@ def _follow(payload, cfg, needle, printed):
     manifest = bool(_MANIFEST.search(cmd))
     if not wanted and not manifest:
         return []
-    reading = Reading()
+    reading = Reading(cmd)
     start = start_of(payload)[0]
     out = []
     level = [(text, start, None) for text in _call_texts(cmd, cfg, printed, start)]
