@@ -27,6 +27,8 @@ debt: `SELF_GLOBBING` is a fixed list. A program missing from it that globs its
 __all__ = ["SELF_GLOBBING", "LOCAL_SHELLS", "REMOTE_FS", "shell_globs",
            "keeps_glob", "runs_local_shell_code", "local_shell_payloads"]
 
+import re
+
 from .shellview import head_of, rest_after_head, statements, tokens, unquote, words
 
 # Programs that interpret glob metacharacters in their own arguments — a path
@@ -85,6 +87,10 @@ def runs_local_shell_code(head, toks):
     return False
 
 
+_GLOB_OR_QUOTE = re.compile(
+    r"""[*?\[]|\\.?|'[^']*'?|"[^"\\]*(?:\\.[^"\\]*)*(?:"|\\?\Z)""", re.S)
+
+
 def shell_globs(tok):
     """True when the shell would pathname-expand this word.
 
@@ -92,38 +98,16 @@ def shell_globs(tok):
     backslash escapes; inside single quotes nothing does. Unterminated quoting is
     read as quoted to the end, which is what the shell would wait for.
     """
-    i, n = 0, len(tok or "")
-    quote = None
-    while i < n:
-        c = tok[i]
-        if quote == "'":
-            if c == "'":
-                quote = None
-            i += 1
-            continue
-        if quote == '"':
-            if c == "\\":
-                i += 2
-                continue
-            if c == '"':
-                quote = None
-            i += 1
-            continue
-        if c == "\\":
-            i += 2
-            continue
-        if c == "$" and i + 1 < n and tok[i + 1] == "'":
-            quote = "'"
-            i += 2
-            continue
-        if c in ("'", '"'):
-            quote = c
-            i += 1
-            continue
-        if c in "*?[":
+    # Every candidate path of a word asks this of the whole word, and the word
+    # can be a program of many kilobytes, so quoted spans are skipped by search.
+    pos = 0
+    while True:
+        m = _GLOB_OR_QUOTE.search(tok or "", pos)
+        if not m:
+            return False
+        if m.group(0) in ("*", "?", "["):
             return True
-        i += 1
-    return False
+        pos = m.end()
 
 
 def keeps_glob(word, heads):

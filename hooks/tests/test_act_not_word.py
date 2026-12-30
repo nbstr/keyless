@@ -188,7 +188,7 @@ _PLACEHOLDER = "[" + "YOUR-PASSWORD" + "]"
 _REAL_PW = DECOY["generic"]
 
 SEEN_PASSES = [
-    # `keyless ls`: a name, and the store name it injects as.
+    # A listing: a name, and the store name it injects as.
     "aws  AWS key. Inject as -s AWS_SECRET_ACCESS_KEY=AWS_NAB_ADMIN_SECRET_KEY.\n",
     # a keyless name mapping
     "keyless run -s NEXUS_API_KEY=NEXUS_STAGING_API_KEY -- nexus agents list\n",

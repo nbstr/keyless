@@ -717,7 +717,7 @@
   "id": "M104-fed-heredoc-not-read",
   "why": "Stops reading here-document bodies fed to an interpreter, so `bash <<EOF` with `keyless disable` or a vault verb on a line of its own runs past KL-SWITCH, KL-VAULT and KL-RUNNER.",
   "file": "keyless_hooks/executed.py",
-  "find": "            nxt.extend(fed_bodies(docs, interpreters))\n",
+  "find": "            nxt.extend(fed_bodies([doc for doc in docs if not (\n                opened and _read_as_payload(doc, text, payloads))], interpreters))\n",
   "replace": ""
  },
  {
@@ -1107,7 +1107,7 @@
  },
  {
   "id": "MC1-env-name-is-a-value",
-  "why": "KL-SEEN: a value spelled as a variable NAME is reported as a credential again — keyless ls output and name mappings.",
+  "why": "KL-SEEN: a value spelled as a variable NAME is reported as a credential again — a listing of names and name mappings.",
   "file": "keyless_hooks/fingerprint.py",
   "find": "    if _ENV_NAME.match(value):\n        return True\n",
   "replace": ""
@@ -1382,8 +1382,8 @@
   "id": "MS19-literal-variables-unexpanded",
   "why": "`X=<runner binary>; $X run` names the binary through a literal variable. `fires: a variable standing for the binary` must red.",
   "file": "keyless_hooks/vaultscan.py",
-  "find": "            if expanded != text:",
-  "replace": "            if False:"
+  "find": "            expanded = expansion(text) if origin is None else text\n",
+  "replace": "            expanded = text\n"
  },
  {
   "id": "MS20-refusal-hides-the-script",
@@ -1438,15 +1438,15 @@
   "id": "MS27-written-in-call-ignored",
   "why": "A call that writes a script and runs it is read before the write, so it sees the old file or none. `written: a heredoc writes a script, then it runs` must red.",
   "file": "keyless_hooks/scripts.py",
-  "find": "            if outer and _written(stmts, idx, path):",
+  "find": "            if outer and _written(text, spans, stmts, idx, path):",
   "replace": "            if False:"
  },
  {
   "id": "MS28-every-program-writes",
   "why": "The closed set of non-writers is what keeps `chmod +x x.sh && ./x.sh` silent. Calling every head a writer must red `written silent: chmod, then run an existing script`.",
   "file": "keyless_hooks/scripts.py",
-  "find": "        writer = head not in _NON_WRITERS",
-  "replace": "        writer = True"
+  "find": "            if head in _NON_WRITERS or runs_its_argv or",
+  "replace": "            if runs_its_argv or"
  },
  {
   "id": "MS29-redirect-target-not-a-write",
@@ -1501,8 +1501,8 @@
   "id": "MS36-script-variables-substituted",
   "why": "Substituting a script's own variables into its text unbalances quotes wherever a value carries one, and prose in a later string reads as a command — measured as the `pass` vault verb on two real scripts. `precision: a script's own variables are not substituted into its text` must red.",
   "file": "keyless_hooks/vaultscan.py",
-  "find": "            expanded = expand_local_assignments(text) if origin is None else text",
-  "replace": "            expanded = expand_local_assignments(text) if True else text"
+  "find": "            expanded = expansion(text) if origin is None else text\n",
+  "replace": "            expanded = expansion(text)\n"
  },
  {
   "id": "M152-a-repeated-full-id-is-not-a-duplicate",
@@ -2285,8 +2285,8 @@
   "id": "M265-a-here-string-opens-a-heredoc",
   "why": "`cat <<<\"EOF\"` is a here-STRING, and what keeps it one is that `<` ends a delimiter word, so the `<<` before it has no tag. Without that, the tag is `<EOF`, every later line is blanked as body, and a vault read on the next line reaches no check (`herestring_*`).",
   "file": "keyless_hooks/heredoc_lex.py",
-  "find": "_WORD_END = \" \\t\\n;&|()<>\"\n",
-  "replace": "_WORD_END = \" \\t\\n;&|()>\"\n"
+  "find": "_WORD_END = \" \\t\\n;&|()<>`\"\n",
+  "replace": "_WORD_END = \" \\t\\n;&|()>`\"\n"
  },
  {
   "id": "M266-a-quoted-opener-opens-a-heredoc",
@@ -2313,8 +2313,8 @@
   "id": "M269-an-escaped-angle-opens-a-heredoc",
   "why": "A backslash no longer escapes, so `cat \\\\<<EOF` — a plain `<EOF` redirect — hides the next line, and a line continuation starts a body above the command it continues (`opener_escaped`, `opener_continuation`).",
   "file": "keyless_hooks/heredoc_lex.py",
-  "find": "            # line to the next, so no body can start at that newline.\n            i += 2\n",
-  "replace": "            # line to the next, so no body can start at that newline.\n            i += 1\n"
+  "find": "                elif \"\\\\`\" not in lex.kinds:\n                    lex.push(\"\\\\`\")\n            i += 2\n",
+  "replace": "                elif \"\\\\`\" not in lex.kinds:\n                    lex.push(\"\\\\`\")\n            i += 1\n"
  },
  {
   "id": "M270-a-closed-context-keeps-its-body",
@@ -2327,8 +2327,8 @@
   "id": "M271-the-delimiter-is-an-identifier",
   "why": "The delimiter stops at the first `-`, so `<<EOF-X` waits for `EOF` and hides every line after `EOF-X` (`delimiter_whole_word`).",
   "file": "keyless_hooks/heredoc_lex.py",
-  "find": "_WORD_END = \" \\t\\n;&|()<>\"\n",
-  "replace": "_WORD_END = \" \\t\\n;&|()<>-\"\n"
+  "find": "_WORD_END = \" \\t\\n;&|()<>`\"\n",
+  "replace": "_WORD_END = \" \\t\\n;&|()<>`-\"\n"
  },
  {
   "id": "M272-expansions-hold-openers",
@@ -2714,5 +2714,243 @@
   "file": "keyless_hooks/ln_operands.py",
   "find": "    into_dir = len(srcs) > 1 or (os.path.isdir(dest)\n",
   "replace": "    into_dir = len(srcs) > 1 or (False\n"
+ },
+ {
+  "id": "MG1-a-backtick-stays-in-the-delimiter",
+  "why": "A backtick ends the delimiter word. Read into it, the opener outlives its substitution and the next line is blanked as a body: `refuses: opener_backtick` must red.",
+  "file": "keyless_hooks/heredoc_lex.py",
+  "find": "_WORD_END = \" \\t\\n;&|()<>`\"\n",
+  "replace": "_WORD_END = \" \\t\\n;&|()<>\"\n"
+ },
+ {
+  "id": "MG2-an-escaped-backtick-stays-in-the-delimiter",
+  "why": "Inside backticks an escaped backtick closes a nested substitution, so it ends the word too: `refuses: opener_backtick_nested` must red.",
+  "file": "keyless_hooks/heredoc_lex.py",
+  "find": "            if in_backticks and cmd",
+  "replace": "            if False and cmd"
+ },
+ {
+  "id": "MG3-a-nested-substitution-has-no-frame",
+  "why": "An opener in a nested backtick substitution belongs to that substitution. Without a frame of its own its body outlives it: `refuses: opener_backtick_nested_later` must red.",
+  "file": "keyless_hooks/heredoc_lex.py",
+  "find": "            if cmd.startswith(\"\\\\`\", i) and \"`\" in lex.kinds:",
+  "replace": "            if False:"
+ },
+ {
+  "id": "MG4-a-quoted-body-fed-to-the-outer-shell",
+  "why": "The line that opens a here-document inside `bash -c '…'` is headed by the outer shell, so its data body reads as commands: `silent: bash_c_data_body` must red.",
+  "file": "keyless_hooks/executed.py",
+  "find": "    return any(source in payload for payload in payloads)\n",
+  "replace": "    return False\n"
+ },
+ {
+  "id": "MG5-every-quoted-body-dropped",
+  "why": "A body no payload carries is read nowhere else, so dropping it hides `bash -c $'bash <<EOF …'`: `refuses: quoted_script_ansi_c` must red.",
+  "file": "keyless_hooks/executed.py",
+  "find": "    return any(source in payload for payload in payloads)\n",
+  "replace": "    return True\n"
+ },
+ {
+  "id": "MG6-a-body-dropped-at-the-last-level",
+  "why": "A payload at the last level is returned and never opened, so a body inside it has to be read from the level above: `refuses: quoted_script_deep` must red.",
+  "file": "keyless_hooks/executed.py",
+  "find": "            opened = level + 1 < _TEXT_DEPTH\n",
+  "replace": "            opened = True\n"
+ },
+ {
+  "id": "MG7-process-calls-not-read",
+  "why": "Every command a program in another language runs goes unseen again: `refuses: py_system` must red.",
+  "file": "keyless_hooks/executed.py",
+  "find": "            nxt.extend(process_commands(text, docs, interpreters))\n",
+  "replace": ""
+ },
+ {
+  "id": "MG8-a-piped-program-not-read",
+  "why": "`echo '<code>' | python3` runs the code: `refuses: py_piped` must red.",
+  "file": "keyless_hooks/executed.py",
+  "find": "                source = source.fed(_fed_through(text[spans[k][0]:spans[k][1]], unused))\n",
+  "replace": "                pass\n"
+ },
+ {
+  "id": "MG9-text-is-searched-for-calls",
+  "why": "A call spelled inside a string or a comment runs nothing: `silent: call_opened_in_a_comment` must red.",
+  "file": "keyless_hooks/call_arguments.py",
+  "find": "            out.append(code[last:m.start()] + \" \" * (m.end() - m.start()))",
+  "replace": "            out.append(code[last:m.end()])"
+ },
+ {
+  "id": "MG10-an-option-is-a-word",
+  "why": "An option's value is not part of the command: `silent: verb_in_the_environment` must red.",
+  "file": "keyless_hooks/call_arguments.py",
+  "find": "            self.option = bool(m) and m.group(1) not in _ARGV_OPTIONS\n",
+  "replace": "            self.option = False\n"
+ },
+ {
+  "id": "MG11-words-after-the-argv",
+  "why": "What follows an argv list is options or a callback. Read as words it ends no end-anchored verb: `refuses: node_list_then_callback` must red.",
+  "file": "keyless_hooks/call_arguments.py",
+  "find": "                if c == \"]\" and not stack and out and \\",
+  "replace": "                if False and out and \\"
+ },
+ {
+  "id": "MG12-nested-calls-have-no-bound",
+  "why": "Calls nested in calls cost the square of the program's length to read, and a hook that times out lets the call through: `unit: calls nested in calls stay bounded` must red.",
+  "file": "keyless_hooks/call_arguments.py",
+  "find": "        while i < len(view) and self.left > 0:",
+  "replace": "        while i < len(view):"
+ },
+ {
+  "id": "MG13-a-list-is-one-word",
+  "why": "`run([\"op\", \"read\", x])` names its verb in the second word: `refuses: py_run_list` must red.",
+  "file": "keyless_hooks/process_calls.py",
+  "find": "    return [first, \" \".join(",
+  "replace": "    return [first] or [first, \" \".join("
+ },
+ {
+  "id": "MG14-any-owner-of-run",
+  "why": "`run` and `call` are ordinary method names, and count only on `subprocess`: `silent: other_run` must red.",
+  "file": "keyless_hooks/process_calls.py",
+  "find": "        r\"(?:subprocess|pty)\\s*\\.\\s*(?:run|call|spawn))\\s*(?=\\()\"),",
+  "replace": "        r\"(?:run|call|spawn))\\s*(?=\\()\"),"
+ },
+ {
+  "id": "MG15-node-names-without-the-module",
+  "why": "`spawn` is an ordinary function name in a program that never loads `child_process`: `silent: spawn_without_the_module` must red.",
+  "file": "keyless_hooks/process_calls.py",
+  "find": "        if \"child_process\" in code:\n",
+  "replace": "        if True:\n"
+ },
+ {
+  "id": "MG16-argv0-is-a-word",
+  "why": "`os.execvp(\"op\", [\"op\", \"read\"])` repeats the program as its argv's first word, which is no subcommand: `refuses: py_execvp` must red.",
+  "file": "keyless_hooks/process_calls.py",
+  "find": "        parts = parts[:1] + parts[2:]\n",
+  "replace": ""
+ },
+ {
+  "id": "MG17-every-perl-open-runs",
+  "why": "Perl's `open` runs a command only through a pipe mode; without one it names a file: `silent: perl_open_file` must red.",
+  "file": "keyless_hooks/process_calls.py",
+  "find": "    if not parts or \"|\" not in parts[0][0]:\n        return []\n",
+  "replace": "    if not parts:\n        return []\n    parts = parts if \"|\" in parts[0][0] else parts[1:]\n"
+ },
+ {
+  "id": "MG18-a-bound-name-not-followed",
+  "why": "`cmd = \"…\"; os.system(cmd)` is one step from the literal: `refuses: py_bound_name` must red.",
+  "file": "keyless_hooks/process_calls.py",
+  "find": "        parts = program.bound(parts[0][1]) + parts[1:]\n",
+  "replace": "        parts = []\n"
+ },
+ {
+  "id": "MG19-the-argv-command-is-no-statement",
+  "why": "`perl -e 'exec @ARGV' <cmd>` runs the words after the script, and every gate sees them only as a statement of their own: `refuses: perl_exec` must red.",
+  "file": "keyless_hooks/shellview.py",
+  "find": "            for k in _argv_commands(walk.spans, toks, r) if runners else ():\n",
+  "replace": "            for k in ():\n"
+ },
+ {
+  "id": "MG20-a-shifted-argument-not-counted",
+  "why": "`alarm shift; exec @ARGV` takes the seconds off first, so the command starts one word later: `refuses: perl_shift` must red.",
+  "file": "keyless_hooks/argv_exec.py",
+  "find": "_FIRST[language], 0) + skips\n",
+  "replace": "_FIRST[language], 0)\n"
+ },
+ {
+  "id": "MG21-naming-the-argv-is-running-it",
+  "why": "A script that prints or counts its arguments runs none of them: `silent: argv_is_data` must red.",
+  "file": "keyless_hooks/argv_exec.py",
+  "find": "    if not found:\n        return None\n",
+  "replace": "    if not found:\n        return 0\n"
+ },
+ {
+  "id": "MG22-an-argv-name-not-followed",
+  "why": "`a = sys.argv[1:]; os.execvp(a[0], a)` is one name away from the idiom: `refuses: py_bound` must red.",
+  "file": "keyless_hooks/argv_exec.py",
+  "find": "    for name, at in _aliases(code):\n",
+  "replace": "    for name, at in ():\n"
+ },
+ {
+  "id": "MG23-every-named-script-is-written",
+  "why": "A script named by a program that writes only through an operator it lacks is read: `written silent: print a line of it, then run it` must red.",
+  "file": "keyless_hooks/scripts.py",
+  "find": "            if judged[k].writes(tok, starts[j], path, at, lambda p: p == path):\n",
+  "replace": "            if True:\n"
+ },
+ {
+  "id": "MG24-only-a-redirect-writes",
+  "why": "`tee`, `sed -i` and the destination of a copy write the script with no redirect onto it: `written: edited in place, then run` must red.",
+  "file": "keyless_hooks/scripts.py",
+  "find": "            if judged[k].writes(tok, starts[j], path, at, lambda p: p == path):\n",
+  "replace": "            if False:\n"
+ },
+ {
+  "id": "MG25-a-run-read-as-its-own-write",
+  "why": "`sudo --frobnicate a bash x.sh` is one run under two readings, and the other one is not a write of what it runs: `written silent: run behind a wrapper option no grammar knows` must red.",
+  "file": "keyless_hooks/scripts.py",
+  "find": "        if spans[k][0] < run_end and run_start < spans[k][1]:\n",
+  "replace": "        if k == run_idx:\n"
+ },
+ {
+  "id": "MG26-an-argv-runner-is-a-writer",
+  "why": "What an argv-running interpreter names is judged as the command it runs: `written silent: read by one, then run` must red.",
+  "file": "keyless_hooks/scripts.py",
+  "find": "        runs_its_argv = head in FOREIGN and any(\n            a > spans[k][0] and b == spans[k][1] for a, b in spans)\n",
+  "replace": "        runs_its_argv = False\n"
+ },
+ {
+  "id": "MG27-every-reading-written-out",
+  "why": "A statement and its other readings are the same words. Written out one after the other, the text grows at every expansion until the text bound: `unit: expanding variables writes the command once` must red.",
+  "file": "keyless_hooks/shellview.py",
+  "find": "        if a < past:\n",
+  "replace": "        if False:\n"
+ },
+ {
+  "id": "MG28-a-stacked-runner-not-read-again",
+  "why": "The command a script runs from its argv is read by the same rule again, or a second script in front of the verb hides it: `refuses: nested, twice` must red.",
+  "file": "keyless_hooks/shellview.py",
+  "find": "                if nested or len(inner.readings) > 1:\n",
+  "replace": "                if False:\n"
+ },
+ {
+  "id": "MG29-texts-counted",
+  "why": "A count of texts is spent by harmless ones, and hides the text after them: `refuses: behind 70, distinct process calls` must red.",
+  "file": "keyless_hooks/executed.py",
+  "find": "            if left < 0 or text in seen or not text.strip():\n",
+  "replace": "            if len(out) >= 64 or text in seen or not text.strip():\n"
+ },
+ {
+  "id": "MG30-delegations-counted",
+  "why": "The same for the commands reached through `keyless run`, an alias or a pipe: `refuses: behind 70, keyless runs` must red.",
+  "file": "keyless_hooks/vaultscan.py",
+  "find": "    while pending[False] or pending[True]:\n",
+  "replace": "    while (pending[False] or pending[True]) and len(out) < 64:\n"
+ },
+ {
+  "id": "MG31-an-overrun-is-silent",
+  "why": "A scan that stopped early has not read the call, and says so by refusing: `a call that unfolds without end is refused by name` must red.",
+  "file": "keyless_hooks/checks/vendor_runner.py",
+  "find": "    if overrun(payload, cfg):\n",
+  "replace": "    if False:\n"
+ },
+ {
+  "id": "MG32-expansion-splits-a-substitution",
+  "why": "One line per statement leaves `$(` open, and every substitution then runs to the end of the text: `unit: a substitution stays whole when variables are expanded` must red.",
+  "file": "keyless_hooks/vaultscan.py",
+  "find": "            expanded = expansion(text) if origin is None else text\n",
+  "replace": "            expanded = '\\n'.join(statements(text)) if origin is None else text\n"
+ },
+ {
+  "id": "MG33-the-statement-before-is-the-last-reading",
+  "why": "Another reading of a statement lies inside it, so what feeds the pipe is the statement before the whole: `refuses: nested, fed by a pipe` must red.",
+  "file": "keyless_hooks/shellview.py",
+  "find": "    return outer - 1\n",
+  "replace": "    return idx - 1\n"
+ },
+ {
+  "id": "MG34-scripts-counted",
+  "why": "A count of script files is spent by harmless ones: `fires: a runner behind forty other scripts` must red.",
+  "file": "keyless_hooks/scripts.py",
+  "find": "    for idx, (stmt, head, cwd) in enumerate(stmts):\n        if not head",
+  "replace": "    for idx, (stmt, head, cwd) in enumerate(stmts[:16]):\n        if not head"
  }
 ]
