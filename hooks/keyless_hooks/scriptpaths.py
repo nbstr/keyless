@@ -45,6 +45,10 @@ MAX_TOTAL_BYTES = 512 * 1024
 _UNRESOLVABLE = re.compile(r"[$`*?\[\\]")
 
 
+# `$PWD/x.sh` is `x.sh`: the shell keeps PWD at the directory it stands in.
+_WORKING = re.compile(r"\$(?:PWD|\{PWD\})(?=/|\Z)")
+
+
 def home():
     return os.environ.get("HOME") or os.path.expanduser("~")
 
@@ -57,6 +61,8 @@ def resolve(word, cwd):
     for spelling in ("${HOME}", "$HOME"):
         if path.startswith(spelling):
             path = home() + path[len(spelling):]
+    if cwd and _WORKING.match(path):
+        path = cwd + path[path.index("}") + 1 if path[1] == "{" else 4:]
     if path == "~" or path.startswith("~/"):
         path = home() + path[1:]
     if _UNRESOLVABLE.search(path):

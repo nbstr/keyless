@@ -10,6 +10,7 @@ The answer is a LIST of directories, because a `cd` can fail:
     cd X && next      X — `next` runs there or not at all
     cd X; next        X, then where the call already was, when X is missing
     cd X && a; next   the same: `next` runs whether or not the `cd` worked
+    ! cd X && next    both again: here `next` runs when the `cd` did NOT work
     cd "$X"; next     unchanged: a directory this cannot name moves nothing
     ( cd X ); next    unchanged: a subshell's directory ends with it
     cd X | next       unchanged: a pipeline stage runs in a subshell
@@ -37,7 +38,7 @@ import os
 from bisect import bisect_right
 
 from .scriptpaths import home, resolve
-from .shellview import (head_of, rest_after_head, statement_spans, stripped,
+from .shellview import (head_of, head_readings, rest_after_head, statement_spans, stripped,
                         unquote, words)
 
 __all__ = ["MOVERS", "Walk", "start_of"]
@@ -45,6 +46,14 @@ __all__ = ["MOVERS", "Walk", "start_of"]
 MOVERS = frozenset(["cd", "pushd", "popd"])
 
 _MAX_DIRS = 8
+
+# This system opens no file by a path longer than this, so nothing in such a directory
+# can be read by its path, here or by a guard. A chain of `cd`s makes a path as long
+# as the call, and every operand after it would be joined onto that.
+try:
+    _PATH_MAX = os.pathconf("/", "PC_PATH_MAX")
+except (AttributeError, OSError, ValueError):
+    _PATH_MAX = 4096
 
 
 def start_of(payload):
@@ -100,6 +109,7 @@ def _follow(text, spans, start):
     pos = 0
     ended = 0
     for idx, (a, b) in enumerate(spans):
+        negated = "!" in view[pos:a]
         for c in view[pos:a]:
             if c == "(":
                 outer.append(shell)
@@ -116,7 +126,9 @@ def _follow(text, spans, start):
         stmt = text[a:b]
         head = head_of(stmt)
         if head in MOVERS and joined not in ("|", "&"):
-            shell = _moved(shell, stmt, head, joined == "&&")
+            # `time ! cd X` holds its negation behind the first word.
+            negated = negated or "!" in stmt[:head_readings(stmt)[0].start]
+            shell = _moved(shell, stmt, head, joined == "&&" and not negated)
         if shell.missed and joined in (";", "||", "&"):
             # The `&&` list is over, and what follows runs whether or not the
             # `cd` that opened it worked.
@@ -158,11 +170,13 @@ def _moved(shell, stmt, head, only_if_it_worked):
         targets, now = shell.before
     else:
         certain = False
-        targets = [t for t in (resolve(args[0], cwd) for cwd in shell.here) if t]
+        targets = [t for t in (resolve(args[0], cwd) for cwd in shell.here)
+                   if t and len(t) <= _PATH_MAX]
         if not targets:
             return shell
         now = resolve(args[0], shell.now)
-        if now is None or not (only_if_it_worked or os.path.isdir(now)):
+        if now is None or len(now) > _PATH_MAX or not (
+                only_if_it_worked or os.path.isdir(now)):
             now = shell.now
     if head == "pushd":
         stack = stack + ((shell.here, shell.now),)

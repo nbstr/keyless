@@ -318,5 +318,29 @@
    "generated",
    "daemon"
   ]
+ },
+ {
+  "id": "S17-pwd-is-unknown",
+  "why": "`$PWD/x.sh` is not read as `x.sh`, so a script written in the call and run by that name is read as it was.",
+  "file": "src/hook/scriptpaths.rs",
+  "find": "            path = format!(\"{cwd}{rest}\");\n",
+  "replace": "            path = format!(\"$PWD{rest}\");\n",
+  "test": [
+   "--lib",
+   "--",
+   "the_working_directory_is_read_where_the_shell_keeps_it"
+  ]
+ },
+ {
+  "id": "S18-any-name-that-begins-with-pwd",
+  "why": "`$PWDX/x.sh` names another variable, and is read as a file in the working directory.",
+  "file": "src/hook/scriptpaths.rs",
+  "find": "            .filter(|rest| rest.is_empty() || rest.starts_with('/'));\n",
+  "replace": "            .filter(|_| true);\n",
+  "test": [
+   "--lib",
+   "--",
+   "the_working_directory_is_read_where_the_shell_keeps_it"
+  ]
  }
 ]

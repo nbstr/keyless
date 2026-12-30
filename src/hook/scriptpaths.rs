@@ -67,6 +67,16 @@ pub fn resolve(word: &str, cwd: &str, host: &Host) -> Result<Option<String>, Rai
             path = format!("{}{rest}", home(host)?);
         }
     }
+    if !cwd.is_empty() {
+        // `$PWD/x.sh` is `x.sh`: the shell keeps PWD at the directory it stands in.
+        let rest = ["${PWD}", "$PWD"]
+            .into_iter()
+            .find_map(|spelling| path.strip_prefix(spelling))
+            .filter(|rest| rest.is_empty() || rest.starts_with('/'));
+        if let Some(rest) = rest {
+            path = format!("{cwd}{rest}");
+        }
+    }
     if path == "~" || path.starts_with("~/") {
         path = format!("{}{}", home(host)?, path.get(1..).unwrap_or(""));
     }
@@ -141,5 +151,30 @@ mod tests {
         assert_eq!(r("b.sh", ""), None);
         assert_eq!(r("$S", "/p"), None);
         assert_eq!(r("x*.sh", "/p"), None);
+    }
+
+    #[test]
+    fn the_working_directory_is_read_where_the_shell_keeps_it() {
+        let host = Host {
+            home_var: Some("/h".to_owned()),
+            cwd: Some("/w".to_owned()),
+        };
+        let r = |w: &str, cwd: &str| resolve(w, cwd, &host).unwrap();
+        let x = Some("/p/x.sh".to_owned());
+        assert_eq!(r("$PWD/x.sh", "/p"), x);
+        assert_eq!(r("${PWD}/x.sh", "/p"), x);
+        assert_eq!(r("\"$PWD/x.sh\"", "/p"), x);
+        assert_eq!(r("$PWD/../p/x.sh", "/p"), x);
+        assert_eq!(r("$PWD", "/p"), Some("/p".to_owned()));
+        assert_eq!(r("${PWD}", "/p"), Some("/p".to_owned()));
+        // Another variable, another place in the word, or no directory known.
+        for word in ["$PWDX/x.sh", "${PWD}x.sh", "$PWD.sh", "${PWDX}/x.sh"] {
+            assert_eq!(r(word, "/p"), None, "{word}");
+        }
+        assert_eq!(r("a/$PWD/x.sh", "/p"), None);
+        assert_eq!(r("$PWD/$S", "/p"), None);
+        assert_eq!(r("$PWD/x.sh", ""), None);
+        // A directory whose own name spells the variable is not read twice.
+        assert_eq!(r("$PWD/x.sh", "$PWD"), None);
     }
 }

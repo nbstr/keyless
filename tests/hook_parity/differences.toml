@@ -192,3 +192,19 @@ cases = [
     "generated/generated.bash#f76a1a4d3624",
 ]
 why = """nbstr/keyless#117: Python reads the script files a call runs (`filetexts.py`, `printed.py`) and refuses a statement in one whose output reaches the transcript. The Rust check does not do this yet and keeps the earlier answer. Remove this entry with the port of nbstr/keyless#117: the harness fails on it the moment both engines agree."""
+
+[[difference]]
+facets = ["rows", "stdout"]
+cases = [
+    "battery/test_guard_grammar.run#5fe957d285ea",
+    "battery/test_guard_grammar.run#6bd0d1cdc4e0",
+]
+why = """nbstr/keyless#169: Python decodes a `$'...'` word a shell runs, escapes included, so `bash -c $'\\x65nv'` is the dump it spells and `eval $'cat \\x2eenv'` the read. The Rust shell grammar does not decode the escapes yet and stays silent. Remove this entry with that port: the harness fails on it the moment both engines agree."""
+
+[[difference]]
+facets = ["rows", "stdout"]
+cases = [
+    "battery/test_guard_grammar.run#04f94e5b1fb5",
+    "battery/test_guard_grammar.run#ad77bb11353a",
+]
+why = """nbstr/keyless#191: Python begins a statement behind the `!` that negates it, so `! env` is rewritten as the dump it is, and `! test -f .env` is a test and no longer a program nobody has read. The Rust shell grammar still takes `!` for the program. Remove this entry with that port: the harness fails on it the moment both engines agree."""

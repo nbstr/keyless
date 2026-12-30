@@ -1277,8 +1277,8 @@
   "id": "MS2-path-run-directly-ignored",
   "why": "`./x.sh` hands the shell a file with no interpreter word in front of it. `fires: ./FILE` must red.",
   "file": "keyless_hooks/scripts.py",
-  "find": "    return [(raw, True)] if \"/\" in raw else []",
-  "replace": "    return []"
+  "find": " if \"/\" in raw and idx not in arguments else []",
+  "replace": " if False else []"
  },
  {
   "id": "MS3-source-ignored",
@@ -1298,7 +1298,7 @@
   "id": "MS5-cat-pipe-ignored",
   "why": "`cat x.sh | bash` is the pipe spelling of the same stdin. `fires: cat FILE | bash` must red.",
   "file": "keyless_hooks/scripts.py",
-  "find": "        return [(w, False) for w in _piped_from_cat(text, view, spans, idx)]",
+  "find": "        return [(w, False) for w in _piped_from_cat(text, view, spans, before, idx)]",
   "replace": "        return []"
  },
  {
@@ -1340,8 +1340,8 @@
   "id": "MS11-cd-not-followed",
   "why": "`cd sub && bash only-here.sh` runs sub/only-here.sh. Resolving against the call's cwd alone finds nothing: `fires: cd to a literal dir, then a relative script` must red.",
   "file": "keyless_hooks/scripts.py",
-  "find": "            cwd = _cd(stmt, cwd)",
-  "replace": "            pass"
+  "find": "zip(spans, Walk(text, [cwd]).cwds):",
+  "replace": "zip(spans, [[cwd]] * len(spans)):"
  },
  {
   "id": "MS12-unquoted-c-word-ignored",
@@ -1396,8 +1396,8 @@
   "id": "MS21-npm-unwired",
   "why": "`npm run X` runs package.json's scripts.X through the shell. `fires: npm run SCRIPT` must red.",
   "file": "keyless_hooks/scripts.py",
-  "find": "            out.extend(npm_lines(stmt, head, cwd))",
-  "replace": "            pass"
+  "find": "                out.extend(npm_lines(stmt, head, at))\n",
+  "replace": "                pass\n"
  },
  {
   "id": "MS22-npm-hooks-skipped",
@@ -1417,8 +1417,8 @@
   "id": "MS24-make-unwired",
   "why": "`make T` runs T's recipe through the shell. `fires: make TARGET whose recipe runs it` must red.",
   "file": "keyless_hooks/scripts.py",
-  "find": "            out.extend(make_lines(stmt, cwd))",
-  "replace": "            pass"
+  "find": "                out.extend(make_lines(stmt, at))\n",
+  "replace": "                pass\n"
  },
  {
   "id": "MS25-make-prerequisites-skipped",
@@ -1438,8 +1438,8 @@
   "id": "MS27-written-in-call-ignored",
   "why": "A call that writes a script and runs it is read before the write, so it sees the old file or none. `written: a heredoc writes a script, then it runs` must red.",
   "file": "keyless_hooks/scripts.py",
-  "find": "            if outer and writers.write(idx, path):",
-  "replace": "            if False:"
+  "find": "                if outer and writers.write(idx, path, by_path):\n",
+  "replace": "                if False:\n"
  },
  {
   "id": "MS28-every-program-writes",
@@ -1459,8 +1459,8 @@
   "id": "MS30-running-twice-is-a-write",
   "why": "Running the same script twice is two runs. Without the skip the second run reads as a write: `written silent: the same script run twice` must red.",
   "file": "keyless_hooks/scripts.py",
-  "find": "                if path and path != own:\n",
-  "replace": "                if path:\n"
+  "find": "                        if path and path not in own:\n",
+  "replace": "                        if path:\n"
  },
  {
   "id": "MS31-script-writes-read-as-the-calls",
@@ -2628,15 +2628,15 @@
   "id": "M294-command-word-not-run",
   "why": "A substitution as the command word stops counting as code: `$(echo <verb>)` is allowed again.",
   "file": "keyless_hooks/piped.py",
-  "find": "    if not before:\n        return command_word\n",
-  "replace": "    if not before:\n        return False\n"
+  "find": "    return command_word and (not before or before[-1].isspace())\n",
+  "replace": "    return False\n"
  },
  {
   "id": "M295-eval-argument-not-run",
   "why": "An argument of eval/source/a shell stops counting as code: `eval \"$(echo <verb>)\"` and `sh <(echo <verb>)` are allowed again.",
   "file": "keyless_hooks/piped.py",
-  "find": "    return before.split()[0] in _RUNS_ITS_ARGUMENT\n",
-  "replace": "    return False\n"
+  "find": "        return head in _RUNS_ITS_ARGUMENT\n",
+  "replace": "        return False\n"
  },
  {
   "id": "M296-process-substitution-not-read",
@@ -2873,22 +2873,22 @@
   "id": "MG23-every-named-script-is-written",
   "why": "A script named by a program that writes only through an operator it lacks is read: `written silent: print a line of it, then run it` must red.",
   "file": "keyless_hooks/scripts.py",
-  "find": "                if not self.judged[k].writes(tok, start, path, self.stmts[k][2],\n                                             lambda p: p == path):\n",
+  "find": "                if not any(self.judged[k].writes(tok, start, path, at, lambda p: p == path)\n                           for at in self.stmts[k][2]):\n",
   "replace": "                if False:\n"
  },
  {
   "id": "MG24-only-a-redirect-writes",
   "why": "`tee`, `sed -i` and the destination of a copy write the script with no redirect onto it: `written: edited in place, then run` must red.",
   "file": "keyless_hooks/scripts.py",
-  "find": "                if not self.judged[k].writes(tok, start, path, self.stmts[k][2],\n                                             lambda p: p == path):\n",
+  "find": "                if not any(self.judged[k].writes(tok, start, path, at, lambda p: p == path)\n                           for at in self.stmts[k][2]):\n",
   "replace": "                if True:\n"
  },
  {
   "id": "MG25-a-run-read-as-its-own-write",
   "why": "`sudo --frobnicate a bash x.sh` is one run under two readings, and the other one is not a write of what it runs: `written silent: run behind a wrapper option no grammar knows` must red.",
   "file": "keyless_hooks/scripts.py",
-  "find": "        return any(a >= run_end or run_start >= b for a, b in self.found[path])\n",
-  "replace": "        return any((a, b) != (run_start, run_end) for a, b in self.found[path])\n"
+  "find": "        return any(a >= run_end or run_start >= b for a, b in found)\n",
+  "replace": "        return bool(found)\n"
  },
  {
   "id": "MG26-an-argv-runner-is-a-writer",
@@ -2950,8 +2950,8 @@
   "id": "MG34-scripts-counted",
   "why": "A count of script files is spent by harmless ones: `fires: a runner behind forty other scripts` must red.",
   "file": "keyless_hooks/scripts.py",
-  "find": "    for idx, (stmt, head, cwd) in enumerate(stmts):\n        if not head",
-  "replace": "    for idx, (stmt, head, cwd) in enumerate(stmts[:16]):\n        if not head"
+  "find": "    for idx, (stmt, head, ats) in enumerate(stmts):\n        if not head",
+  "replace": "    for idx, (stmt, head, ats) in enumerate(stmts[:16]):\n        if not head"
  },
  {
   "id": "MG35-an-open-gap",
@@ -3456,5 +3456,285 @@
   "file": "keyless_hooks/printed.py",
   "find": "                    and not re.search(r\"\\$(?!1\\b)[\\w(]\", stmt))\n",
   "replace": ")\n"
+ },
+ {
+  "id": "MG51-a-dollar-quote-is-no-payload",
+  "why": "A shell runs a `$'...'` script as it runs any other: `refuses: dollar_quoted_script` must red.",
+  "file": "keyless_hooks/dollar_quotes.py",
+  "find": "    if len(word) >= 3 and word[0] == \"$\" and word[1] == word[-1]:\n",
+  "replace": "    if False:\n"
+ },
+ {
+  "id": "MG52-escapes-left-in",
+  "why": "The escapes of `$'...'` are the shell's, and a newline among them starts a command: `refuses: dollar_quoted_newline` must red.",
+  "file": "keyless_hooks/dollar_quotes.py",
+  "find": "            return _ESCAPE.sub(_decoded, word[2:-1])\n",
+  "replace": "            return word[2:-1]\n"
+ },
+ {
+  "id": "MG53-an-alias-body-left-quoted",
+  "why": "An alias body in `$'...'` is run where the name is used: `refuses: dollar_quoted_alias` must red.",
+  "file": "keyless_hooks/vaultscan.py",
+  "find": "quoted_text(tok[eq + 1:]) or ",
+  "replace": ""
+ },
+ {
+  "id": "MG54-an-output-operand-is-no-write",
+  "why": "`dd of=F` writes F with no word that is F: `written: written by dd, then run` must red.",
+  "file": "keyless_hooks/output_names.py",
+  "find": "        return [m.group(1)]\n",
+  "replace": "        return []\n"
+ },
+ {
+  "id": "MG55-a-cluster-hides-its-output",
+  "why": "`curl -sSoF` writes F: `written: downloaded with a flag cluster, then run` must red.",
+  "file": "keyless_hooks/output_names.py",
+  "find": "_CLUSTER = re.compile(r\"-([A-Za-z]{1,8})\")",
+  "replace": "_CLUSTER = re.compile(r\"-([A-Za-z]{1})\")"
+ },
+ {
+  "id": "MG56-a-copy-writes-nothing",
+  "why": "`cp x.sh d/` writes d/x.sh, which no word names: `written: copied into a directory, then run` must red.",
+  "file": "keyless_hooks/scripts.py",
+  "find": "            if head in COPIERS:\n                for at in ats:\n",
+  "replace": "            if False:\n                for at in ats:\n"
+ },
+ {
+  "id": "MG57-a-copy-writes-its-source",
+  "why": "What a copy copies from is read: `written silent: copy it to a directory known at run time, then run it there` must red.",
+  "file": "keyless_hooks/scripts.py",
+  "find": "                elif reads or head in COPIERS:\n",
+  "replace": "                elif reads:\n"
+ },
+ {
+  "id": "MG58-the-last-word-is-the-destination",
+  "why": "A word after an option may be its value, so the one before it is a destination too: `written: copied with an option after the destination, then run` must red.",
+  "file": "keyless_hooks/output_names.py",
+  "find": "            if last == len(names) - 1 and len(names) > 2:\n",
+  "replace": "            if False:\n"
+ },
+ {
+  "id": "MG59-a-binary-is-a-script",
+  "why": "A program that is not text holds no command to read: `written silent: install a program that is not text, then run it` must red.",
+  "file": "keyless_hooks/scripts.py",
+  "find": "                binary[source] = source in self.native or is_binary(source)\n",
+  "replace": "                binary[source] = False\n"
+ },
+ {
+  "id": "MG60-a-binary-stays-one-when-overwritten",
+  "why": "What the call writes over a program is what it then copies: `written: a binary overwritten, copied, then run` must red.",
+  "file": "keyless_hooks/scripts.py",
+  "find": "(source in out or not binary[source])",
+  "replace": "not binary[source]"
+ },
+ {
+  "id": "MG61-an-argument-is-a-program",
+  "why": "What follows a substitution inside a command is an argument of it: `written silent: write a file, then name it after a substitution` must red.",
+  "file": "keyless_hooks/scripts.py",
+  "find": "            out.add(idx)\n",
+  "replace": "            pass\n"
+ },
+ {
+  "id": "MG62-a-program-is-an-argument",
+  "why": "After an assignment or a wrapper the word is the program: `written: written, then run behind an assignment` must red.",
+  "file": "keyless_hooks/scripts.py",
+  "find": "        if heads.inert(before) if before.strip() else outer in out:\n",
+  "replace": "        if True:\n"
+ },
+ {
+  "id": "MG63-a-cd-always-works",
+  "why": "A `cd` that fails leaves the shell where it was: `fires: a relative script after a cd that fails` must red.",
+  "file": "keyless_hooks/scripts.py",
+  "find": "        for at in ats:\n            if head == \"make\":",
+  "replace": "        for at in ats[:1]:\n            if head == \"make\":"
+ },
+ {
+  "id": "MG64-a-compiler-writes-a-script",
+  "why": "A compiled program is no script in this call or the next: `written silent: compile a program, then run it` must red.",
+  "file": "keyless_hooks/output_names.py",
+  "find": "    if head not in _COMPILERS:\n",
+  "replace": "    if True:\n"
+ },
+ {
+  "id": "MG65-a-compiled-program-is-never-a-script",
+  "why": "A shell handed the output reads it as one: `written: compiled, then handed to a shell` must red.",
+  "file": "keyless_hooks/scripts.py",
+  "find": "        if path in self.native and not by_path:\n",
+  "replace": "        if False:\n"
+ },
+ {
+  "id": "MG66-every-tool-is-a-compiler",
+  "why": "A tool that can write a script to its output stays a writer: `written: written by a tool that can emit a script, then run` must red.",
+  "file": "keyless_hooks/output_names.py",
+  "find": "    if head not in _COMPILERS:\n",
+  "replace": "    if False:\n"
+ },
+ {
+  "id": "MG67-a-compiler-writes-no-text",
+  "why": "`cc -E -o F` writes text to F: `written: written by a compiler told to write text, then run` must red.",
+  "file": "keyless_hooks/output_names.py",
+  "find": "[\"build\"] or any(map(_WRITES_TEXT.match, toks)):",
+  "replace": "[\"build\"]:"
+ },
+ {
+  "id": "MG68-an-array-runs-its-words",
+  "why": "`A=(d/x.md)` is a list and runs nothing: `written silent: write a file, then list it in an array` must red.",
+  "file": "keyless_hooks/scripts.py",
+  "find": "                out.add(coming)\n",
+  "replace": "                pass\n"
+ },
+ {
+  "id": "MG69-every-destination-paired",
+  "why": "Pairing each source with each `-t` costs their product, and a hook that runs out of time lets the call through. Past the bound the copy may write anything: `written: copied with more destinations than a copy takes, then run` must red when it says nothing instead.",
+  "file": "keyless_hooks/output_names.py",
+  "find": "        return None\n",
+  "replace": "        return []\n"
+ },
+ {
+  "id": "MG70-a-copy-that-cannot-be-listed-writes-nothing",
+  "why": "A copy that cannot be enumerated refuses: `written: copied with more destinations than a copy takes, then run` must red.",
+  "file": "keyless_hooks/scripts.py",
+  "find": "                        self.anything.append(self.spans[k])\n",
+  "replace": "                        pass\n"
+ },
+ {
+  "id": "MG71-words-judged-without-end",
+  "why": "Judging a word reads its statement, so naming a script a thousand times is quadratic. Past the bound it is written: `written: named more often than can be judged, then run` must red.",
+  "file": "keyless_hooks/scripts.py",
+  "find": "            if start is not None and self.left > 0:\n",
+  "replace": "            if start is not None:\n"
+ },
+ {
+  "id": "MG72-an-unknown-program-runs-nothing",
+  "why": "A program nobody listed may run its operands: `written: written, then named after a substitution to a program nobody listed` must red.",
+  "file": "keyless_hooks/genuine_heads.py",
+  "find": "            return name in _INERT\n",
+  "replace": "            return True\n"
+ },
+ {
+  "id": "MG73-every-git-verb-is-inert",
+  "why": "`git bisect run` runs what it is given: `written: written, then named after a substitution to git told to run something` must red.",
+  "file": "keyless_hooks/genuine_heads.py",
+  "find": "        return bool(toks) and toks[0] in verbs\n",
+  "replace": "        return True\n"
+ },
+ {
+  "id": "MG74-a-name-is-proof",
+  "why": "A function, an alias or another folder's program answers to the name too: `written: compiled by a function named cc, then run` must red.",
+  "file": "keyless_hooks/genuine_heads.py",
+  "find": "        if slash and folder not in _SYSTEM or self._replaced(name):\n",
+  "replace": "        if False:\n"
+ },
+ {
+  "id": "MG75-path-is-not-read",
+  "why": "PATH and `hash` decide which program a name finds: `written: compiled by a cc found through PATH, then run` must red.",
+  "file": "keyless_hooks/genuine_heads.py",
+  "find": "            bool(_LOOKUP_CHANGED.search(text)))\n",
+  "replace": "            False)\n"
+ },
+ {
+  "id": "MG76-a-nested-string-forgets-its-call",
+  "why": "A string runs under the PATH its call set: `written: compiled by a cc in a string under another PATH, then run` must red.",
+  "file": "keyless_hooks/genuine_heads.py",
+  "find": "        self.sources = (call, text)\n",
+  "replace": "        self.sources = (text,)\n"
+ },
+ {
+  "id": "MG77-an-array-is-never-run",
+  "why": "`bash \"${A[@]}\"` runs the words of A: `written: written, then listed in an array a shell runs` must red.",
+  "file": "keyless_hooks/scripts.py",
+  "find": "if name and name.group(1) not in run:",
+  "replace": "if name:"
+ },
+ {
+  "id": "MG78-a-clobber-is-a-pipe",
+  "why": "`>|` is one redirect, and the word after it a file: `written: written by a clobbering redirect, then run` must red.",
+  "file": "keyless_hooks/shellview.py",
+  "find": "        if c == \"|\" and i > 0 and view[i - 1] == \">\":\n",
+  "replace": "        if False:\n"
+ },
+ {
+  "id": "MG79-pwd-is-unknown",
+  "why": "`$PWD/x.sh` is `x.sh`: `written: written, then run as $PWD/F` must red.",
+  "file": "keyless_hooks/scriptpaths.py",
+  "find": "    if cwd and _WORKING.match(path):\n",
+  "replace": "    if False:\n"
+ },
+ {
+  "id": "MG80-a-directory-as-long-as-the-call",
+  "why": "A chain of `cd`s makes a path as long as the call, and every operand is joined onto it: `unit: a chain of cds stops growing at the longest path the system opens` must red.",
+  "file": "keyless_hooks/cwdwalk.py",
+  "find": "                   if t and len(t) <= _PATH_MAX]\n",
+  "replace": "                   if t]\n"
+ },
+ {
+  "id": "MG81-a-negation-is-the-program",
+  "why": "Taken for the program, `!` hides the command behind it from every gate: `refuses: negated` must red.",
+  "file": "keyless_hooks/shellview.py",
+  "find": "            past = _past_negation(view, start, end)\n",
+  "replace": "            past = start\n"
+ },
+ {
+  "id": "MG83-any-bang-negates",
+  "why": "`!foo` names a history entry and no command `foo`: `silent: bang_history` must red.",
+  "file": "keyless_hooks/shellview.py",
+  "find": "    if view[start] != \"!\" or at < end and not view[at].isspace():\n",
+  "replace": "    if view[start] != \"!\":\n"
+ },
+ {
+  "id": "MG84-a-test-is-negated-like-a-command",
+  "why": "The `!` of `[[ a && ! -f F ]]` negates a test: `unit: a negation is no part of the statement` must red.",
+  "file": "keyless_hooks/shellview.py",
+  "find": "    return start if at < end and view[at] == \"-\" else at\n",
+  "replace": "    return at\n"
+ },
+ {
+  "id": "MG85-a-negated-cd-worked",
+  "why": "`! cd X && next` runs `next` where the call already was: `fires: a relative script after a negated cd that fails` must red.",
+  "file": "keyless_hooks/cwdwalk.py",
+  "find": "joined == \"&&\" and not negated)",
+  "replace": "joined == \"&&\")"
+ },
+ {
+  "id": "MG86-a-negated-eval-runs-nothing",
+  "why": "`! eval \"$(echo ...)\"` runs what `echo` prints: `refuses: negated_eval` must red.",
+  "file": "keyless_hooks/piped.py",
+  "find": "    head = head_of(stmts[-1]) if stmts else \"\"\n",
+  "replace": "    head = before.split()[0] if before.strip() else \"\"\n"
+ },
+ {
+  "id": "MG87-a-wrapped-cat-has-an-operand",
+  "why": "`time cat - | sh` hands the shell a program nothing can read: `refuses: wrapped_blind_pipe` must red.",
+  "file": "keyless_hooks/piped.py",
+  "find": "    rest = rest_after_head(stmt)\n    toks = [rest[a:b] for a, b in words(rest)]\n    return any(",
+  "replace": "    toks = [stmt[a:b] for a, b in words(stmt)][1:]\n    return any("
+ },
+ {
+  "id": "MG88-a-timed-negation-is-the-program",
+  "why": "`time ! cmd` runs `cmd`: `refuses: timed_negation` must red.",
+  "file": "keyless_hooks/shellview.py",
+  "find": "        if tok == \"!\" and last[0] == \"time\"",
+  "replace": "        if False and last[0] == \"time\""
+ },
+ {
+  "id": "MG89-every-wrapper-takes-a-negation",
+  "why": "`env ! x` runs a program named `!`: `silent: bang_after_env` must red.",
+  "file": "keyless_hooks/shellview.py",
+  "find": "        if tok == \"!\" and last[0] == \"time\" and stmt.startswith(\"time\", wrapped_at):",
+  "replace": "        if tok == \"!\" and last[1] >= 0:"
+ },
+ {
+  "id": "MG90-a-timed-cd-worked",
+  "why": "`time ! cd X && next` runs `next` where the call already was: `fires: the same, timed` must red.",
+  "file": "keyless_hooks/cwdwalk.py",
+  "find": "            negated = negated or \"!\" in stmt[:head_readings(stmt)[0].start]\n",
+  "replace": ""
+ },
+ {
+  "id": "MG91-an-assigned-literal-is-run",
+  "why": "`X=$(echo ...)` stores what `echo` prints and runs nothing: `silent: literal_in_assignment` must red.",
+  "file": "keyless_hooks/piped.py",
+  "find": "    return command_word and (not before or before[-1].isspace())\n",
+  "replace": "    return command_word\n"
  }
 ]

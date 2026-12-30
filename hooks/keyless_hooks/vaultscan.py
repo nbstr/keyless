@@ -20,6 +20,7 @@ says why the seal did not lift it.
 import re
 
 from .bindings import literal_bindings, resolve
+from .dollar_quotes import quoted_text
 from .executed import command_texts, work_bound
 from .kubectl import (HEADS as KUBECTL_HEADS, kubectl_args, kubectl_path,
                       opaque_substitutions)
@@ -134,7 +135,7 @@ def _alias_bodies(stmt):
         tok = rest[a:b]
         eq = tok.find("=")
         if eq > 0 and not tok.startswith("-"):
-            body = unquote(tok[eq + 1:])
+            body = quoted_text(tok[eq + 1:]) or unquote(tok[eq + 1:])
             if body.strip():
                 out.append(body)
     return out
@@ -261,7 +262,7 @@ def _scan(payload, cfg):
     if _SCAN.get("payload") is payload and _SCAN.get("cfg") is cfg:
         return _SCAN["acts"], _SCAN["reading"]
     found = []
-    reading = Reading()
+    reading = Reading(payload.command or "")
     blind = []
     note = ""
     if payload.event == "PreToolUse" and payload.tool == "Bash":

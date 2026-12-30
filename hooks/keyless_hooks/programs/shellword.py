@@ -5,16 +5,26 @@ shell's quoting from one word, and recovering what an `echo` or `printf` writes
 into a pipe that feeds an interpreter its program.
 """
 
+import re
+
+from ..dollar_quotes import quoted_text
 from ..shellview import _REDIRECT_TOKEN, rest_after_head, words
 
 __all__ = ["shell_value", "produced_program"]
+
+_ANSI_C = re.compile(r"\$'(?:[^'\\]|\\.)*'\Z", re.S)
 
 
 def shell_value(tok):
     """The string the shell passes for one word, or None when it cannot be
     decoded here. Quoting is removed as the shell removes it; a parameter or a
     substitution is left as written, which a program analysis reads as a value
-    it cannot know. ANSI-C (`$'…'`) and locale (`$"…"`) quoting return None."""
+    it cannot know. A word that is one `$'…'` string is decoded, and `$"…"` is a
+    double-quoted one; `$'…'` beside other text returns None."""
+    if _ANSI_C.match(tok):
+        return quoted_text(tok)
+    if tok.startswith('$"'):
+        tok = tok[1:]
     out = []
     i = 0
     n = len(tok)

@@ -210,7 +210,9 @@ def _nested_dump(payload, cfg):
     dump whose output reaches the transcript counts (`printed`): `[ -n "$(env |
     grep X)" ]` and `X="$(env | …)"` show nothing.
     """
-    if not _DUMP_NEEDLE.search(payload.command):
+    if not (_DUMP_NEEDLE.search(payload.command)
+            or "$'" in payload.command and "\\" in payload.command):
+        # `$'\x65nv'` spells the word in escapes, so nothing here can skip it.
         texts = []
     else:
         texts = [(None, t) for t in
