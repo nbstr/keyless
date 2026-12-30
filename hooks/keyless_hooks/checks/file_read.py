@@ -23,13 +23,20 @@ import re
 import time
 
 from .. import served as served_mod
+from .. import vaultscan
 from ..secretpaths import is_protected, match_sentence, names_in, resolve
+from ..cwdwalk import Walk, start_of
+from ..executed import flatten_run_substitutions
+from ..filetexts import bind_names, printed_scripts
+from ..localtexts import CALL, FED, SHELL_CODE, SUBSTITUTION, local_texts
+from ..memberreads import blank_member_reads
+from ..optionvalues import MESSAGE, PATTERN, option_value_roles
+from ..printed import prints_operands
 from ..pattern_token import is_unmistakable_regex, pattern_token_start
-from ..shellglob import REMOTE_FS, keeps_glob, local_shell_payloads
-from ..shellview import (delegated_heads, expand_local_assignments,
-                         file_operands_spanned, flatten_substitutions,
-                         head_of, statements, strip_heredocs,
-                         substitution_payloads, words)
+from ..shellglob import REMOTE_FS, keeps_glob
+from ..shellview import (delegated_heads, expansion,
+                         file_operands_spanned, head_of, statement_spans,
+                         strip_heredocs, words)
 
 CHECK = "KL-FILE"
 _RENDER_TTL = 6 * 3600
@@ -287,61 +294,122 @@ def _bash_deny(payload, cfg):
     if not cmd or not cmd.strip():
         return None
 
-    # Four views of the same command, because each closes a bypass the others
-    # cannot see:
+    # Every text a local shell runs (`localtexts`), and three views of each,
+    # because each closes a bypass the others cannot see:
     #
     #   as written                the ordinary case
     #   assignments expanded      `F=.env; cat $F`
     #   substitutions flattened   `cat $(echo .env)` — the path reaches `cat`
     #                             while living in a statement headed by `echo`
-    #   substitution bodies       `echo "$(cat .env)"` — a command inside quotes,
-    #                             which every quote-aware view blanks out
     #
-    # Redundant on purpose. A safety net built from the same tokenizer inherits
-    # the same blind spot and is therefore not a net.
-    # Heredoc bodies are blanked ONCE, here, before any view is derived.
+    # A substitution's body is a text of its own: `echo "$(cat .env)"` is a
+    # command inside quotes, which every quote-aware view blanks out. Only a
+    # substitution the shell RUNS counts. `echo 'the $(cat .env) idiom'` and an
+    # escaped backtick in a commit message are prose, and reading them as
+    # commands refused every sentence about this check.
     #
-    # They were already blanked for ACT detection and read raw for OPERAND
-    # detection, and that inconsistency is a false positive: `strip_heredocs`
-    # blanks a body line's characters but not its newline, so `statements()` cuts
-    # at every line inside the body and hands back the RAW slice. A commit message
-    # written through a heredoc that mentions `.env` therefore arrives as a
-    # statement headed by whatever word the prose starts with — measured, this
-    # refused a `git commit` whose message quoted `grep TOKEN .env`.
-    #
-    # The module already holds that a heredoc body is text ABOUT commands rather
-    # than commands. This makes the two halves agree.
+    # A here-document body is text ABOUT commands — a commit message quoting
+    # `grep TOKEN .env` — so it is blanked before any view is derived. One a
+    # local shell is FED is commands, and arrives as a text of its own.
     #
     # Each view is LABELLED, because which one fired is the other half of the
-    # answer to "was this operand ever a path": a candidate carved out of a
-    # substitution BODY reached the matcher through a view that reads raw text
-    # and ignores quoting, and that is exactly where a regex fragment arrives
-    # looking like a statement.
-    base = strip_heredocs(cmd)
-    views = [
-        ("the command as written", base),
-        ("the command with its local variable assignments expanded",
-         expand_local_assignments(base)),
-        ("the command with its `$( … )` substitutions flattened",
-         flatten_substitutions(base)),
-    ]
-    views.extend(("the body of a `$( … )` command substitution", payload_text)
-                 for payload_text in substitution_payloads(base))
-    views.extend(("the code handed to a shell (`-c` or `eval`)", payload_text)
-                 for payload_text in local_shell_payloads(base))
+    # answer to "was this operand ever a path".
     seen = set()
-    for label, text in views:
-        if text in seen:
-            continue
-        seen.add(text)
-        hit = _scan_statements(text, payload, cfg, label)
-        if hit:
-            return hit
+    start = start_of(payload)
+    for item in local_texts(cmd, start):
+        base = strip_heredocs(item.text)
+        walk = Walk(base, item.cwds)
+        flat = flatten_run_substitutions(base)
+        # None when it outgrew its bound, and then KL-RUNNER refuses the call.
+        expanded = expansion(base) or base
+        where = _VIEW_OF[item.kind]
+        # The call itself keeps its short name: "the command with its …".
+        whole = "the command" if item.kind == CALL else where
+        # An expansion moves every offset after it, so that view walks itself. The
+        # flattened view keeps every offset, and reads its directories off the
+        # text it came from: a `cd` inside `$( … )` ends with the substitution,
+        # and blanking the delimiters would let it out.
+        for label, text, dirs in (
+                (where, base, walk),
+                (whole + " with its local variable assignments expanded",
+                 expanded, None),
+                (whole + " with its `$( … )` substitutions flattened", flat, walk)):
+            key = (text, tuple(item.cwds))
+            if key in seen:
+                continue
+            seen.add(key)
+            hit = _scan_statements(text, cfg, dirs or Walk(text, item.cwds), label)
+            if hit:
+                return hit
+    return _script_deny(payload, cfg)
+
+
+def _script_deny(payload, cfg):
+    """The same read, written into a script FILE this call runs.
+
+    A script is not a typed command: `source .env` and `T=$(grep … .env)` load a
+    credential file without showing it, and they are what most scripts that name
+    one do. So only a statement that PRINTS is judged (`printed`), and only for a
+    program known to print the files it names — the open side here, because a
+    refusal of an ordinary project script refuses the project's work.
+    """
+    for script, texts in printed_scripts(payload, cfg, _needle(cfg)):
+        bind = bind_names(script.text)
+        for item in texts:
+            hit = _scan_statements(
+                item.text, cfg, Walk(item.text, item.cwds),
+                "the script %s, which this call runs and which prints it"
+                % script.path, bind)
+            if hit:
+                return hit
     return None
 
 
-def _scan_statements(text, payload, cfg, view=None):
-    for stmt in statements(text):
+_NEEDLES = {}
+
+
+def _needle(cfg):
+    """What a text naming any protected file must contain: the longest literal
+    run of each pattern's basename. It only ever skips work."""
+    return vaultscan.per_config(_NEEDLES, cfg, lambda c: re.compile("|".join(
+        sorted({re.escape(max(re.split(r"[*?\[\]]", p.rsplit("/", 1)[-1]), key=len))
+                for p in c.protected if p}))))
+
+
+_VIEW_OF = {
+    CALL: "the command as written",
+    SUBSTITUTION: "the body of a `$( … )` command substitution",
+    SHELL_CODE: "the code handed to a shell (`-c` or `eval`)",
+    FED: "the here-document fed to a shell",
+}
+
+
+def _protected_from(cand, cwds, cfg, expand_globs):
+    """(Protection, directory) for a directory this operand names a protected
+    file from, or (None, the first directory).
+
+    The first match decides the refusal. Where several directories match, one that
+    HOLDS the file is reported, because the message says what the file declares.
+    """
+    found = None
+    for cwd in cwds:
+        protection = is_protected(cand, cwd, cfg, expand_globs=expand_globs)
+        if protection:
+            if _names_for(resolve(cand, cwd) or "")[1] != "unreadable":
+                return protection, cwd
+            found = found or (protection, cwd)
+    return found or (None, cwds[0])
+
+
+def _scan_statements(text, cfg, walk, view=None, script=None):
+    """The first statement of `text` that reads a protected file, refused.
+
+    `script` is None for a text of the call itself. For a text read out of a
+    script file it puts that script's own variables into a statement, and only a
+    program that prints the files it names is judged.
+    """
+    for begin, end in statement_spans(text):
+        stmt = text[begin:end] if script is None else script(text[begin:end])
         head = head_of(stmt)
         own_head = head
         if head and head in cfg.non_readers:
@@ -360,6 +428,8 @@ def _scan_statements(text, payload, cfg, view=None):
             if not delegate:
                 continue
             head = delegate
+        if script is not None and not prints_operands(stmt, head):
+            continue
         # For a tool whose first argument is a PATTERN, that one operand is not a
         # path and its metacharacters are not a glob. `grep -rn '.*' src/` is a
         # regex; expanding it against the real directory matched every dotfile
@@ -414,7 +484,16 @@ def _scan_statements(text, payload, cfg, view=None):
         # `.npmrc` and refused a query as a credential read.
         body = strip_heredocs(stmt)
         word_of = dict(words(body))
-        for cand, tok_start in file_operands_spanned(stmt, head, cfg.interpreters):
+        cwds = walk.at(begin)
+        globs = {}
+        roles = option_value_roles(stmt, head)
+        # Outside its string literals, inline JavaScript or Python spells no
+        # path: `s.env` there is a property.
+        code = blank_member_reads(stmt, head)
+        for cand, tok_start in file_operands_spanned(code, head, cfg.interpreters):
+            role = roles.get(tok_start)
+            if role == MESSAGE:
+                continue
             # For an ordinary pattern token ONLY the glob expansion is withheld,
             # never the literal match, and that asymmetry is the safety property
             # of this exemption.
@@ -435,11 +514,16 @@ def _scan_statements(text, payload, cfg, view=None):
             from_pattern = pattern_start >= 0 and tok_start == pattern_start
             if from_pattern and regex_only:
                 continue
-            word = body[tok_start:word_of[tok_start]] if tok_start in word_of else ""
-            globbed = keeps_glob(word, (own_head, head))
-            protection = is_protected(cand, payload.cwd, cfg,
-                                      expand_globs=(not remote_fs and not from_pattern
-                                                    and globbed))
+            # Asked once per WORD: a long quoted program yields thousands of
+            # candidates, and reading the word again for each is quadratic.
+            if tok_start not in globs:
+                word = body[tok_start:word_of[tok_start]] if tok_start in word_of else ""
+                globs[tok_start] = keeps_glob(word, (own_head, head))
+            globbed = globs[tok_start]
+            protection, cwd = _protected_from(
+                cand, cwds, cfg,
+                expand_globs=(not remote_fs and not from_pattern
+                              and role != PATTERN and globbed))
             if not protection:
                 continue
             pattern = protection.pattern
@@ -447,7 +531,7 @@ def _scan_statements(text, payload, cfg, view=None):
             # STRING. Resolution only decides whether the refusal can also name
             # what is configured in the file, which is the half that makes the
             # block useful instead of merely obstructive.
-            resolved = resolve(cand, payload.cwd)
+            resolved = resolve(cand, cwd)
             names, note = _names_for(resolved) if resolved else ([], "unresolvable path")
             return ("deny",
                     _deny_text(cand, pattern, names, note,

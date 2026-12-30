@@ -40,15 +40,13 @@ file was read whole, and its own writes are its business.
 A file over the size bound is not read and not refused; `scriptpaths.py` carries
 that debt and the measurement that decided it.
 
-debt: only KL-VAULT and KL-RUNNER read through these files. KL-FILE, KL-ENV and
-      KL-SWITCH still scan the tool call alone, so a reader, a dump or the off
-      switch written into a script by an earlier call runs unseen
-      (`script_on_disk` in tests/test_adversarial.py). Tracked: nbstr/keyless#117.
-      A function the read scripts DEFINE and never call is scanned as if run —
+KL-VAULT and KL-RUNNER read every statement of these files. KL-FILE, KL-ENV and
+KL-SWITCH read them through `filetexts.py`, which says which statements count.
+
+debt: a function the read scripts DEFINE and never call is scanned as if run —
       the pack's rule for an inline `f() { … }` — so a library defining an
       unused runner function refuses every script that sources it.
-      Upgrade trigger: #117 picked up, or a replayed session refused on an
-      uncalled function.
+      Upgrade trigger: a replayed session refused on an uncalled function.
 
 "Writes" is decided with the allowlist on the CLOSED side: a redirect onto the
 path always counts, and so does any other statement naming the path unless it is
@@ -384,38 +382,78 @@ def _script_dir(text, origin):
     return _CD_PWD.sub(lambda m: m.group(1), text)
 
 
-def _written(text, spans, stmts, run_idx, path):
-    """True when a statement other than the one at `run_idx` may write `path`."""
-    run_start, run_end = spans[run_idx]
-    judged = None
-    for k, (stmt, head, at) in enumerate(stmts):
-        if spans[k][0] < run_end and run_start < spans[k][1]:
-            # The run itself, or another reading of the same words: `perl -e
-            # 'exec @ARGV' bash x.sh` is also the statement `bash x.sh`.
-            continue
-        if resolve(_raw_head(stmt), at) == path:
-            # Running the same file again is a run, not a write.
-            continue
-        # An interpreter that runs its own argv names what that command names,
-        # and the command is judged as the statement it also is.
-        runs_its_argv = head in FOREIGN and any(
-            a > spans[k][0] and b == spans[k][1] for a, b in spans)
-        starts = [a for a, _b in words(stmt)]
-        toks = [stmt[a:b] for a, b in words(stmt)]
-        for j, tok in enumerate(toks):
-            m = _WRITE_REDIRECT.match(tok)
-            if m:
-                target = m.group(1) or (toks[j + 1] if j + 1 < len(toks) else "")
-                if target and resolve(target, at) == path:
-                    return True
-                continue
-            if head in _NON_WRITERS or runs_its_argv or resolve(tok, at) != path:
-                continue
-            if judged is None:
-                judged = statements_of(text, text)
-            if judged[k].writes(tok, starts[j], path, at, lambda p: p == path):
-                return True
-    return False
+class _Writers(object):
+    """Which statements of one text may write which path.
+
+    Asked once per script the text runs, so the statements are read once and
+    looked up by path. Comparing every statement with every run is quadratic, and
+    a call running several hundred scripts outlasted the hook's timeout.
+    """
+
+    __slots__ = ("text", "spans", "stmts", "naming", "judged", "found")
+
+    def __init__(self, text, spans, stmts):
+        self.text = text
+        self.spans = spans
+        self.stmts = stmts
+        self.naming = None
+        self.judged = None
+        self.found = {}
+
+    def write(self, run_idx, path):
+        """True when a statement other than the one at `run_idx` may write `path`."""
+        if path not in self.found:
+            self.found[path] = self._writing(path)
+        run_start, run_end = self.spans[run_idx]
+        # Not the run itself, nor another reading of the same words: `perl -e
+        # 'exec @ARGV' bash x.sh` is also the statement `bash x.sh`.
+        return any(a >= run_end or run_start >= b for a, b in self.found[path])
+
+    def _writing(self, path):
+        """The spans of the statements that may write `path`."""
+        if self.naming is None:
+            self.naming = self._names()
+        out = []
+        for k, tok, start in self.naming.get(path, ()):
+            if start is not None:
+                if self.judged is None:
+                    self.judged = statements_of(self.text, self.text)
+                if not self.judged[k].writes(tok, start, path, self.stmts[k][2],
+                                             lambda p: p == path):
+                    continue
+            out.append(self.spans[k])
+        return out
+
+    def _names(self):
+        """{path: [(statement, word, its offset, or None for a redirect target)]}
+        for every word that could be a write of the path it names."""
+        out = {}
+        starts = {}
+        for a, b in self.spans:
+            starts[b] = max(a, starts.get(b, a))
+        for k, (stmt, head, at) in enumerate(self.stmts):
+            own = resolve(_raw_head(stmt), at)
+            # An interpreter that runs its own argv names what that command names,
+            # and the command is judged as the statement it also is.
+            reads = head in _NON_WRITERS or (
+                head in FOREIGN and starts[self.spans[k][1]] > self.spans[k][0])
+            spans = words(stmt)
+            for j, (a, b) in enumerate(spans):
+                tok = stmt[a:b]
+                m = _WRITE_REDIRECT.match(tok)
+                if m:
+                    target = m.group(1) or (stmt[spans[j + 1][0]:spans[j + 1][1]]
+                                            if j + 1 < len(spans) else "")
+                    entry = (k, tok, None)
+                elif reads:
+                    continue
+                else:
+                    target, entry = tok, (k, tok, a)
+                path = resolve(target, at) if target else None
+                # Running the same file again is a run, not a write.
+                if path and path != own:
+                    out.setdefault(path, []).append(entry)
+        return out
 
 
 def scripts_in(text, cwd, reading, outer=True, origin=None):
@@ -449,6 +487,7 @@ def scripts_in(text, cwd, reading, outer=True, origin=None):
         stmts.append((stmt, head, cwd))
         if head in ("cd", "pushd"):
             cwd = _cd(stmt, cwd)
+    writers = _Writers(text, spans, stmts)
     for idx, (stmt, head, cwd) in enumerate(stmts):
         if not head or head in ("cd", "pushd"):
             continue
@@ -462,7 +501,7 @@ def scripts_in(text, cwd, reading, outer=True, origin=None):
             path = resolve(word, cwd)
             if not path:
                 continue
-            if outer and _written(text, spans, stmts, idx, path):
+            if outer and writers.write(idx, path):
                 reading.refuse(path, "written")
                 continue
             body = _admit(path, reading, by_path)

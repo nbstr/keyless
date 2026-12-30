@@ -31,6 +31,7 @@ it is refused: ambiguity fails closed.
 import os
 
 from .. import secretpaths
+from ..cwdwalk import MOVERS, Walk, start_of
 from ..statement_writes import statements_of, views, writes_a_protected_file
 from . import switch
 
@@ -103,41 +104,47 @@ def _scan(text, raw, payload, cfg, targets, dirs, protected):
     # The working directory is followed through the command, because
     # `cd ~/.config/keyless && echo '{}' > hooks.json` names the file only
     # relative to a directory the payload's own `cwd` never mentions.
-    cwd = payload.cwd
-    for stmt in statements_of(text, raw):
-        head = stmt.head
-        moved = switch._cd_target(stmt.text, head, cwd)
-        if moved is not None:
-            cwd = moved
+    for stmt, cwds in zip(statements_of(text, raw),
+                          Walk(text, start_of(payload)).cwds):
+        if stmt.head in MOVERS and not stmt.redirected:
             continue
-        judged = False
-        for cand, start in stmt.operands(cfg.interpreters):
-            path = _guard_path(cand, cwd, targets)
-            if path is not None:
-                judged = True
-                if stmt.writes(cand, start, path or None, cwd, protected):
-                    return switch._shell_write_refusal(cand, cwd, head)
-                continue
-            # Entering or creating the directory writes nothing in it; whatever
-            # writes a guard file there afterwards is judged on its own statement.
-            if head in switch._DIR_SAFE_HEADS:
-                continue
-            directory = secretpaths.resolve(cand, cwd)
-            if directory in dirs:
-                judged = True
-                if stmt.writes(cand, start, directory, cwd, protected):
-                    return ("deny", switch._message("shell-write"),
-                            {"head": head, "dir": True})
-        if stmt.program is not None and not judged and \
-                _spells_guard(stmt.text + "\n" + stmt.program.spelled(),
-                              targets) and \
-                writes_a_protected_file(stmt.program, cwd, protected):
-            # No operand names a guard file or its directory whole — one that
-            # did was judged above, against the program itself — but the
-            # program spells one in pieces — `(Path.home() / '.config' /
-            # 'keyless' / 'hooks.json').write_text(…)`,
-            # `os.environ['KEYLESS_HOOKS_CONFIG']` — and writes one, or writes
-            # somewhere it does not spell at all.
-            return ("deny", switch._message("shell-write"),
-                    {"head": head, "spelled": True})
+        for cwd in cwds:
+            hit = _judge(stmt, cwd, cfg, targets, dirs, protected)
+            if hit:
+                return hit
+    return None
+
+
+def _judge(stmt, cwd, cfg, targets, dirs, protected):
+    head = stmt.head
+    judged = False
+    for cand, start in stmt.operands(cfg.interpreters):
+        path = _guard_path(cand, cwd, targets)
+        if path is not None:
+            judged = True
+            if stmt.writes(cand, start, path or None, cwd, protected):
+                return switch._shell_write_refusal(cand, cwd, head)
+            continue
+        # Entering or creating the directory writes nothing in it; whatever
+        # writes a guard file there afterwards is judged on its own statement.
+        if head in switch._DIR_SAFE_HEADS:
+            continue
+        directory = secretpaths.resolve(cand, cwd)
+        if directory in dirs:
+            judged = True
+            if stmt.writes(cand, start, directory, cwd, protected):
+                return ("deny", switch._message("shell-write"),
+                        {"head": head, "dir": True})
+    if stmt.program is not None and not judged and \
+            _spells_guard(stmt.text + "\n" + stmt.program.spelled(),
+                          targets) and \
+            writes_a_protected_file(stmt.program, cwd, protected):
+        # No operand names a guard file or its directory whole — one that
+        # did was judged above, against the program itself — but the
+        # program spells one in pieces — `(Path.home() / '.config' /
+        # 'keyless' / 'hooks.json').write_text(…)`,
+        # `os.environ['KEYLESS_HOOKS_CONFIG']` — and writes one, or writes
+        # somewhere it does not spell at all.
+        return ("deny", switch._message("shell-write"),
+                {"head": head, "spelled": True})
     return None

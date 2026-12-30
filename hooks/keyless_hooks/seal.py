@@ -38,7 +38,7 @@ import re
 from .shellview import (_arithmetic_mask, head_of, rest_after_head, stripped,
                         unquote, words)
 
-__all__ = ["keyless_run_tail", "escapes", "shadows_keyless", "breach"]
+__all__ = ["keyless_run_tail", "innermost_child", "escapes", "shadows_keyless", "breach"]
 
 
 # `keyless` options that take a separate operand, globally or on `run`. A word
@@ -64,11 +64,38 @@ def keyless_run_tail(stmt):
     if head_of(stmt) != "keyless":
         return "", False
     rest = rest_after_head(stmt)
+    spans = words(rest)
+    at, sealed = _child_at(rest, spans, 0)
+    return ("", False) if at < 0 else (_child(rest, spans[at:], sealed), sealed)
+
+
+def innermost_child(tail, seals):
+    """The command at the end of `keyless run … -- keyless run … -- <cmd>`, and
+    whether any run on the way seals it. A stack is walked word by word and not a
+    text per level: spelling the rest of the line once for each is quadratic, and
+    a hook that times out lets the call through."""
+    if not tail.lstrip().startswith("keyless"):
+        return tail, seals
+    spans = words(tail)
+    at = 0
+    sealed = False
+    while at < len(spans) and tail[spans[at][0]:spans[at][1]] == "keyless":
+        inner, seal = _child_at(tail, spans, at + 1)
+        if inner < 0 or inner >= len(spans):
+            break
+        at = inner
+        sealed = sealed or seal
+    return (_child(tail, spans[at:], sealed) if at else tail), seals or sealed
+
+
+def _child_at(rest, spans, first):
+    """(index of the child command's first word, sealed) for the arguments of
+    `keyless` starting at word `first`, or (-1, False) when they run nothing."""
     seen_run = False
     sealed = False
     takes_value = False
-    spans = words(rest)
-    for idx, (start, end) in enumerate(spans):
+    for idx in range(first, len(spans)):
+        start, end = spans[idx]
         raw = rest[start:end]
         tok = unquote(raw)
         if takes_value:
@@ -82,8 +109,8 @@ def keyless_run_tail(stmt):
             continue
         if tok == "--":
             if not seen_run:
-                return "", False
-            return _child(rest, spans[idx + 1:], sealed), sealed
+                return -1, False
+            return idx + 1, sealed
         if tok.startswith("-"):
             takes_value = tok in _KEYLESS_VALUED
             if seen_run and tok == _SEAL_FLAG:
@@ -92,11 +119,11 @@ def keyless_run_tail(stmt):
         if not seen_run:
             if tok != "run":
                 # A different keyless verb; nothing it runs is a child command.
-                return "", False
+                return -1, False
             seen_run = True
             continue
-        return _child(rest, spans[idx:], sealed), sealed
-    return "", False
+        return idx, sealed
+    return -1, False
 
 
 def _child(rest, spans, sealed):

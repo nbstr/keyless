@@ -76,7 +76,7 @@ sys.path.insert(0, HERE)
 sys.path.insert(0, HOOKS_ROOT)
 
 import harness  # noqa: E402
-from parity_snapshot import (_ROOT_RE, ExportRefused, Normaliser, _observed,  # noqa: E402
+from parity_snapshot import (_NOT_OURS, _ROOT_RE, ExportRefused, Normaliser, _observed,  # noqa: E402
                              _site, Recorder)
 
 # ── wrapping the battery ────────────────────────────────────────────────────
@@ -281,7 +281,7 @@ def _audit(name, lines):
         # does not exist, and the case would compare two engines on nothing.
         # A path that is not a directory here is a string the payload carries.
         for m in _ROOT_RE.finditer(line):
-            if os.path.isdir(m.group(0)):
+            if m.group(0) not in _NOT_OURS and os.path.isdir(m.group(0)):
                 raise ExportRefused("%s line %d names an unsnapshotted directory: %s"
                                     % (name, i + 1, m.group(0)))
 

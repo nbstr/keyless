@@ -96,6 +96,7 @@ class _Program(object):
         self.write_calls = 0
         self.moved = False
         self.hit = False
+        self.names_types = False
 
     def writes(self):
         self._collect()
@@ -131,6 +132,8 @@ class _Program(object):
                 self.chained.add(id(node.value))
             elif isinstance(node, ast.Call):
                 self.called.add(id(node.func))
+            elif isinstance(node, ast.Name) and node.id == "type":
+                self.names_types = True
             if isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef, ast.Lambda)):
                 # A parameter may be handed the path by any caller.
                 args = node.args
@@ -350,6 +353,11 @@ class _Program(object):
             # `Path.replace(target)`; `str.replace` takes two.
             self._write(receiver)
             self._write(_args(node)[0])
+            return True
+        if attr == "replace" and not self.names_types:
+            # `str.replace(old, new)` hands back a string and opens nothing,
+            # whatever path its text spells. A program that asks for a `type` may
+            # hold a class instead, and call `Path.replace` with two arguments.
             return True
         if attr == "link_to":
             self._write(_arg(node, 0, "target"))

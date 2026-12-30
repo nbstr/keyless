@@ -28,7 +28,7 @@ already by KL-FILE, because neither is a non-reader.
 
 A `cd` is followed, and so is its failure. After `cd X && …` the rest runs in X
 or not at all; after `cd X; …` it runs in X, or, when the `cd` fails, where the
-call started — which is how the incident happened. Both are checked.
+call started — which is how the incident happened. Both are checked (`cwdwalk`).
 
 Out of reach, stated: a recursive `rm -r` of a directory that holds a credential
 file, `find -delete`, `git clean -x`, and a destroying command inside a script
@@ -38,10 +38,11 @@ file the call runs.
 import glob
 import os
 
+from ..cwdwalk import Walk, start_of
 from ..executed import command_texts
 from ..ln_operands import ln_args, ln_pairs, points_at_itself
 from ..secretpaths import is_protected, resolve
-from ..shellview import head_of, rest_after_head, statement_spans, stripped, unquote, words
+from ..shellview import head_of, rest_after_head, unquote, words
 
 CHECK = "KL-CLOBBER"
 
@@ -53,7 +54,7 @@ def run(payload, cfg):
     cmd = payload.command
     if not cmd or not cmd.strip():
         return None
-    start = payload.cwd if payload.cwd and os.path.isabs(payload.cwd) else os.getcwd()
+    start = start_of(payload)
     for text in command_texts(cmd, cfg.interpreters):
         found = _judge_text(text, start, cfg)
         if found:
@@ -62,15 +63,10 @@ def run(payload, cfg):
 
 
 def _judge_text(text, start, cfg):
-    view = stripped(text)
-    spans = statement_spans(text)
-    cwds = [start]
-    for idx, (a, b) in enumerate(spans):
+    walk = Walk(text, start)
+    for (a, b), cwds in zip(walk.spans, walk.cwds):
         stmt = text[a:b]
         head = head_of(stmt)
-        if head in ("cd", "pushd"):
-            cwds = _after_cd(stmt, cwds, _joined_by_and(view, spans, idx))
-            continue
         if head == "ln":
             found = _judge_ln(stmt, cwds, cfg)
         elif head in _REMOVERS:
@@ -80,38 +76,6 @@ def _judge_text(text, start, cfg):
         if found:
             return found
     return None
-
-
-def _joined_by_and(view, spans, idx):
-    """True when the statement at `idx` is followed by `&&`, so the next one
-    runs only if it succeeded."""
-    if idx + 1 >= len(spans):
-        return False
-    return "&&" in view[spans[idx][1]:spans[idx + 1][0]]
-
-
-def _after_cd(stmt, cwds, and_joined):
-    args = _positionals(rest_after_head(stmt))
-    if not args:
-        targets = [os.path.expanduser("~")]
-    elif args[0] == "-":
-        return cwds
-    else:
-        targets = [t for t in (resolve(args[0], cwd) for cwd in cwds) if t]
-    if not targets:
-        return cwds
-    if and_joined:
-        return _unique(targets)
-    # `cd X; next` runs `next` where the call already was when X is missing.
-    return _unique(targets + cwds)
-
-
-def _unique(items):
-    out = []
-    for item in items:
-        if item not in out:
-            out.append(item)
-    return out
 
 
 def _words(rest):

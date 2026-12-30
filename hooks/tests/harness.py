@@ -11,6 +11,7 @@ a real keychain item or a real token: the object under test is the lock.
 
 import json
 import os
+import resource
 import shutil
 import subprocess
 import sys
@@ -116,6 +117,28 @@ def drive(payload, env=None, raw_stdin=None, state=None):
     out = proc.stdout.decode("utf-8", "replace")
     err = proc.stderr.decode("utf-8", "replace")
     return _classify(out, err, proc.returncode)
+
+
+class HookCpu(object):
+    """CPU seconds of the hooks run inside the `with` block, as `.spent`.
+
+    A growth assertion reads this and never the clock: another session's load
+    stretches the wall clock several times over and moves this by little."""
+
+    def __enter__(self):
+        self.spent = None
+        self._before = resource.getrusage(resource.RUSAGE_CHILDREN)
+        return self
+
+    def __exit__(self, *_exc):
+        after = resource.getrusage(resource.RUSAGE_CHILDREN)
+        self.spent = (after.ru_utime - self._before.ru_utime
+                      + after.ru_stime - self._before.ru_stime)
+        return False
+
+
+# What the hook's 10-second timeout leaves room for.
+CPU_CEILING_S = 8.0
 
 
 def _classify(out, err, code):

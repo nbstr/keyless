@@ -26,7 +26,7 @@ __all__ = ["MAX_SCRIPT_BYTES", "resolve", "regular", "size", "read", "home",
 
 # debt: a file over MAX_SCRIPT_BYTES, or past MAX_TOTAL_BYTES read in one call,
 #       is NOT read — so a runner inside it is not seen. The bound is cost: the
-#       scan takes ~1.7 s on a 250 KiB script, the hook's timeout is 10 s, and a
+#       scan takes ~1 s on a 250 KiB script, the hook's timeout is 10 s, and a
 #       hook that times out fails open for EVERY check. Refusing an unread file
 #       instead was measured against real work on 2026-12-04 and is wrong here:
 #       a dispatcher run many times a day sat 2% under the bound, and a test
