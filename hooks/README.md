@@ -73,7 +73,7 @@ than a retry or a question.
 |---|---|---|
 | `KL-FILE` | a file whose content is a credential — `.env`, `~/.aws/credentials`, `~/.ssh/id_*`, `.npmrc`, `.claude.json`, … | **rewrite** on `Read`, **deny** on `Bash`/`Grep` |
 | `KL-VAULT` | a vault CLI verb that prints plaintext, across 16 stores — typed, or inside a script file the call runs — anywhere but inside `keyless run --sealed` | **deny** |
-| `KL-RUNNER` | a vendor runner — `infisical run`, `op run`, `pass-cli run`, `doppler run`, `railway run` — which hands the store's values to a child whose output nothing filters; also inside any script FILE the call runs (`bash x.sh`, `./x.sh`, `source`, `bash < x.sh`, a `make` target, an `npm run` script, nested to three files), and a script the call cannot be cleared on: larger than 256 KiB, or written by the same call that runs it; and a shell reading its program from a pipe whose producer builds it at run time (`curl … \| sh`, `echo "$CMD" \| bash`). A literal piped program (`echo '<cmd>' \| sh`) is read like a `-c` string. A runner, or such a pipe, inside `keyless run --sealed` is allowed | **deny** |
+| `KL-RUNNER` | a vendor runner — `infisical run`, `op run`, `pass-cli run`, `doppler run`, `railway run` — which hands the store's values to a child whose output nothing filters; also inside any script FILE the call runs (`bash x.sh`, `./x.sh`, `source`, `bash < x.sh`, a `make` target, an `npm run` script, nested to three files; one larger than 256 KiB is skipped and not read), and a script written by the same call that runs it; and a command that unfolds into more command text than one scan reads; and a shell reading its program from a pipe whose producer builds it at run time (`curl … \| sh`, `echo "$CMD" \| bash`). A literal piped program (`echo '<cmd>' \| sh`) is read like a `-c` string. A runner, or such a pipe, inside `keyless run --sealed` is allowed | **deny** |
 | `KL-ENV` | an environment dump — `env`, `printenv`, `set`, `export -p`, and the whole-environment object reaching a printer or serialiser inside an interpreter | **rewrite** when bare, **deny** when it captures |
 | `KL-ENVVAR` | a credential-named variable being echoed | **warn** |
 | `KL-ASSIGN` | a credential literal typed into a shell assignment — `export X=…`, `X=… cmd` | **deny** |
@@ -647,6 +647,7 @@ other direction.
 | `bash reader.sh`, where an **earlier** call wrote `cat .env` into it | `KL-VAULT` and `KL-RUNNER` read the script files a call runs; `KL-FILE` does not yet (nbstr/keyless#117). Writing and running it in ONE call is refused, because the hook reads before the call and cannot see what will run |
 | `keyless run --sealed -- op read … --out-file out.txt` | a sealed run withholds the child's streams and confines no process, so a program that writes the value to a file through its own flag is not seen. The shell's own redirection and `tee` inside a seal are refused, because they are the accident-shaped way out; see [ADR-0007](../docs/adr/0007-a-sealed-run-withholds-its-output.md) |
 | a value the agent already holds in context | nothing here can un-see something. `KL-SEEN` reports it and cannot redact it — `PostToolUse` has no redaction channel |
+| `python3 -c "c = ['op', 'read', …]; os.execvp(c[0], c)"` | a command handed to a language's process API is read off the call's own literals, or one name bound to a literal. A value the program computes is not evaluated |
 | `cat <<'EOF' \| tee f` | the body reaches a file, but the file is named as an ARGUMENT to another program rather than as a redirect operand. Resolving it means modelling what every filter in a pipeline does with its arguments — `tee`, `sponge`, `dd of=`, a script of your own |
 | `node <<'EOF'` carrying a literal | the body is a program, a query or a manifest on standard input, and no file is named at all. Reported rather than refused: refusing a body fed to an interpreter would refuse ordinary work, and there is no file to remove the value from |
 | a name-keyed match written into source | reported rather than refused or rewritten, for the reason in the tier table above — neither act is right when the rule cannot say which of the two it is looking at |
@@ -671,7 +672,10 @@ The attacks that are blocked include `sh -c`, `bash -c`, `eval`,
 `env -u NAME`, `timeout -s KILL 5`, `su -c`, `flock -c`, … — an option the
 grammar cannot decide is read both ways and both heads are judged), a `<<` the
 shell does not read as a here-document (`<<<`, quoted, commented, escaped, an
-arithmetic shift), `$'…'` quoting, a symlink, a `..` traversal, a variable
+arithmetic shift, one closed by its own substitution), a command another language
+hands to a process API (`os.system`, `subprocess.run([…])`, `execSync`, Perl's
+`system`), a script that runs its own arguments (`perl -e 'alarm 90; exec @ARGV'
+…`), `$'…'` quoting, a symlink, a `..` traversal, a variable
 assigned in the same command, `for … in .env`, subshells, brace groups, `xxd`,
 `base64`, `od`, `strings`, `nl`, `tr`, `cp`, `mv`, and the same set aimed at the
 vault CLIs and the environment dumps.
@@ -788,6 +792,9 @@ hooks/
 │   ├── payload.py             the coercion boundary
 │   ├── config.py              every list the pack blocks on
 │   ├── shellview.py           three views of a command; statements, heads, here-docs
+│   ├── executed.py            every text a command runs as a command line
+│   ├── process_calls.py       the commands another language's program runs
+│   ├── argv_exec.py           a one-liner that runs its own arguments
 │   ├── seal.py                which command a sealed run seals, and when a seal stops counting
 │   ├── secretpaths.py         is this a secret file, and what names does it declare
 │   ├── targets.py             what a file's own reader does with ${NAME}

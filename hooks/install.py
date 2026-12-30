@@ -44,7 +44,7 @@ and uninstalling something that is not installed is a no-op that says so.
 decision.** Two faults live in an installer that matches against the list it
 ships rather than a record of what it wrote, and both are silent:
 
-    before install   permissions.allow = ["Bash(keyless ls:*)"]   <- the user's own
+    before install   permissions.allow = ["Bash(keyless items:*)"]   <- the user's own
     install          already present, so nothing is added
     uninstall        the rule is in the shipped list, so it is REMOVED
 

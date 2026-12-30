@@ -33,6 +33,7 @@ import test_false_positive_file  # noqa: E402
 import test_false_positive_vault  # noqa: E402
 import test_false_positive_write  # noqa: E402
 import test_fingerprint  # noqa: E402
+import test_foreign_commands  # noqa: E402
 import test_guard_grammar  # noqa: E402
 import test_install  # noqa: E402
 import test_latency  # noqa: E402
@@ -85,6 +86,7 @@ MIN_CHECKS = {
     "test_false_positive_assign": 20,
     "test_false_positive_write": 38,
     "test_failopen": 60,
+    "test_foreign_commands": 90,
     "test_guard_grammar": 100,
     "test_adversarial": 60,
     "test_daemon_advice": 15,
@@ -121,6 +123,7 @@ def main():
               test_false_positive_write,
               test_failopen,
               test_adversarial, test_shell_grammar, test_guard_grammar,
+              test_foreign_commands,
               test_daemon_advice,
               test_install, test_publication, test_switch,
               test_switch_declarations,

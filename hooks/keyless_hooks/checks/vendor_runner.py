@@ -21,7 +21,7 @@ refused too: the hook reads before the call, so it cannot see what will run.
 
 import re
 
-from ..vaultscan import (located_acts, per_config, seal_note, undecidable_pipes,
+from ..vaultscan import (located_acts, overrun, per_config, seal_note, undecidable_pipes,
                          unread_scripts)
 
 
@@ -81,6 +81,8 @@ def run(payload, cfg):
         if origin:
             extra["script"] = origin
         return ("deny", _piped_message(producer, origin), extra)
+    if overrun(payload, cfg):
+        return ("deny", _overrun_message(), {"overrun": True})
     return None
 
 
@@ -148,6 +150,16 @@ def _written_message(path):
         "any other script. A script that needs a secret runs under keyless:\n"
         "    keyless run -s <NAME> -- <the command that needs it>"
         % (CHECK, path))
+
+
+def _overrun_message():
+    return (
+        "[%s] This command unfolds into more command text than this gate reads in "
+        "one call: strings handed to a shell inside each other, or a variable that "
+        "expands into itself. What was not read could hold a store's print verb or "
+        "runner, so the call is refused rather than run unread.\n\n"
+        "Split it into several calls, or put the commands in a script file and run "
+        "that: a script is read with a bound of its own." % CHECK)
 
 
 def _piped_message(producer, origin=None):

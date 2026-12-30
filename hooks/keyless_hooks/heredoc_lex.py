@@ -21,17 +21,20 @@ class Heredoc(object):
     `opener` is the whole LINE that opened it, unblanked, so a caller can ask
     what the heredoc is being fed to and where its output goes. `quoted` records
     whether the delimiter was quoted, which decides whether the shell expands the
-    body before it lands.
+    body before it lands. `start` is the offset of its `<<`, and `nested` is True
+    when that operator sits inside a quoted string, the script of `bash -c '…'`.
     """
 
-    __slots__ = ("tag", "quoted", "opener", "body", "spans")
+    __slots__ = ("tag", "quoted", "opener", "body", "spans", "start", "nested")
 
-    def __init__(self, tag, quoted, opener, body, spans):
+    def __init__(self, tag, quoted, opener, body, spans, start=-1, nested=False):
         self.tag = tag
         self.quoted = quoted
         self.opener = opener
         self.body = body
         self.spans = spans
+        self.start = start
+        self.nested = nested
 
     def __repr__(self):
         return "Heredoc(%s, quoted=%r, %d body lines)" % (self.tag, self.quoted,
@@ -43,7 +46,8 @@ class Heredoc(object):
 # The lookbehind and lookahead keep `<<<` out: a here-STRING is never an opener.
 HEREDOC_OPEN = re.compile(r"(?<!<)<<(?!<)-?[ \t]*(['\"]?)([A-Za-z_][A-Za-z0-9_]*)\1")
 
-_WORD_END = " \t\n;&|()<>"
+# A backtick ends a word too: in `` `cat <<EOF` `` it closes the substitution.
+_WORD_END = " \t\n;&|()<>`"
 _QUOTES = ("'", '"', "$'")
 
 
@@ -54,11 +58,13 @@ def _line_at(cmd, i):
     return cmd[start:] if end < 0 else cmd[start:end]
 
 
-def _opener_word(cmd, i):
+def _opener_word(cmd, i, in_backticks):
     """(tag, quoted, end) for the here-document operator at `i`, or None.
 
     The delimiter is a whole shell word with its quotes removed, exactly as the
-    shell reads it; any quote or backslash in it makes the body literal.
+    shell reads it; any quote or backslash in it makes the body literal. Inside
+    backticks an escaped one opens or closes a NESTED substitution, so there it
+    ends the word as a bare one does.
     """
     n = len(cmd)
     j = i + 2
@@ -90,6 +96,8 @@ def _opener_word(cmd, i):
             j = k + 1
             continue
         if ch == "\\":
+            if in_backticks and cmd.startswith("\\`", j):
+                break
             quoted = True
             if j + 1 < n:
                 parts.append(cmd[j + 1])
@@ -216,7 +224,8 @@ def _quoted_opener(cmd, i, lex, pending, found):
     quote = lex.top()
     if not m or (m.group(1) and m.group(1) == quote[-1]):
         return i + 2
-    doc = Heredoc(m.group(2), bool(m.group(1)), _line_at(cmd, i), [], [])
+    doc = Heredoc(m.group(2), bool(m.group(1)), _line_at(cmd, i), [], [],
+                  start=i, nested=True)
     pending.append(_Pending(doc, lex.frames(), quote))
     found.append(doc)
     return m.end()
@@ -288,7 +297,7 @@ def heredocs(cmd):
         echo $((1<<x))    an arithmetic shift, and `$[1<<x]` too
         cat \\<<EOF        an escaped `<` — a plain `<EOF` redirect
         $(cat <<EOF)      a substitution that closed before its line ended:
-                          bash and zsh both read the next line as a COMMAND
+        `cat <<EOF`       bash and zsh both read the next line as a COMMAND
 
     Two more decide where a body starts and ends. A line continuation moves the
     body below the LOGICAL line, which may hold a command of its own; and the
@@ -324,7 +333,13 @@ def heredocs(cmd):
             continue
         if c == "\\":
             # An escape in every context but '…'. A backslash-newline joins the
-            # line to the next, so no body can start at that newline.
+            # line to the next, so no body can start at that newline. Inside
+            # backticks an escaped backtick is a nested substitution's own.
+            if cmd.startswith("\\`", i) and "`" in lex.kinds:
+                if top == "\\`":
+                    lex.pop()
+                elif "\\`" not in lex.kinds:
+                    lex.push("\\`")
             i += 2
             continue
         if top == "$'":
@@ -385,12 +400,12 @@ def heredocs(cmd):
         if cmd.startswith("<<", i):
             # `<<<` opens nothing: `<` ends a delimiter word, so its tag is
             # empty and the walk steps on — a here-string's word is inline.
-            opened = _opener_word(cmd, i)
+            opened = _opener_word(cmd, i, "`" in lex.kinds)
             if opened is None:
                 i += 2
                 continue
             tag, quoted, end = opened
-            doc = Heredoc(tag, quoted, _line_at(cmd, i), [], [])
+            doc = Heredoc(tag, quoted, _line_at(cmd, i), [], [], start=i)
             pending.append(_Pending(doc, lex.frames(), None))
             found.append(doc)
             i = end

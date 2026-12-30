@@ -1,4 +1,4 @@
-"""What keyless will actually SERVE a name, read the way `keyless ls` reads it.
+"""What keyless will actually SERVE a name, read off its config and its daemon.
 
 `secretpaths.names_in` returns every key a protected file *declares* — strings
 the file itself chose, with no relation to what keyless is configured to do
@@ -8,20 +8,21 @@ values an application reads, not developer-tooling credentials at all. This
 module answers the question a remedy actually needs: for one such name, is it
 SERVABLE, NOT_SERVABLE, or — because the daemon could not be asked — UNKNOWN.
 
-Two sources feed the answer, the same two `keyless ls` reads:
+Two sources feed the answer:
 
     declared    this session's own config, the `secrets` map — free, no
                 socket touched.
     daemon      only where `stores.daemon.enabled` is true: what
                 `keylessd` will serve, over `Op::Names`.
 
-# Why this is a small client of its own, not a call to `keyless ls`
+# Why this is a small client of its own, not a call to `keyless items`
 
-`keyless ls` asks the daemon on the CLI's own configured `timeout_ms`
-(3000ms by default), which is sized for a `resolve` that may cost a live
-vendor call. `Op::Names` costs none — it answers from the daemon's in-memory
-catalogue — so a guard sitting in front of every protected file access must
-not inherit a ceiling built for the slow case. [`_GUARD_DEADLINE_S`] is this
+`keyless items` answers a different question, which fields hold a value, and
+without a daemon it asks the vendor stores. With one it waits up to the CLI's
+own configured `timeout_ms` (3000ms by default), which is sized for a `resolve`
+that may cost a live vendor call. `Op::Names` costs none — it answers from the
+daemon's in-memory catalogue — so a guard sitting in front of every protected
+file access must not inherit a ceiling built for the slow case. [`_GUARD_DEADLINE_S`] is this
 module's own, far shorter, and it is what keeps a wedged daemon from turning
 into noticeable latency on every read this pack refuses.
 
@@ -63,7 +64,7 @@ _DEFAULT_SOCKET = "/usr/local/var/run/keyless/keylessd.sock"
 
 
 def _config_path():
-    """The config `keyless ls` reads, by the rule `paths.py` shares with it."""
+    """The config the CLI reads, by the rule `paths.py` shares with it."""
     return paths.path("config")
 
 
@@ -72,8 +73,7 @@ def _load_config():
 
     `daemon_settings` is `None` when the daemon is not in play here — not
     configured, or explicitly disabled — which means `declared_names` is the
-    whole answer, exactly as it is for `keyless ls` on a machine with no
-    daemon. Any failure to read or parse the config (absent, malformed, not
+    whole answer. Any failure to read or parse the config (absent, malformed, not
     an object) is the same as an empty one: fail open toward "nothing
     declared", never toward a guess.
     """

@@ -28,7 +28,8 @@ import re
 from .executed import executed_view
 from .scripts import SHELLS, _shell_operand
 from .seal import keyless_run_tail
-from .shellview import head_of, heredocs, statement_spans, statements, stripped, substitution_spans, unquote, words
+from .shellview import (head_of, heredocs, statement_before, statement_spans, statements,
+                        stripped, substitution_spans, unquote, words)
 
 __all__ = ["piped_programs"]
 
@@ -54,8 +55,11 @@ def piped_programs(text):
     view = stripped(text)
     spans = statement_spans(text)
     for idx in range(1, len(spans)):
-        prev_start, prev_end = spans[idx - 1]
-        between = view[prev_end:spans[idx][0]]
+        k = statement_before(spans, idx)
+        if k < 0:
+            continue
+        prev_start, prev_end = spans[k]
+        between = view[prev_end:spans[k + 1][0]]
         if between.count("|") != 1 or "||" in between or "|&" in between:
             continue
         consumer = text[spans[idx][0]:spans[idx][1]]

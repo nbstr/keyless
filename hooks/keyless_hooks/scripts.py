@@ -51,9 +51,12 @@ debt: only KL-VAULT and KL-RUNNER read through these files. KL-FILE, KL-ENV and
       uncalled function.
 
 "Writes" is decided with the allowlist on the CLOSED side: a redirect onto the
-path always counts, and so does any other statement naming the path unless its
-head is one of `_NON_WRITERS` — a small closed set of programs that only read,
-list or change modes. A writer nobody listed fails toward refusing.
+path always counts, and so does any other statement naming the path unless it is
+known to leave the content alone. Its head is one of `_NON_WRITERS`, a small
+closed set of programs that only read, list or change modes; or
+`statement_writes` reads the operator that would write and finds none — `sed`
+without `-i`, the source of a `cp`, `git diff`. A writer nobody listed fails
+toward refusing.
 
 A script that does not exist and that nothing in the call writes is silence: the
 shell cannot run it either (`scriptpaths.py`).
@@ -62,13 +65,16 @@ shell cannot run it either (`scriptpaths.py`).
 import os
 import re
 
+from .languages import FOREIGN
 from .manifests import NPM_HEADS, make_lines, npm_lines
 from .scriptpaths import (MAX_SCRIPT_BYTES, MAX_TOTAL_BYTES, executable, home,
                           read, regular, resolve, size)
 from .shellview import (_walk_head, head_of, heredocs, rest_after_head,
-                        statement_spans, stripped, unquote, words)
+                        statement_before, statement_spans, stripped, unquote, words)
 
-__all__ = ["SHELLS", "MAX_FILES", "Reading", "scripts_in", "blank_comments"]
+from .statement_writes import statements_of
+
+__all__ = ["SHELLS", "Reading", "scripts_in", "blank_comments"]
 
 # Interpreters whose script operand is a SHELL script. A language of its own —
 # `python3 x.py` — is out: its statements are not shell, and reading them as
@@ -76,13 +82,11 @@ __all__ = ["SHELLS", "MAX_FILES", "Reading", "scripts_in", "blank_comments"]
 SHELLS = frozenset(["bash", "sh", "zsh", "dash", "ksh", "mksh", "yash", "fish",
                     "csh", "tcsh", "rbash"])
 
-# debt: files are read at most MAX_FILES per call, and `vaultscan` follows them
-#       `_SCRIPT_DEPTH` levels deep, so a runner behind sixteen other scripts or
-#       four scripts down is not read.
+# debt: `vaultscan` follows scripts `_SCRIPT_DEPTH` levels deep, so a runner four
+#       scripts down is not read. How MANY one call reads is bounded by their
+#       bytes alone, `MAX_TOTAL_BYTES`.
 #       Upgrade trigger: an adversarial case or a replayed session reaches a
-#       runner at depth four, or a KL-RUNNER/KL-VAULT decision on a call that
-#       read MAX_FILES files.
-MAX_FILES = 16
+#       runner at depth four.
 
 # Bytes read from a path-run file to decide whether it is a shell script.
 _SNIFF = 4096
@@ -111,13 +115,13 @@ _STDIN_REDIRECT = re.compile(r"^0?<(?![<&>(])(.*)$")
 class Reading(object):
     """What one Bash call's script files hold, and what could not be read."""
 
-    __slots__ = ("unread", "files", "bytes", "seen")
+    __slots__ = ("unread", "bytes", "seen", "overrun")
 
     def __init__(self):
         self.seen = set()    # paths already read: a file sourced four times is one text
         self.unread = []     # (path, "written"): the call writes it and runs it
-        self.files = 0
         self.bytes = 0
+        self.overrun = False  # the scan stopped before it had read every text
 
     def refuse(self, path, reason):
         if all(p != path for p, _r in self.unread):
@@ -297,10 +301,11 @@ def _cd(stmt, cwd):
 
 def _piped_from_cat(text, view, spans, idx):
     """The files `cat F… |` pipes into the statement at `idx`, or []."""
-    if idx == 0:
+    k = statement_before(spans, idx)
+    if k < 0:
         return []
-    prev_start, prev_end = spans[idx - 1]
-    between = view[prev_end:spans[idx][0]]
+    prev_start, prev_end = spans[k]
+    between = view[prev_end:spans[k + 1][0]]
     if between.count("|") != 1 or "||" in between:
         return []
     prev = text[prev_start:prev_end]
@@ -334,7 +339,6 @@ def _admit(path, reading, by_path):
     raw = read(path, MAX_SCRIPT_BYTES)
     if raw is None:
         return None
-    reading.files += 1
     reading.bytes += len(raw)
     return blank_comments(raw.decode("utf-8", "replace"))
 
@@ -380,16 +384,24 @@ def _script_dir(text, origin):
     return _CD_PWD.sub(lambda m: m.group(1), text)
 
 
-def _written(stmts, run_idx, path):
+def _written(text, spans, stmts, run_idx, path):
     """True when a statement other than the one at `run_idx` may write `path`."""
+    run_start, run_end = spans[run_idx]
+    judged = None
     for k, (stmt, head, at) in enumerate(stmts):
-        if k == run_idx:
+        if spans[k][0] < run_end and run_start < spans[k][1]:
+            # The run itself, or another reading of the same words: `perl -e
+            # 'exec @ARGV' bash x.sh` is also the statement `bash x.sh`.
             continue
         if resolve(_raw_head(stmt), at) == path:
             # Running the same file again is a run, not a write.
             continue
+        # An interpreter that runs its own argv names what that command names,
+        # and the command is judged as the statement it also is.
+        runs_its_argv = head in FOREIGN and any(
+            a > spans[k][0] and b == spans[k][1] for a, b in spans)
+        starts = [a for a, _b in words(stmt)]
         toks = [stmt[a:b] for a, b in words(stmt)]
-        writer = head not in _NON_WRITERS
         for j, tok in enumerate(toks):
             m = _WRITE_REDIRECT.match(tok)
             if m:
@@ -397,7 +409,11 @@ def _written(stmts, run_idx, path):
                 if target and resolve(target, at) == path:
                     return True
                 continue
-            if writer and resolve(tok, at) == path:
+            if head in _NON_WRITERS or runs_its_argv or resolve(tok, at) != path:
+                continue
+            if judged is None:
+                judged = statements_of(text, text)
+            if judged[k].writes(tok, starts[j], path, at, lambda p: p == path):
                 return True
     return False
 
@@ -434,8 +450,6 @@ def scripts_in(text, cwd, reading, outer=True, origin=None):
         if head in ("cd", "pushd"):
             cwd = _cd(stmt, cwd)
     for idx, (stmt, head, cwd) in enumerate(stmts):
-        if reading.files >= MAX_FILES:
-            break
         if not head or head in ("cd", "pushd"):
             continue
         if head == "make":
@@ -448,7 +462,7 @@ def scripts_in(text, cwd, reading, outer=True, origin=None):
             path = resolve(word, cwd)
             if not path:
                 continue
-            if outer and _written(stmts, idx, path):
+            if outer and _written(text, spans, stmts, idx, path):
                 reading.refuse(path, "written")
                 continue
             body = _admit(path, reading, by_path)
