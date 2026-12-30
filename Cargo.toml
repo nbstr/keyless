@@ -59,6 +59,16 @@ regex = { version = "1", default-features = false, features = [
     "perf",
     "unicode-perl",
 ] }
+# The two user-overridable tables, `vault_verbs` and `vendor_runners`, are
+# regular expressions in Python's dialect, lookahead included, and a person's
+# `hooks.json` can replace or extend them (ADR 0006). `fancy-regex` accepts
+# lookaround and hands every pattern without it to `regex`'s linear engine.
+# Nothing compiled into the engine uses it.
+fancy-regex = { version = "0.21", default-features = false, features = [
+    "std",
+    "unicode",
+    "perf",
+] }
 
 [dev-dependencies]
 # `tests/hook_parity/differences.toml`, the parity harness's list of allowed
@@ -115,4 +125,7 @@ opt-level = 3
 opt-level = 3
 
 [profile.dev.package.regex-syntax]
+opt-level = 3
+
+[profile.dev.package.fancy-regex]
 opt-level = 3

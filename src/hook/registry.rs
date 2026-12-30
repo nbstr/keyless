@@ -7,6 +7,7 @@
 //! without them.
 
 use super::call::Call;
+use super::checks::vault::{vault_cli, vendor_runner};
 use super::checks::{self, env_dump};
 use super::config::Config;
 use super::event::Event;
@@ -75,6 +76,18 @@ pub const CHECKS: &[Check] = &[
         event: Event::PreToolUse,
         tier: Tier::Block,
         run: checks::file_read::run,
+    },
+    Check {
+        id: vault_cli::CHECK,
+        event: Event::PreToolUse,
+        tier: Tier::Block,
+        run: vault_cli::run,
+    },
+    Check {
+        id: vendor_runner::CHECK,
+        event: Event::PreToolUse,
+        tier: Tier::Block,
+        run: vendor_runner::run,
     },
     Check {
         id: env_dump::CHECK,
