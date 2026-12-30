@@ -59,8 +59,15 @@
 //! would rebuild this", and the check cannot drift into a private definition of
 //! freshness that disagrees with the tool that produces the binary.
 //!
+//! Cargo also writes down which files that covers, and [`record`] reads it, so a
+//! module only the tests compile is not held against a binary in a build
+//! directory.
+//!
 //! # What it cannot see, stated rather than implied
 //!
+//! - **That a change was only to a test, in an installed copy.** No record of
+//!   that binary travels with it, so every file under `src/` counts: `stale` may
+//!   then name a test module, and never the other way round.
 //! - **Whether that source tree is itself current.** This is the big one, and
 //!   it is not a corner case: a checkout six commits behind builds a binary
 //!   that is `Current` by this rule, because the source WAS the source — and
@@ -86,8 +93,11 @@
 //!   nothing to compare against, and this reports nothing at all rather than
 //!   inventing a verdict. Absence of a source tree is not a finding.
 
+use std::collections::BTreeSet;
 use std::path::{Path, PathBuf};
 use std::time::SystemTime;
+
+mod record;
 
 /// The directory this binary was compiled in.
 ///
@@ -100,9 +110,10 @@ const SOURCE_DIR: &str = env!("CARGO_MANIFEST_DIR");
 /// The files whose change means the binary is out of date.
 ///
 /// `src/` recursively, plus the two manifests: a dependency bump changes
-/// `Cargo.lock` and nothing under `src/`. `tests/` is deliberately absent —
-/// a test file cannot change the program.
-const SOURCES: [&str; 3] = ["src", "Cargo.toml", "Cargo.lock"];
+/// `Cargo.lock` and nothing under `src/`. A build script counts wherever there
+/// is one; this crate has none. `tests/` is deliberately absent — a test file
+/// cannot change the program.
+const SOURCES: [&str; 4] = ["src", "Cargo.toml", "Cargo.lock", "build.rs"];
 
 /// Where cargo keeps the source of every binary target that is not the crate's
 /// own `main.rs`.
@@ -166,7 +177,8 @@ pub fn check_at(source_dir: &Path, binary: &Path) -> Freshness {
     let running = binary
         .file_stem()
         .map(|stem| stem.to_string_lossy().into_owned());
-    match newest_source(source_dir, running.as_deref()) {
+    let inputs = record::inputs(binary, built, &source_dir.join("src"));
+    match newest_source(source_dir, running.as_deref(), inputs) {
         Err(reason) => Freshness::Unknown { reason },
         // A tree with no readable source file is not a fresh binary; it is a
         // question that was not answered.
@@ -206,12 +218,27 @@ pub fn check_at(source_dir: &Path, binary: &Path) -> Freshness {
 /// `None` keeps every file, which is the honest answer for a binary whose stem
 /// could not be read: the comparison then errs towards reporting a rebuild that
 /// is not needed, never towards missing one that is.
+///
+/// # A file cargo did not build it from is not its source either
+///
+/// `inputs` is what [`record`] found, and a file under `src/` it leaves out is
+/// skipped. When the walk does not meet every file it names, the record is not
+/// about the tree as it stands, and the walk is made again without it.
 fn newest_source(
     source_dir: &Path,
     running: Option<&str>,
+    inputs: Option<BTreeSet<PathBuf>>,
 ) -> Result<Option<(PathBuf, SystemTime)>, String> {
-    let mut newest: Option<(PathBuf, SystemTime)> = None;
-    let others = source_dir.join("src").join(BIN_DIR);
+    let src = source_dir.join("src");
+    let expected = inputs.as_ref().map_or(0, BTreeSet::len);
+    let mut walk = Walk {
+        others: src.join(BIN_DIR),
+        src,
+        running,
+        inputs,
+        met: 0,
+        newest: None,
+    };
     for entry in SOURCES {
         let path = source_dir.join(entry);
         // A missing entry is not an error: `Cargo.lock` is absent from a fresh
@@ -219,9 +246,24 @@ fn newest_source(
         if !path.exists() {
             continue;
         }
-        visit(&path, 0, &mut newest, &others, running)?;
+        visit(&path, 0, &mut walk)?;
     }
-    Ok(newest)
+    if walk.met != expected {
+        return newest_source(source_dir, running, None);
+    }
+    Ok(walk.newest)
+}
+
+/// One walk of the tree: what it leaves out, and what it has seen.
+struct Walk<'a> {
+    src: PathBuf,
+    /// Where the other binaries' sources are.
+    others: PathBuf,
+    running: Option<&'a str>,
+    inputs: Option<BTreeSet<PathBuf>>,
+    /// How many of `inputs` were met.
+    met: usize,
+    newest: Option<(PathBuf, SystemTime)>,
 }
 
 /// Whether `path` is a binary target belonging to some OTHER binary.
@@ -236,20 +278,14 @@ fn another_binarys_source(path: &Path, bin_dir: &Path, running: Option<&str>) ->
 }
 
 /// Walk one path, keeping the newest file seen.
-fn visit(
-    path: &Path,
-    depth: usize,
-    newest: &mut Option<(PathBuf, SystemTime)>,
-    bin_dir: &Path,
-    running: Option<&str>,
-) -> Result<(), String> {
+fn visit(path: &Path, depth: usize, walk: &mut Walk<'_>) -> Result<(), String> {
     if depth > MAX_DEPTH {
         return Err(format!(
             "the source tree is deeper than {MAX_DEPTH} levels at {}",
             path.display()
         ));
     }
-    if another_binarys_source(path, bin_dir, running) {
+    if another_binarys_source(path, &walk.others, walk.running) {
         return Ok(());
     }
     // `symlink_metadata`, so a link out of the tree is judged by the link and
@@ -263,16 +299,25 @@ fn visit(
         for entry in entries {
             let entry =
                 entry.map_err(|error| format!("cannot list {}: {error}", path.display()))?;
-            visit(&entry.path(), depth + 1, newest, bin_dir, running)?;
+            visit(&entry.path(), depth + 1, walk)?;
         }
         return Ok(());
+    }
+
+    if let Some(inputs) = &walk.inputs
+        && path.starts_with(&walk.src)
+    {
+        if !inputs.contains(path) {
+            return Ok(());
+        }
+        walk.met += 1;
     }
 
     let changed = meta
         .modified()
         .map_err(|error| format!("cannot read the mtime of {}: {error}", path.display()))?;
-    if newest.as_ref().is_none_or(|(_, seen)| changed > *seen) {
-        *newest = Some((path.to_path_buf(), changed));
+    if walk.newest.as_ref().is_none_or(|(_, seen)| changed > *seen) {
+        walk.newest = Some((path.to_path_buf(), changed));
     }
     Ok(())
 }
