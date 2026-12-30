@@ -14,7 +14,7 @@ use keyless::{NAME, State, store};
 ///
 /// `put` and `new` accept an undeclared name on purpose — it routes to its own
 /// account in the default store, and requiring a config edit before a first
-/// write would put a text editor in front of the shortest safe path. But `ls`
+/// write would put a text editor in front of the shortest safe path. But `items`
 /// and `doctor --probe` read the CONFIG, so an undeclared name is invisible to
 /// both: `put` reports `stored`, and the two verbs a person then reaches for to
 /// confirm it print nothing about it at all.

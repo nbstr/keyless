@@ -414,12 +414,12 @@ pub fn build(config: &Config, invocation: &Invocation) -> Built {
         .with_policy(config.stores.policy)
         .with_default_store(default_store);
 
-    // Withheld under the daemon, and only there. This config still lists names
-    // — `ls` and `doctor` read them from here — but it is the DAEMON's config
-    // that says where a name's value lives, so a name missing from this one is
-    // not evidence that nobody declared it. Telling a daemon user to declare it
-    // here would send them to edit a file that does not decide the question,
-    // which is the same fault as the message this distinction exists to fix.
+    // Withheld under the daemon, and only there. This config can still list
+    // names, and `doctor` reads them, but it is the DAEMON's config that says
+    // where a name's value lives, so a name missing from this one is not
+    // evidence that nobody declared it. Telling a daemon user to declare it here
+    // would send them to edit a file that does not decide the question, which is
+    // the same fault as the message this distinction exists to fix.
     if !config.stores.daemon.enabled {
         registry = registry.with_declared_names(config.secrets.keys().cloned().collect());
     }

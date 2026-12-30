@@ -50,7 +50,8 @@ pub struct Config {
     pub stores: Stores,
     /// Declared names. A name absent from here is still resolvable — it just
     /// falls back to the default store with its own name as the account — but
-    /// only declared names are enumerable, so only they appear in `ls`.
+    /// only declared names are enumerable, so without a daemon only
+    /// they appear in `items` for a store that cannot be listed.
     #[serde(default)]
     pub secrets: BTreeMap<String, SecretRoute>,
 }
@@ -275,9 +276,6 @@ pub struct InfisicalConfig {
     /// folder *inside the environment you named*, which degrades the run and
     /// says so, while a wrong environment returned a real, plausible value from
     /// the other side of the tenancy boundary.
-    ///
-    /// `ls` prints the path beside the environment for every Infisical name, so
-    /// a folder that holds nothing is visible without a lookup.
     #[serde(default = "default_infisical_path")]
     pub path: String,
     /// Project id, for when the working directory has no `.infisical.json`.
@@ -358,7 +356,7 @@ pub struct ProtonConfig {
     /// The SECOND identity: an editor-role token, used by the write verbs only.
     ///
     /// [`ProtonConfig::session_dir`] above is the **reader**. It is the default
-    /// and the only identity `run`, `ls`, `items` and `fields` can reach — see
+    /// and the only identity `run`, `items` and `fields` can reach — see
     /// [`crate::store::proton::ProtonStore::from_config`], which does not read
     /// this field at all. `new` and `put` use this one and nothing else.
     ///
@@ -681,7 +679,7 @@ pub struct SecretRoute {
     /// Prefer `vault` + `item` + `field`.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub reference: Option<String>,
-    /// Free-text note shown by `ls`. Never a value.
+    /// Free-text note for whoever reads this file. Never a value.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub note: Option<String>,
 }

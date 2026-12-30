@@ -33,8 +33,8 @@
 //!
 //! # Why a refusal rather than a suggestion
 //!
-//! `clap`'s own near-miss suggester would answer `get` with "did you mean
-//! `ls`?", which is worse than silence: `ls` and `get` differ in the one
+//! `clap`'s own near-miss suggester would answer `get` with whichever verb is
+//! spelled closest, which is worse than silence: no verb here has the one
 //! property the user is asking about. The answer to "print this value" is not
 //! a different verb, it is a different shape of command — run the thing that
 //! needs the credential — and that has to be shown, not hinted at.

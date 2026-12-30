@@ -53,8 +53,7 @@ impl Catalogue {
     ///
     /// An ambiguous name is left out: it is a name the daemon refuses, and a
     /// listing that promised it would be a listing that disagrees with the
-    /// resolver. With no derived snapshot this is exactly the declared set,
-    /// which is what `keyless ls` printed before the catalogue existed.
+    /// resolver. With no derived snapshot this is exactly the declared set.
     #[must_use]
     pub fn names(&self) -> Vec<String> {
         let inner = self.inner();

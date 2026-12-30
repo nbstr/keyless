@@ -131,7 +131,6 @@ fn dispatch() -> i32 {
             let mut bindings = Vec::new();
             let mut unusable = Vec::new();
             for spec in &args.secret {
-                let printable = spec.to_string_lossy().into_owned();
                 // `declared`, not `parse`: a bare `-s NAME` also lands in the
                 // variables that name's own declaration says it answers to, so
                 // the label and the variable never have to be reconciled by
@@ -143,13 +142,14 @@ fn dispatch() -> i32 {
                     Some(Ok(binding)) => bindings.push(binding),
                     Some(Err(reason)) => {
                         warnings.push(reason);
-                        unusable.push(printable);
+                        unusable.push(spec.to_string_lossy().into_owned());
                     }
                     None => {
-                        warnings.push(format!(
-                            "`{printable}` is not valid UTF-8, so it names no secret"
-                        ));
-                        unusable.push(printable);
+                        // Bytes no name is made of, so none of them is shown.
+                        warnings.push(
+                            "a `-s` request is not valid UTF-8, so it names no secret".to_owned(),
+                        );
+                        unusable.push(spec.to_string_lossy().into_owned());
                     }
                 }
             }
@@ -337,8 +337,8 @@ fn dispatch() -> i32 {
                 freshness: &keyless::freshness::check(),
                 checkout: &keyless::checkout::check(),
                 hook_env: &keyless::cmd::doctor::HookEnv::discover(),
-                // The stream being decorated is the one asked about, exactly as
-                // `ls` asks about its own. A redirected report gets clean text.
+                // The stream being decorated is the one asked about. A redirected
+                // report gets clean text.
                 style: Style::detect(io::stdout().is_terminal()),
             };
             match doctor(&request, &mut io::stdout()) {

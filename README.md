@@ -102,6 +102,16 @@ clipped. A row too full for every reason keeps every kind and drops reasons from
 the last name back. The daemon's row for a lookup its store failed carries the
 store's words in `reason`, beside `decision`.
 
+Text typed where `-s` takes a name is recorded, and printed, only when it reads
+like a name or a store answered for it. A value pasted there by mistake is
+replaced whole by `(withheld: does not look like a name)`. Two limits:
+
+- A value made of ordinary words reads like a name and is shown; its shape does
+  not tell the two apart.
+- An unusually spelled name can be withheld when nothing answers for it, such as
+  one only the daemon's config declares while its store is down. The lookup still
+  happens, so the name works again as soon as its store answers.
+
 Many agent sessions append concurrently. Reading the last row and appending the
 next one happen under an exclusive advisory lock, so the chain stays linear, and a
 row and its newline leave in one `write` under `O_APPEND`, capped below

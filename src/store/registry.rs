@@ -140,6 +140,28 @@ impl Registry {
             .is_some_and(|declared| !declared.contains(name))
     }
 
+    /// Whether `name` may be quoted where no store answered for it: it reads
+    /// like a name, or this config declares it. See [`crate::shown`].
+    #[must_use]
+    pub fn may_show(&self, name: &str) -> bool {
+        crate::shown::reads_like_a_name(name)
+            || self
+                .declared
+                .as_ref()
+                .is_some_and(|declared| declared.contains(name))
+    }
+
+    /// `name` where [`Registry::may_show`] allows it, else
+    /// [`crate::shown::WITHHELD`].
+    #[must_use]
+    pub fn shown<'a>(&self, name: &'a str) -> &'a str {
+        if self.may_show(name) {
+            name
+        } else {
+            crate::shown::WITHHELD
+        }
+    }
+
     /// Whether any backend is configured at all.
     #[must_use]
     pub fn is_empty(&self) -> bool {

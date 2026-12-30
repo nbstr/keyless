@@ -229,7 +229,7 @@ pub use store::InfisicalStore;
 
 /// This backend's id, as it appears in a `store` pin and in every message.
 ///
-/// A constant because `ls` has to ask "is this name an Infisical name?" to know
-/// whether it has an environment to show, and a second spelling of the string
-/// would drift into a listing that quietly stopped answering that question.
+/// A constant because other modules ask "is this an Infisical name?" of it, and
+/// a second spelling of the string would drift into one that quietly stopped
+/// answering that question.
 pub const STORE_ID: &str = "infisical";
