@@ -11,10 +11,21 @@ harness promises to ignore, and must be caught nowhere.
     KEYLESS_PARITY_SEED=views       one byte appended to every view this call wrote
     KEYLESS_PARITY_SEED=exit        exit 1 where the engine exited 0
     KEYLESS_PARITY_SEED=whitespace  stdout re-serialised with other separators
+
+Two seeds hang instead, and prove each arm that ends a hung engine as a timeout,
+the wall-clock backstop and the CPU budget:
+
+    KEYLESS_PARITY_SEED=stall  sleeps forever, spending no CPU
+    KEYLESS_PARITY_SEED=spin   spins forever on the CPU budget the harness set;
+                               it lowers its own soft limit to one second first,
+                               so the control costs one CPU-second, not the
+                               budget, and exits 3 if the harness set no budget
 """
 
 import json
 import os
+import resource
+import time
 import subprocess
 import sys
 
@@ -51,7 +62,24 @@ def _touch_message(obj):
     return False
 
 
+def _hang():
+    if SEED == "stall":
+        while True:
+            time.sleep(3600)
+    if SEED == "spin":
+        soft, hard = resource.getrlimit(resource.RLIMIT_CPU)
+        if soft == resource.RLIM_INFINITY:
+            return 3
+        resource.setrlimit(resource.RLIMIT_CPU, (1, hard))
+        while True:
+            pass
+    return None
+
+
 def main():
+    hung = _hang()
+    if hung is not None:
+        return hung
     env = dict(os.environ)
     env.pop("KEYLESS_PARITY_SEED", None)
     stdin = sys.stdin.buffer.read()

@@ -21,7 +21,7 @@ use hook_parity_support::compare::{Facet, Mismatch};
 use hook_parity_support::corpus::{self, Case, Corpus, corpus_dir};
 use hook_parity_support::differences::{self, Entry, judge};
 use hook_parity_support::engine::{Engine, ExitClass, Observation, Stdout, keyless_bin, kind};
-use hook_parity_support::{Pass, pass};
+use hook_parity_support::{Pass, limits, pass};
 
 // Floors under the measured sizes, so a corpus that collapsed fails by name
 // rather than comparing two engines on a handful of cases.
@@ -59,8 +59,19 @@ fn all_ids(corpus: &Corpus) -> BTreeSet<String> {
 fn report(pass: &Pass) -> String {
     let e = &pass.exercised;
     format!(
-        "{} cases {:?}; the reference engine wrote stdout on {}, decision rows on {}, views on {}",
-        e.cases, e.per_source, e.stdout, e.rows, e.views
+        "{} cases {:?}; the reference engine wrote stdout on {}, decision rows on {}, views on {}; \
+         the heaviest case spent {:?} of CPU against a {}s budget, and the longest took {:?} on \
+         the wall against a {:?} backstop; ended by the harness: {:?}",
+        e.cases,
+        e.per_source,
+        e.stdout,
+        e.rows,
+        e.views,
+        e.heaviest_cpu,
+        limits::CPU_BUDGET_SECS,
+        e.longest_wall,
+        limits::BACKSTOP,
+        e.ended
     )
 }
 
@@ -267,9 +278,10 @@ fn seed_is_caught(
     let verdict = judge(&run.mismatches, &all_ids(&corpus), &[]);
     assert!(!verdict.is_clean());
     eprintln!(
-        "{seed} seed: caught on {} of {} sampled cases",
+        "{seed} seed: caught on {} of {} sampled cases; {}",
         caught.len(),
-        run.exercised.cases
+        run.exercised.cases,
+        report(&run)
     );
 }
 
@@ -330,6 +342,58 @@ fn whitespace_between_tokens_is_not_a_difference() {
         "whitespace was compared\n{}",
         verdict.render()
     );
+}
+
+/// The case the hang controls run on: one the Python engine answers at once.
+const HANG_CASE: &str = "battery/test_failopen._child_cpu#a1f82a5f0c40";
+
+/// A hung engine is ended by the arm meant for it, and reported as a timeout
+/// on the exit facet and on nothing else.
+fn a_hang_is_a_timeout(seed: &str, engine: &Engine, ended_by: &str) {
+    let corpus = load();
+    let run = pass(&corpus, seed, &Engine::Python, engine, &|c: &Case| {
+        c.id == HANG_CASE
+    });
+    assert_eq!(run.exercised.cases, 1, "the hang control's case is gone");
+    let (plain, hung) = &run.observations[HANG_CASE];
+    assert_eq!(
+        plain.exit,
+        ExitClass::Zero,
+        "{HANG_CASE} no longer answers at once"
+    );
+    assert_eq!(
+        hung.exit,
+        ExitClass::Timeout,
+        "the {seed} seed was not ended as a timeout; stderr: {}",
+        hung.stderr
+    );
+    assert_eq!(
+        hung.cost.ended_by,
+        Some(ended_by),
+        "the {seed} seed was ended by the wrong arm"
+    );
+    let facets: Vec<Facet> = run.mismatches[HANG_CASE].iter().map(|m| m.facet).collect();
+    assert_eq!(
+        facets,
+        [Facet::Exit],
+        "the {seed} seed was reported on {facets:?}"
+    );
+}
+
+#[test]
+fn an_engine_that_hangs_spending_nothing_is_a_timeout() {
+    // Its own short backstop, so the control proves the arm without waiting
+    // out the real one; the hung engine never finishes either way.
+    let Engine::Script(script, env) = seeded("stall") else {
+        unreachable!("seeded is a script engine")
+    };
+    let engine = Engine::ScriptWithin(script, env, std::time::Duration::from_secs(5));
+    a_hang_is_a_timeout("stall", &engine, "backstop");
+}
+
+#[test]
+fn an_engine_that_spins_on_its_cpu_budget_is_a_timeout() {
+    a_hang_is_a_timeout("spin", &seeded("spin"), "cpu budget");
 }
 
 // ── the differences list, judged ────────────────────────────────────────────
@@ -543,6 +607,7 @@ fn a_pending_case_is_never_counted_as_agreement() {
         rows,
         views: BTreeMap::new(),
         stderr: String::new(),
+        cost: Default::default(),
     };
     let mut run = Pass {
         mismatches: BTreeMap::new(),
@@ -685,12 +750,19 @@ fn a_panicking_check_costs_that_check_alone() {
         };
         if !same || !rows_ok {
             failures.push(format!(
-                "{id}: {} error rows, probe ran: {ran}, same otherwise: {same}",
-                errors.len()
+                "{id}: {} error rows, probe ran: {ran}, same otherwise: {same}; exit {:?} \
+                 ended by {:?}, probed exit {:?} ended by {:?}",
+                errors.len(),
+                plain.exit,
+                plain.cost.ended_by,
+                probed.exit,
+                probed.cost.ended_by
             ));
         }
     }
     assert_eq!(run.exercised.cases, corpus.len());
+    eprintln!("panic isolation pass: {}", report(&run));
+    eprintln!("reach pass: {}", report(&reached));
     eprintln!(
         "panic isolation: the error row on {with_row} of {} cases; the rest never reached a check \
          or could not write a row",
