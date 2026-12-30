@@ -1,4 +1,5 @@
-//! A value pasted where `-s` takes a name reaches no log and no terminal.
+//! A value pasted where `-s` or a verb takes a name reaches no log and no
+//! terminal.
 //!
 //! Every value here is a decoy, built from pieces so that none is a
 //! credential-shaped literal in a published file.
@@ -18,6 +19,7 @@ use catalogue_daemon_support::{
 };
 use support::backend::Backend;
 use support::daemon::{daemon_config, policy_allowing_self, start_daemon};
+use support::keychain::{Stub, keychain_stub_config};
 use support::proton::stub_pass_cli_catalogue;
 use support::{keyless_command_at, scratch, write_secrets};
 
@@ -213,6 +215,100 @@ fn a_declared_name_is_shown_whatever_it_looks_like() {
         "a declared name was withheld: {stderr}"
     );
     let _ = std::fs::remove_dir_all(&dir);
+}
+
+/// Run a verb that takes a name against a `security` stub, with a value on its
+/// stdin for the verbs that read one. Returns the row and stderr.
+fn verb(
+    tag: &str,
+    behaviour: &Stub,
+    secrets: &serde_json::Value,
+    args: &[&str],
+) -> (serde_json::Value, String) {
+    let dir = scratch(tag);
+    let config = keychain_stub_config(&dir, behaviour, &secrets.to_string());
+    let input = dir.join("input");
+    std::fs::write(&input, "decoy-value-to-store-0001").expect("write the input");
+    let audit = dir.join("audit.jsonl");
+    let output = keyless_command_at(&dir)
+        .arg("--config")
+        .arg(&config)
+        .arg("--audit")
+        .arg(&audit)
+        .args(args)
+        .stdin(std::fs::File::open(&input).expect("open the input"))
+        .output()
+        .expect("the binary must run");
+    let raw = std::fs::read_to_string(&audit).expect("the verb writes a row");
+    let _ = std::fs::remove_dir_all(&dir);
+    (
+        serde_json::from_str(raw.trim()).expect("one row"),
+        String::from_utf8_lossy(&output.stderr).into_owned(),
+    )
+}
+
+#[test]
+fn the_other_verbs_withhold_a_name_nothing_vouches_for() {
+    let value = pasted();
+    let pair = format!("TOKEN={value}");
+    let half = format!("TOKEN={WITHHELD}");
+    let declare = ["--store", "keychain", "--account", &value];
+    for (tag, behaviour, args, recorded) in [
+        ("verb-new", Stub::Dead, vec!["new", &value], WITHHELD),
+        ("verb-put", Stub::Dead, vec!["put", &value], WITHHELD),
+        (
+            "verb-declare",
+            Stub::NotFound,
+            [&["declare", value.as_str()][..], &declare[..]].concat(),
+            WITHHELD,
+        ),
+        (
+            "verb-declare-pair",
+            Stub::NotFound,
+            [&["declare", pair.as_str()][..], &declare[..]].concat(),
+            half.as_str(),
+        ),
+        (
+            "verb-undeclare",
+            Stub::NotFound,
+            vec!["undeclare", &value],
+            WITHHELD,
+        ),
+    ] {
+        let (row, stderr) = verb(tag, &behaviour, &serde_json::json!({}), &args);
+        assert_no_trace(&format!("{tag}: the row"), &row.to_string());
+        assert_no_trace(&format!("{tag}: stderr"), &stderr);
+        assert_eq!(row["names"], serde_json::json!([recorded]), "{tag}: {row}");
+        assert!(stderr.contains("does not look like"), "{tag}: {stderr}");
+    }
+}
+
+#[test]
+fn a_name_really_written_declared_or_removed_is_recorded_as_it_is() {
+    let name = pasted();
+    let none = serde_json::json!({});
+    let held = serde_json::json!({name.as_str(): {"store": "keychain"}});
+    let returns = Stub::Returns("decoy-value-held-0002");
+    let declare = ["declare", &name, "--store", "keychain", "--account", "demo"];
+    for (tag, behaviour, secrets, args) in [
+        ("kept-new", &returns, &none, &["new", &name][..]),
+        ("kept-put", &returns, &none, &["put", &name][..]),
+        ("kept-declare", &returns, &none, &declare[..]),
+        ("kept-undeclare", &returns, &held, &["undeclare", &name][..]),
+        // Declared, so a name even though the write failed.
+        ("kept-put-failed", &Stub::Dead, &held, &["put", &name][..]),
+    ] {
+        let (row, stderr) = verb(tag, behaviour, secrets, args);
+        assert_eq!(row["names"], serde_json::json!([name]), "{tag}: {stderr}");
+    }
+    let (row, stderr) = verb(
+        "kept-misspelled",
+        &returns,
+        &held,
+        &["undeclare", "DATABSE_URL"],
+    );
+    assert_eq!(row["names"], serde_json::json!(["DATABSE_URL"]));
+    assert!(stderr.contains("`DATABSE_URL`"), "{stderr}");
 }
 
 #[test]

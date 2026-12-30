@@ -4,8 +4,10 @@
 use std::io;
 
 use keyless::audit::AuditLog;
+use keyless::cmd::write::Target;
 use keyless::config::Config;
 use keyless::paths::Paths;
+use keyless::shown::{for_row, shown_request};
 use keyless::store::manage::manager;
 use keyless::store::proton::Reason;
 use keyless::{NAME, State, store};
@@ -25,8 +27,9 @@ use keyless::{NAME, State, store};
 pub(crate) fn warn_if_undeclared(config: &Config, name: &str) {
     if !config.secrets.contains_key(name) {
         eprintln!(
-            "{NAME}: `{name}` is not declared in your config, so `{NAME} items` will not list it \
-             and `{NAME} doctor --probe` will not check it. The value is stored either way."
+            "{NAME}: `{}` is not declared in your config, so `{NAME} items` will not list it \
+             and `{NAME} doctor --probe` will not check it. The value is stored either way.",
+            shown_request(name)
         );
     }
 }
@@ -67,12 +70,13 @@ pub(crate) fn writer_for(
 /// session ever act as the editor?" is answerable from the log rather than from
 /// trust.
 ///
-/// No value can be in the row: the masker is empty because this process no longer
-/// holds the value by the time it is written, and there is no flag by which one
-/// could have reached argv in the first place.
+/// The value stored cannot be in the row: this process no longer holds it by the
+/// time the row is written, and there is no flag by which it could have reached
+/// argv. One typed where the NAME goes can, so a name nothing vouches for is
+/// masked; see [`keyless::shown`].
 pub(crate) fn finish_write(
     verb: &str,
-    name: &str,
+    target: Target<'_>,
     writer: &dyn keyless::store::manage::Manage,
     written: io::Result<keyless::cmd::write::Written>,
     paths: &Paths,
@@ -92,14 +96,17 @@ pub(crate) fn finish_write(
         } else {
             State::Degraded
         };
-        let names = vec![name.to_owned()];
+        // Declared, or stored just now: a name whatever it looks like.
+        let known = target.declared || code == 0;
+        let (recorded, masker) = for_row(target.name, known);
+        let names = vec![recorded];
         let unresolved = if code == 0 { Vec::new() } else { names.clone() };
         let event = keyless::audit::Event::new(
             verb,
             state,
             names,
             &std::env::args().collect::<Vec<_>>(),
-            &keyless::mask::Masker::new(),
+            &masker,
         )
         .with_unresolved(unresolved)
         .with_identities(vec![writer.identity()])

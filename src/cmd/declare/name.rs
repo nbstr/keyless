@@ -1,5 +1,7 @@
 //! Which names a declaration may carry.
 
+use crate::shown::shown_request;
+
 /// Why a name cannot be declared, or `None`.
 ///
 /// Deliberately loose: names like `stripe-live` are in real configs and are
@@ -11,14 +13,15 @@ pub(super) fn name_problem(name: &str) -> Option<String> {
     }
     if name.contains('=') {
         return Some(format!(
-            "`{name}` contains `=`, which `keyless run -s ENV=NAME` reads as a separator, so no \
-             run could ever ask for it"
+            "`{}` contains `=`, which `keyless run -s ENV=NAME` reads as a separator, so no \
+             run could ever ask for it",
+            shown_request(name)
         ));
     }
     if name.chars().any(|c| c.is_whitespace() || c.is_control()) {
         return Some(format!(
             "`{}` contains whitespace or a control character",
-            name.escape_debug()
+            shown_request(name)
         ));
     }
     None

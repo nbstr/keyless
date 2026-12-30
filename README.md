@@ -102,9 +102,11 @@ clipped. A row too full for every reason keeps every kind and drops reasons from
 the last name back. The daemon's row for a lookup its store failed carries the
 store's words in `reason`, beside `decision`.
 
-Text typed where `-s` takes a name is recorded, and printed, only when it reads
-like a name or a store answered for it. A value pasted there by mistake is
-replaced whole by `(withheld: does not look like a name)`. Two limits:
+Text typed where `-s`, `new`, `put`, `declare` or `undeclare` takes a name is
+recorded, and printed, only when it reads like a name, or is known to be one: it
+is declared, a store answered for it, or a value was just stored under it. A
+value pasted there by mistake is replaced whole by
+`(withheld: does not look like a name)`. Two limits:
 
 - A value made of ordinary words reads like a name and is shown; its shape does
   not tell the two apart.
