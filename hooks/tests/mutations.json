@@ -955,8 +955,8 @@
   "id": "M124-arithmetic-reads-as-a-command",
   "why": "The arithmetic reader is what keeps `pass=$((pass + 1))` from being a statement headed `pass` with the verb `+`. Returning 0 puts every `$(( ... ))` and `(( ... ))` back in command position, and the vault gate refuses a bash counter.",
   "file": "keyless_hooks/arithmetic.py",
-  "find": "                return j + 2 if j + 1 < n and text[j + 1] == \")\" else 0",
-  "replace": "                return 0"
+  "find": "    close = _closers(text).get(j - 1, -1)\n",
+  "replace": "    close = -1\n"
  },
  {
   "id": "M125-a-command-inside-arithmetic-is-dropped",
@@ -2943,8 +2943,8 @@
   "id": "MG33-the-statement-before-is-the-last-reading",
   "why": "Another reading of a statement lies inside it, so what feeds the pipe is the statement before the whole: `refuses: nested, fed by a pipe` must red.",
   "file": "keyless_hooks/shellview.py",
-  "find": "    return outer - 1\n",
-  "replace": "    return idx - 1\n"
+  "find": "        out.append(outer - 1)\n",
+  "replace": "        out.append(k - 1)\n"
  },
  {
   "id": "MG34-scripts-counted",
@@ -2952,5 +2952,47 @@
   "file": "keyless_hooks/scripts.py",
   "find": "    for idx, (stmt, head, cwd) in enumerate(stmts):\n        if not head",
   "replace": "    for idx, (stmt, head, cwd) in enumerate(stmts[:16]):\n        if not head"
+ },
+ {
+  "id": "MG35-an-open-gap",
+  "why": "Two open-ended gaps in a row are tried in every combination, so a program of `open |` outlives the hook and the call goes through: `control: argv_exec._CALLS[perl] is linear` must red.",
+  "file": "keyless_hooks/argv_exec.py",
+  "find": "open\\b[^;|]\" + _GAP + r\"\\|[^;@]\" + _GAP + r\",",
+  "replace": "open\\b[^;]*?\\|[^;]*?,"
+ },
+ {
+  "id": "MG36-spaces-left-in",
+  "why": "Adjacent `\\\\s*` share a run of spaces out in every way there is: `control: argv_exec._CALLS[ruby] is linear` must red.",
+  "file": "keyless_hooks/argv_exec.py",
+  "find": "    return _SPACES.sub(lambda m: \"\\n\" if \"\\n\" in m.group(0) else \" \", code)\n",
+  "replace": "    return code\n"
+ },
+ {
+  "id": "MG37-a-pass-for-each-name",
+  "why": "Searching the program again for each name is quadratic in the names: `control: a new name for each call costs one pass, not one each` must red.",
+  "file": "keyless_hooks/call_arguments.py",
+  "find": "        if self.assigned is None:\n",
+  "replace": "        if True:\n"
+ },
+ {
+  "id": "MG38-pairs-found-again",
+  "why": "Pairing the text again for every opener is the square of a run of them: `control: arithmetic in a run of ( is linear` must red.",
+  "file": "keyless_hooks/arithmetic.py",
+  "find": "    if _PAIRED[0] is text:\n",
+  "replace": "    if False:\n"
+ },
+ {
+  "id": "MG39-an-open-bracket-left-to-the-library",
+  "why": "The library looks for the closing bracket again from every opener: `control: a glob of a run of [ is linear` must red.",
+  "file": "keyless_hooks/secretpaths.py",
+  "find": "            return part[:at] + part[at:].replace(\"[\", \"[[]\")\n",
+  "replace": "            return part\n"
+ },
+ {
+  "id": "MG40-a-set-closed-by-its-first-member",
+  "why": "A `]` first in a set is a member and not its end, so `[]a` closes nothing: `unit: an unclosed bracket is spelled as the literal it is` must red.",
+  "file": "keyless_hooks/secretpaths.py",
+  "find": "        end = part.find(\"]\", first + part.startswith(\"]\", first))\n",
+  "replace": "        end = part.find(\"]\", first)\n"
  }
 ]

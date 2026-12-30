@@ -12,7 +12,8 @@ rather than unlikely.
 import collections
 import os
 import re
-from fnmatch import fnmatch
+from fnmatch import translate
+from functools import lru_cache
 
 __all__ = ["is_protected", "is_allowed", "names_in", "expansions",
            "expansions_spanned", "resolve", "Form", "Protection",
@@ -185,7 +186,7 @@ def expansions_spanned(candidate, cwd, expand_globs=True):
             # only way the two agree — and it is bounded, because a glob that
             # matches nothing yields nothing.
             import glob as _glob
-            for hit in _glob.glob(absolute)[:_MAX_GLOB]:
+            for hit in _glob.glob(_closed_brackets(absolute))[:_MAX_GLOB]:
                 if hit not in seen:
                     seen.add(hit)
                     out.append(Form(hit, GLOB, absolute))
@@ -302,11 +303,41 @@ def _matches(path, pattern):
     pattern matches the basename at any depth."""
     if not pattern:
         return False
+    anchored, match = _glob_of(
+        pattern, os.environ.get("HOME") if pattern[0] == "~" else None)
+    return match(path if anchored else path[path.rfind("/") + 1:]) is not None
+
+
+@lru_cache(maxsize=512)
+def _glob_of(pattern, _home):
+    """(has a separator, the compiled match) of one configured pattern. Every
+    candidate of a call is asked about every pattern, so each is prepared once —
+    per home directory, which `~` depends on."""
     if pattern.startswith("~"):
         pattern = os.path.expanduser(pattern)
-    if "/" in pattern:
-        return fnmatch(path, pattern)
-    return fnmatch(os.path.basename(path), pattern)
+    return "/" in pattern, re.compile(translate(pattern)).match
+
+
+def _closed_brackets(path):
+    """`path` with each `[` that no `]` closes in its own component written `[[]`,
+    the literal it is. `fnmatch` looks for the `]` again from every one of them,
+    which costs the square of a run's length."""
+    if "[" not in path:
+        return path
+    return "/".join(map(_close_component, path.split("/")))
+
+
+def _close_component(part):
+    at = part.find("[")
+    while at >= 0:
+        # A `]` first in a set, after an optional `!`, is a member and not its end.
+        first = at + 1 + part.startswith("!", at + 1)
+        end = part.find("]", first + part.startswith("]", first))
+        if end < 0:
+            # Nor is there one for any `[` after this.
+            return part[:at] + part[at:].replace("[", "[[]")
+        at = part.find("[", end + 1)
+    return part
 
 
 def is_allowed(candidate, cwd, cfg, expand_globs=True):

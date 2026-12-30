@@ -18,7 +18,7 @@ is not a swap — and that is tracked as nbstr/keyless#82.
 from .languages import BACKTICK_RUNS_SHELL, is_foreign
 from .programs.shellword import produced_program
 from .programs.source import LANGUAGE, doc_for, source_of
-from .shellview import (heredocs, head_of, interpreter_payloads, statement_before,
+from .shellview import (heredocs, head_of, interpreter_payloads, statements_before,
                         statement_spans, statements, stripped, substitution_spans)
 
 __all__ = ["executed_view", "fed_bodies", "process_commands", "work_bound",
@@ -137,13 +137,14 @@ def process_commands(text, docs, interpreters):
     view = None
     spans = statement_spans(text)
     unused = list(docs)
+    before = statements_before(spans)
     for idx, (start, end) in enumerate(spans):
         stmt = text[start:end]
         head = head_of(stmt)
         if head not in LANGUAGE or head not in interpreters:
             continue
         source = source_of(stmt, head, _take_doc(stmt, unused))
-        k = statement_before(spans, idx) if source.stdin else -1
+        k = before[idx] if source.stdin else -1
         if k >= 0:
             view = stripped(text) if view is None else view
             if view[spans[k][1]:spans[k + 1][0]].strip() in ("|", "|&"):

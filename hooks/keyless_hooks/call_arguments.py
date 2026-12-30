@@ -51,6 +51,7 @@ _ESCAPE = re.compile(r"\\(.)", re.S)
 _ESCAPED = {"n": "\n", "t": "\t", "\n": ""}
 _STRING_PREFIX = re.compile(r"(?<!\w)[rbfuRBFU]{1,2}\Z")
 _OPTION = re.compile(r"\s*(\w+)\s*(?:=(?![=>~])|:(?!:))\s*")
+_ASSIGNED = re.compile(r"(?<![\w$.])[$@]?([A-Za-z_]\w*)\s*=(?![=>~])")
 _NAME = re.compile(r"\s*[*$@\\.]*([A-Za-z_]\w*)\s*\Z")
 # The options that ARE the command: `args=[…]`, `Deno.Command(p, {args: […]})`.
 _ARGV_OPTIONS = ("args", "cmd")
@@ -63,14 +64,15 @@ _ARGV_LIST = re.compile(r"\b(?:%s)\s*:\s*(?=\[)" % "|".join(_ARGV_OPTIONS))
 #       arguments of a call that follows hundreds of nested ones.
 #       Upgrade trigger: a replayed session holds a program that spends it.
 _BUDGET = 1 << 17
-_LEAST = 256
+_LEAST = 64
 _PAIRS = {"(": ")", "[": "]", "{": "}"}
 
 
 class Program(object):
     """One program's text, with its strings and comments located once."""
 
-    __slots__ = ("language", "code", "strings", "comments", "view", "budget", "left", "names")
+    __slots__ = ("language", "code", "strings", "comments", "view", "budget", "left", "names",
+                 "assigned")
 
     def __init__(self, language, code):
         self.language = language
@@ -78,6 +80,7 @@ class Program(object):
         self.budget = _BUDGET + 2 * len(code)
         self.left = 0
         self.names = {}
+        self.assigned = None
         self.strings = {}
         self.comments = {}
         out = []
@@ -116,9 +119,14 @@ class Program(object):
         return self.names[name]
 
     def _bound(self, name):
-        assigned = re.compile(r"(?<![\w$.])[$@]?%s\s*=(?![=>~])" % re.escape(name))
-        for m in assigned.finditer(self.view):
-            parts = self._read(self._skip_space(m.end()), False)
+        if self.assigned is None:
+            # One pass for every name: a pass for each is quadratic in a program
+            # that hands a new name to each of its calls.
+            self.assigned = {}
+            for m in _ASSIGNED.finditer(self.view):
+                self.assigned.setdefault(m.group(1), []).append(m.end())
+        for at in self.assigned.get(name, ()):
+            parts = self._read(self._skip_space(at), False)
             if parts and parts[0][0]:
                 return parts
         return []

@@ -6,7 +6,11 @@ statement walk in `shellview` and the opener walk in `heredoc_lex` step over
 them with this one rule.
 """
 
+import re
+
 __all__ = ["arithmetic_end"]
+
+_PAREN = re.compile(r"[()]")
 
 
 def arithmetic_end(text, i):
@@ -26,17 +30,30 @@ def arithmetic_end(text, i):
         j = i + 2
     else:
         return 0
-    depth = 2
-    n = len(text)
-    while j < n:
-        c = text[j]
-        if c == "(":
-            depth += 1
-        elif c == ")":
-            depth -= 1
-            if depth == 1:
-                # The inner `(` of `$((` just closed. Arithmetic only if the
-                # outer one closes immediately after it.
-                return j + 2 if j + 1 < n and text[j + 1] == ")" else 0
-        j += 1
-    return 0
+    # The inner `(` of `$((` closes here. Arithmetic only if the outer one closes
+    # immediately after it.
+    close = _closers(text).get(j - 1, -1)
+    return close + 2 if close >= 0 and text.startswith(")", close + 1) else 0
+
+
+# The last text paired, and its pairs: a walk asks about ONE text at every offset.
+# Kept by identity, because a cache keyed on the text would compare the whole of it
+# at each question.
+_PAIRED = [None, {}]
+
+
+def _closers(text):
+    """{offset of each `(`: offset of the `)` that closes it}, in one pass. A scan
+    from each opener costs the square of the text on a run of openers that nothing
+    closes, and a hook that runs out of time lets the call through."""
+    if _PAIRED[0] is text:
+        return _PAIRED[1]
+    out = {}
+    waiting = []
+    for m in _PAREN.finditer(text):
+        if m.group(0) == "(":
+            waiting.append(m.start())
+        elif waiting:
+            out[waiting.pop()] = m.start()
+    _PAIRED[:] = text, out
+    return out
