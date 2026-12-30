@@ -73,7 +73,7 @@
 mod support;
 
 use std::path::Path;
-use std::time::{Duration, Instant};
+use std::time::Duration;
 
 use keyless::State;
 use keyless::store::keychain::KeychainStore;
@@ -121,7 +121,6 @@ fn a_keychain_binary_that_never_answers_still_spawns_the_child() {
             )]);
 
             let argv = witness(&marker, "DECOY", 42);
-            let started = Instant::now();
             let (outcome, notes) = run_with(&registry, &["DECOY"], &argv, &[]);
 
             assert_eq!(
@@ -135,10 +134,11 @@ fn a_keychain_binary_that_never_answers_still_spawns_the_child() {
             );
             assert_eq!(outcome.state, State::Degraded);
             assert!(notes.contains("DEGRADED"), "no banner: {notes}");
+            // Only an expired deadline writes this. How long the run took also
+            // counts how long this machine needed to start the two children.
             assert!(
-                started.elapsed() < Duration::from_secs(20),
-                "the deadline was not enforced: {:?}",
-                started.elapsed()
+                notes.contains("no answer within 400 ms"),
+                "the deadline was not enforced: {notes}"
             );
         },
     );
@@ -164,8 +164,8 @@ fn a_keychain_binary_that_streams_forever_is_bounded_in_memory_not_just_in_time(
             // time are two different bounds, and only the second one is about memory.
             //
             // So the read is capped, and the giveaway that the cap is what is working
-            // is the deadline below: **60 seconds**, far longer than the 500 ms lookup
-            // deadline. If this test ever fails on time again, the cap is gone.
+            // is this case's own bound: **60 seconds**, far longer than the 500 ms
+            // lookup deadline. If this test ever fails on time again, the cap is gone.
             let dir = scratch("keychain-floods");
             let marker = dir.join("witness");
             let stub = hostile_security(
@@ -183,16 +183,14 @@ fn a_keychain_binary_that_streams_forever_is_bounded_in_memory_not_just_in_time(
             )]);
 
             let argv = witness(&marker, "DECOY", 7);
-            let started = Instant::now();
-            let (outcome, _) = run_with(&registry, &["DECOY"], &argv, &[]);
+            let (outcome, notes) = run_with(&registry, &["DECOY"], &argv, &[]);
 
             assert_eq!(witnessed(&marker), "<unset>");
             assert_eq!(outcome.exit_code, 7);
             assert_eq!(outcome.state, State::Degraded);
             assert!(
-                started.elapsed() < Duration::from_secs(30),
-                "the flood was not bounded: {:?}",
-                started.elapsed()
+                notes.contains("no answer within 500 ms"),
+                "the flood did not end at its deadline: {notes}"
             );
         },
     );

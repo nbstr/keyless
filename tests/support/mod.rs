@@ -41,6 +41,7 @@ pub mod terminal;
 pub mod always_errors;
 pub mod audit_rows;
 pub mod backend;
+pub mod binary;
 pub mod child_witness;
 pub mod client;
 pub mod generations;
@@ -61,6 +62,8 @@ pub mod daemon;
 
 #[allow(unused_imports)]
 pub use backend::Backend;
+#[allow(unused_imports)]
+pub use binary::{keyless_command, keyless_command_at};
 #[allow(unused_imports)]
 pub use child_witness::{
     echoes, run_with, run_with_tty, witness, witness_env, witnessed, witnessed_env,

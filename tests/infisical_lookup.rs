@@ -39,11 +39,9 @@
 mod support;
 
 use std::path::{Path, PathBuf};
-use std::process::{Command, Output};
+use std::process::Output;
 
-use support::{flat, install_executable, scratch};
-
-const BIN: &str = env!("CARGO_BIN_EXE_keyless");
+use support::{flat, install_executable, keyless_command, scratch};
 
 /// The declared name most cases use. Not credential-shaped, so the fixture can
 /// be read without anybody wondering whether it is real.
@@ -148,7 +146,7 @@ fn config_for(dir: &Path, vendor: &Path, name: &str) -> PathBuf {
 /// That export is the whole experiment: it is the value a non-hermetic probe
 /// reads back and reports as the store's.
 fn keyless(config: &Path, args: &[&str]) -> Output {
-    let mut command = Command::new(BIN);
+    let mut command = keyless_command();
     command
         .arg("--config")
         .arg(config)
@@ -302,7 +300,7 @@ fn a_run_is_refused_rather_than_injecting_the_callers_own_environment() {
 /// `PATH`, with a marker appended, and the store's own answer if there is one.
 fn keyless_with_marked_path(config: &Path, args: &[&str]) -> Output {
     let inherited = std::env::var("PATH").expect("the test runner has a PATH");
-    let mut command = Command::new(BIN);
+    let mut command = keyless_command();
     command
         .arg("--config")
         .arg(config)
@@ -371,7 +369,7 @@ fn a_forwarded_name_this_machine_does_not_set_is_an_ordinary_secret() {
     let dir = scratch("infisical-lookup-forwarded-unset");
     let vendor = vendor_holding(&dir, "HTTPS_PROXY", FROM_THE_STORE);
     let config = config_for(&dir, &vendor, "HTTPS_PROXY");
-    let output = Command::new(BIN)
+    let output = keyless_command()
         .arg("--config")
         .arg(&config)
         .arg("--no-audit")

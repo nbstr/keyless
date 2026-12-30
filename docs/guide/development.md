@@ -50,28 +50,35 @@ grows with use — the one-per-clone cache had reached 15 GB.
 reporting every gate shares — both are sourced by the scripts above, never run
 on their own.
 
-There is no CI. There was, and it was red for twelve days on two faults that had
-nothing to do with the code, which is worse than none: a check nobody reads is a
-check nobody reads. Every assertion it made lives in the scripts above, with
-three exceptions that a Mac physically cannot perform — `keylessd` refusing on
-Linux, the four-XNU-symbol surface, and the hook pack under a second interpreter.
-Those are in `scripts/linux-gates.sh`, which refuses to run anywhere else rather
-than skipping, because a skip and a pass look identical once the run is over.
+There is no CI, by decision: this repository runs no GitHub Actions and has no
+workflow files. Every check runs locally, from the scripts above, and the
+pre-commit hook is the only one of them that starts by itself. A pushed branch
+or a pull request is therefore checked by nothing on the remote, and a green one
+means that whoever pushed it ran the gate.
+
+`.github/` holds one file, `mutants-baseline.txt`, and GitHub does not read it.
+`scripts/mutants.sh` does: it diffs the survivors of a campaign against that
+file and fails on a difference in either direction. Nothing starts a campaign
+but a person, and `tests/mutants_guidance.rs` holds the file to naming the
+script as the way to regenerate it.
+
+Three checks cannot run on a Mac — `keylessd` refusing on Linux, the
+four-XNU-symbol surface, and the hook pack under a second interpreter. Those are
+in `scripts/linux-gates.sh`, which refuses to run anywhere else rather than
+skipping, because a skip and a pass look identical once the run is over.
 **Nothing runs them automatically.** Run them on a Linux box when
 `src/ipc/ffi.rs` changes and before a release.
 
 The underlying commands, if you want one on its own:
 
 ```console
-cargo test                              # 17 ignored (see below)
+cargo test                              # 15 ignored (see below)
 cargo clippy --all-targets -- -D warnings
 cargo fmt --check
 ```
 
-Of the 17 ignored, 15 are the entire live Proton Pass suite, which needs a
-real account, and two are the hook-parity tests that need `keyless hook`, which
-does not exist yet (ADR 0006); `the_parity_pass_is_not_left_pending` fails the
-day it does. `scripts/verify.sh` asserts `ignored == 17`, so that stays visible
+The 15 ignored are the entire live Proton Pass suite, which needs a real
+account. `scripts/verify.sh` asserts `ignored == 15`, so that stays visible
 rather than quietly drifting.
 
 Every step in those scripts asserts the SIZE of what it did, not just its exit

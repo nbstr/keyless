@@ -1,9 +1,10 @@
 #![allow(dead_code)]
 
 use std::path::Path;
-use std::process::{Command, Output};
+use std::process::Output;
 
 use crate::support::keychain::{Stub, keychain_stub_config};
+use crate::support::keyless_command;
 
 pub const BIN: &str = env!("CARGO_BIN_EXE_keyless");
 
@@ -17,7 +18,7 @@ pub fn config_with_stub(dir: &Path, behaviour: &Stub) -> std::path::PathBuf {
 }
 
 pub fn keyless(args: &[&str]) -> Output {
-    Command::new(BIN)
+    keyless_command()
         .args(args)
         .output()
         .expect("the binary must run")
@@ -33,7 +34,7 @@ pub fn stderr_of(output: &Output) -> String {
 
 /// Run the binary with extra environment, and with stdout captured (never a tty).
 pub fn keyless_env(env: &[(&str, &str)], args: &[&str]) -> Output {
-    let mut command = Command::new(BIN);
+    let mut command = keyless_command();
     for (key, value) in env {
         command.env(key, value);
     }

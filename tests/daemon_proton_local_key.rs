@@ -278,7 +278,7 @@ fn a_retirement_logout_under_env_carries_the_key_it_needs_to_end_the_session() {
     );
     // `3_000` (grace 9s) with `login_after_minutes: 0`: a renewal every tick,
     // so a superseded generation clears the grace inside a run short enough
-    // for CI.
+    // for the gate.
     let config = daemon_config_with_generations_loop_env(&dir, &vendor, 0, 1, 3_000);
     let running = start_daemon(&config, policy_allowing_self());
 

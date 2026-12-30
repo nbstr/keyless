@@ -48,7 +48,7 @@
 
 use std::io::Cursor;
 use std::path::PathBuf;
-use std::process::{Command, Output};
+use std::process::Output;
 
 use keyless::cmd::init::{InitRequest, init};
 use keyless::cmd::status::Style;
@@ -56,10 +56,9 @@ use keyless::config::Config;
 use keyless::paths::Paths;
 
 use crate::support::{
-    Backend, Stub, scratch, stub_infisical, stub_op, stub_pass_cli_discovery, stub_security,
+    Backend, Stub, keyless_command_at, scratch, stub_infisical, stub_op, stub_pass_cli_discovery,
+    stub_security,
 };
-
-pub const BIN: &str = env!("CARGO_BIN_EXE_keyless");
 
 /// One vault, which is all a `vault list` health probe has to come back with.
 pub const ONE_VAULT: &str = r#"{"vaults":[{"name":"personal","id":"V1"}]}"#;
@@ -277,20 +276,19 @@ impl Guarded {
     /// Where BOTH `init` and the installer resolve the settings file to.
     ///
     /// `init` builds it from `HOME`; `hooks/install.py` expands `~`. They agree
-    /// only because nothing here sets `KEYLESS_CLAUDE_DIR`, and that agreement
-    /// is what makes the second run's `proven` mean anything.
+    /// only because [`keyless_command_at`] removes `KEYLESS_CLAUDE_DIR` and
+    /// `CLAUDE_CONFIG_DIR`, and that agreement is what makes the second run's `proven` mean anything.
     pub fn settings(&self) -> PathBuf {
         self.home().join(".claude").join("settings.json")
     }
 
     pub fn run(&self, args: &[&str]) -> Output {
-        Command::new(BIN)
+        keyless_command_at(&self.home())
             .args(args)
             .arg("--config")
             .arg(self.root.join("config.json"))
             .arg("--audit")
             .arg(self.root.join("audit.jsonl"))
-            .env("HOME", self.home())
             .env("XDG_CONFIG_HOME", self.root.join("xdg-config"))
             .env("XDG_STATE_HOME", self.root.join("xdg-state"))
             // The pack is found from the source tree rather than from wherever
