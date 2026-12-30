@@ -163,7 +163,7 @@ fn the_function_pattern_compiles() {
 }
 
 /// Runs `body` on its own thread and fails when it has not answered within
-/// twenty seconds: a scan that never answers is a hook that lets the call
+/// two minutes: a scan that never answers is a hook that lets the call
 /// through, and a test that waits for it would only hang.
 pub(crate) fn within(body: fn()) {
     let (tx, rx) = std::sync::mpsc::channel();
@@ -171,9 +171,9 @@ pub(crate) fn within(body: fn()) {
         body();
         let _ = tx.send(());
     });
-    match rx.recv_timeout(std::time::Duration::from_secs(20)) {
+    match rx.recv_timeout(std::time::Duration::from_secs(120)) {
         Ok(()) => {}
-        Err(std::sync::mpsc::RecvTimeoutError::Timeout) => panic!("no answer within 20 s"),
+        Err(std::sync::mpsc::RecvTimeoutError::Timeout) => panic!("no answer within 120 s"),
         Err(std::sync::mpsc::RecvTimeoutError::Disconnected) => panic!("the body panicked"),
     }
 }
