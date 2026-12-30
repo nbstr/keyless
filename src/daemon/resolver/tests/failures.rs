@@ -80,7 +80,7 @@ fn an_ambiguous_name_says_which_config_file_can_settle_it() {
     let registry = Registry::new(vec![
         Box::new(Counting {
             calls: Arc::new(AtomicU64::new(0)),
-            delay: Duration::ZERO,
+            gate: Arc::default(),
             value: Some("decoy-one"),
         }),
         Box::new(Named("other")),

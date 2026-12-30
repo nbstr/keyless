@@ -12,15 +12,17 @@ use keyless::store::{self, Invocation};
 use daemon_proton_support::generations::{
     until_a_generation_is_published, until_current_moves_past,
 };
-use daemon_proton_support::session_fault::{SESSION_FAULT_SENTENCE, info_call_count};
+use daemon_proton_support::session_fault::{
+    SESSION_FAULT_SENTENCE, info_call_count, until_the_session_has_been_probed,
+};
 use daemon_proton_support::session_verbs::{
     LogoutAnswer, daemon_config_with_generations_loop, stub_with_session_verbs,
 };
 use daemon_proton_support::warm_cache::{
-    FRESHNESS_SECONDS, PAST_FRESHNESS, STALE_SECONDS, value_from,
+    FRESHNESS_SECONDS, PAST_FRESHNESS, STALE_SECONDS, until_the_vendor_has_been_asked, value_from,
 };
 use daemon_proton_support::{DECLARED, ITEM, LISTING, VAULT, session_dir};
-use support::backend::{Backend, NextCall, set_next_call, vendor_call_count};
+use support::backend::{Backend, NextCall, set_next_call};
 use support::client::client_config;
 use support::daemon::{policy_allowing_self, start_daemon};
 use support::generations::current_generation;
@@ -120,26 +122,21 @@ fn a_burst_of_failing_names_costs_one_probe_not_one_per_name() {
         "the second name's value did not survive the burst"
     );
 
-    // Pin that BOTH reads actually reached the vendor and failed there,
-    // before the probe count is read. Without this the case is green in a run
-    // where one name's refresh is still queued or is answered inside
-    // `REFRESH_GRACE` from the older value: one vendor failure, one probe,
-    // and a passing count over a burst that never happened. The value
-    // assertions above cannot close that hole — they read the same `held_N`
-    // whether or not that name's refresh ever ran.
-    assert!(
-        vendor_call_count(&dir) >= 4,
-        "the two warm-up reads and the two failing ones did not all reach the vendor, so \
-         the probe count below is not measuring a burst: {}",
-        vendor_call_count(&dir)
-    );
+    // BOTH reads have to reach the vendor and fail there, or the probe count
+    // below is not measuring a burst. Waited for rather than read off now: a
+    // reader is handed the older value after a second whether or not a worker
+    // has got as far as its refresh.
+    until_the_vendor_has_been_asked(&dir, 4);
+    until_the_session_has_been_probed(&dir);
+    // Stopping the daemon waits for both refreshes to end, and with them any
+    // second probe.
+    drop(running);
     assert_eq!(
         info_call_count(&dir),
         1,
         "two names failing over one session cost more than one probe"
     );
 
-    drop(running);
     let _ = std::fs::remove_dir_all(&dir);
 }
 
