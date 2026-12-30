@@ -1,4 +1,4 @@
-//! What keyless will actually SERVE a name, read the way `keyless ls` reads
+//! What keyless will actually SERVE a name, read the way `keyless items` reads
 //! it.
 //!
 //! The port of `hooks/keyless_hooks/served.py`. A remedy that says
@@ -7,7 +7,7 @@
 //! because a daemon in play did not answer in time — unknown, which is never
 //! reported as "not servable".
 //!
-//! Two sources, the same two `keyless ls` reads: this machine's config's
+//! Two sources, the same two `keyless items` reads: this machine's config's
 //! `secrets` map, and, where `stores.daemon.enabled` is truthy, what
 //! `keylessd` answers to `Op::Names` over the crate's own client
 //! ([`crate::ipc::client`]). The guard's deadline is [`GUARD_DEADLINE`] for

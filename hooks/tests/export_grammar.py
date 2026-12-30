@@ -21,14 +21,15 @@ the answer Python gave (`{"text": t, "calls": [[fn, other args, answer], ...]}`)
                      included.
   generated.jsonl    `grammar_generated`'s strings from a fixed seed, each put
                      through every grammar function with the default lists.
-  lookarounds.jsonl  the five lookaround regexes ADR 0006 has rewritten for the
+  lookarounds.jsonl  the lookaround regexes ADR 0006 has rewritten for the
                      `regex` crate, run by Python's `re` on every input they
                      see in the two corpora above and on strings drawn from
                      each pattern's own alphabet, one call per line.
 
 plus `lists.json`, the default lists a call names as `{"default": <name>}`
-rather than spelling, and `chars.json`, every code point Python's `isspace` and
-`re`'s `\\d` accept.
+rather than spelling; `chars.json`, every code point Python's `isspace` and
+`isdigit` and `re`'s `\\d` accept; and `wrappers.json`, the wrapper option
+grammar the head walk reads, row for row.
 
 A call is self-contained and needs no file: the grammar reads nothing but its
 arguments. The temporary directory the battery runs in is this run's own, its
@@ -284,7 +285,8 @@ def matrix(text):
         "statements", "words", "unquote", "tokens", "is_wrapper", "walk_head",
         "head_of", "head_or_wrapper", "candidate_operands",
         "flatten_substitutions", "substitution_spans", "first_positional",
-        "delegated_head", "rest_after_head", "expand_local_assignments",
+        "delegated_head", "delegated_heads", "head_readings", "option_values",
+        "wrapper_command_strings", "rest_after_head", "expand_local_assignments",
         "shell_globs", "local_shell_payloads", "executed_view", "literal_bindings",
         "received")]
     calls += [
@@ -328,13 +330,24 @@ def matrix(text):
     return calls
 
 
-# ── the five rewritten lookarounds, as Python's `re` runs them ─────────────
+# ── the rewritten lookarounds, as Python's `re` runs them ─────────────────
 
 _KEYWORDS = sorted(["do", "then", "else", "elif", "while", "until", "if"])
 _CUT = re.compile(r"(?:^|[\s;&|(){}\n])(%s)(?=[\s\n])" % "|".join(_KEYWORDS))
 _BAIL = re.compile(
     r"(?:^|[\s;&|])(?:for|select|case|while|until|if|function|do|done|fi|esac)(?=[\s;&|]|$)")
 _DQUOTE = re.compile(r'(?<!\\)"')
+_HEREDOC_OPEN = None
+
+
+def _heredoc_open():
+    global _HEREDOC_OPEN
+    if _HEREDOC_OPEN is None:
+        from keyless_hooks.heredoc_lex import HEREDOC_OPEN
+        _HEREDOC_OPEN = HEREDOC_OPEN
+    return _HEREDOC_OPEN
+
+
 _VAR = re.compile(r"\$\{([A-Za-z_][A-Za-z0-9_]*)\}|\$([A-Za-z_][A-Za-z0-9_]*)(?![A-Za-z0-9_])")
 
 
@@ -355,6 +368,9 @@ def lookaround(probe, args):
                 for m in _VAR.finditer(args[0])]
     if probe == "unescaped_dquote":
         return bool(_DQUOTE.search(args[0]))
+    if probe == "heredoc_open":
+        return [[m.start(), m.end(), m.group(1), m.group(2)]
+                for m in _heredoc_open().finditer(args[0])]
     raise ValueError(probe)
 
 
@@ -368,6 +384,8 @@ _ALPHABETS = {
     "name_occurrences": ("P", "PA", "x", "_", "1", "$", "{", "}", "=", " ", ".", "é"),
     "var_refs": ("$", "{", "}", "P", "Q", "_", "9", "x", " ", ".", "/", "-", ":", "é"),
     "unescaped_dquote": ("\"", "\\", "a", " ", "\n", "'", "é"),
+    "heredoc_open": ("<", "<<", "<<<", "<<-", "-", " ", "\t", "'", "\"", "E", "OF", "_",
+                     "1", "x", "é", "\n"),
 }
 
 
@@ -386,6 +404,8 @@ def lookaround_inputs(calls):
             inputs["var_refs"].add((args[0],))
         elif fn == "received" and isinstance(args[0], str) and len(args[0]) >= 2:
             inputs["unescaped_dquote"].add((args[0][1:-1],))
+        elif fn == "heredocs" and "<<" in args[0]:
+            inputs["heredoc_open"].add((args[0],))
     rng = random.Random(SEED)
     for probe, alphabet in _ALPHABETS.items():
         for _ in range(4000):
@@ -487,15 +507,29 @@ def build(trace):
         for probe, inputs in probes.items() for args in inputs
         if _encodable(list(args))))
     files["chars.json"] = [json.dumps(_char_classes(), sort_keys=True) + "\n"]
+    files["wrappers.json"] = [json.dumps(_wrapper_table(), sort_keys=True, indent=1) + "\n"]
     return files, counts
 
 
+def _wrapper_table():
+    """`wrappers.GRAMMAR`, every field of every row, which the Rust table in
+    `src/hook/shell/wrapper_table.rs` is held to."""
+    from keyless_hooks.wrappers import GRAMMAR
+    return {name: {"short": g.short, "long": g.long, "positionals": g.positionals,
+                   "shape": g.shape, "strings_after": g.strings_after,
+                   "drops_positional": g.drops_positional,
+                   "numeric_option": g.numeric_option,
+                   "args_are_string": g.args_are_string}
+            for name, g in GRAMMAR.items()}
+
+
 def _char_classes():
-    """Every code point Python's `str.isspace()` and `re`'s `\\d` accept, which
-    the Rust side spells differently and is held to here."""
+    """Every code point Python's `str.isspace()`, `str.isdigit()` and `re`'s
+    `\\d` accept, which the Rust side spells differently and is held to here."""
     digit = re.compile(r"\d")
     return {
         "isspace": [cp for cp in range(0x110000) if chr(cp).isspace()],
+        "isdigit": [cp for cp in range(0x110000) if chr(cp).isdigit()],
         "re_digit": [cp for cp in range(0x110000) if digit.match(chr(cp))],
     }
 

@@ -56,3 +56,20 @@ fn unquote_removes_one_matching_pair() {
     assert!(is_wholly_quoted("'a'b'"));
     assert!(!is_wholly_quoted("a'"));
 }
+
+#[test]
+fn an_ansi_c_string_closes_at_its_first_unescaped_quote() {
+    // `$'\''` is one quote character: the verb after it is a command.
+    let cmd = "echo $'\\''; op read x; echo ''";
+    assert_eq!(strip_quoted(cmd), "echo $'  '; op read x; echo ''");
+    assert_eq!(strip_quoted("$'a b"), "$'   ");
+}
+
+#[test]
+fn an_ansi_c_string_is_one_word_through_its_escaped_quote() {
+    assert_eq!(
+        raw_words("echo $'a\\' b' c"),
+        vec!["echo", "$'a\\' b'", "c"]
+    );
+    assert_eq!(raw_words("x$'\\''y z"), vec!["x$'\\''y", "z"]);
+}

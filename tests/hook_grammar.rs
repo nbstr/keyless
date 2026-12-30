@@ -35,9 +35,10 @@ use std::collections::BTreeSet;
 use support::differences;
 
 use keyless::hook::shell::lookarounds::{
-    has_bail_keyword, has_unescaped_dquote, keyword_cuts, name_occurrences, var_ref_spans,
+    has_bail_keyword, has_unescaped_dquote, heredoc_opens, keyword_cuts, name_occurrences,
+    var_ref_spans,
 };
-use keyless::hook::shell::patterns::SPACE;
+use keyless::hook::shell::patterns::{SPACE, py_isdigit};
 use keyless::hook::shell::text::py_space;
 use serde_json::{Value, json};
 use support::units::{byte_of, char_of};
@@ -70,6 +71,10 @@ const FUNCTIONS: &[&str] = &[
     "first_positional",
     "positional_span",
     "delegated_head",
+    "delegated_heads",
+    "head_readings",
+    "option_values",
+    "wrapper_command_strings",
     "rest_after_head",
     "expand_local_assignments",
     "runs_local_shell_code",
@@ -208,6 +213,19 @@ fn every_rewritten_lookaround_agrees_with_pythons_re() {
                     .collect::<Vec<_>>(),
             ),
             "unescaped_dquote" => json!(has_unescaped_dquote(text)),
+            "heredoc_open" => Value::from(
+                heredoc_opens(text)
+                    .into_iter()
+                    .map(|m| {
+                        json!([
+                            char_of(text, m.start).unwrap(),
+                            char_of(text, m.end).unwrap(),
+                            m.quote.map(String::from).unwrap_or_default(),
+                            m.tag
+                        ])
+                    })
+                    .collect::<Vec<_>>(),
+            ),
             other => panic!("GRAMMAR CORPUS CORRUPT: no probe {other}"),
         };
         *seen.entry(probe.to_owned()).or_default() += 1;
@@ -231,6 +249,7 @@ fn every_rewritten_lookaround_agrees_with_pythons_re() {
         "name_occurrences",
         "var_refs",
         "unescaped_dquote",
+        "heredoc_open",
     ] {
         let n = seen.get(probe).copied().unwrap_or(0);
         assert!(n >= 3_000, "{probe} was run on {n} inputs, under 3000");
@@ -238,8 +257,8 @@ fn every_rewritten_lookaround_agrees_with_pythons_re() {
 }
 
 /// `py_space` and the `[\s\x1C-\x1F]` class are Python's `isspace` exactly,
-/// `regex`'s `\d` is Python's `\d`, and every `\d` character is `char::is_numeric`,
-/// over every code point.
+/// `py_isdigit` is Python's `isdigit`, `regex`'s `\d` is Python's `\d`, and every
+/// `\d` character is `char::is_numeric`, over every code point.
 #[test]
 fn whitespace_and_digits_are_pythons_over_every_code_point() {
     let v: Value = serde_json::from_str(&support::read("chars.json")).expect("chars.json parses");
@@ -252,6 +271,7 @@ fn whitespace_and_digits_are_pythons_over_every_code_point() {
     };
     let python_space = of("isspace");
     let python_digit = of("re_digit");
+    let python_isdigit = of("isdigit");
     let space_re = regex::Regex::new(&format!("^[{SPACE}]$")).unwrap();
     let digit_re = regex::Regex::new(r"^\d$").unwrap();
     let mut buf = [0u8; 4];
@@ -275,6 +295,11 @@ fn whitespace_and_digits_are_pythons_over_every_code_point() {
             python_digit.contains(&cp),
             "\\d U+{cp:04X}"
         );
+        assert_eq!(
+            py_isdigit(c),
+            python_isdigit.contains(&cp),
+            "isdigit U+{cp:04X}"
+        );
         // `is_wrapper_arg` skips its pattern unless the first character is
         // numeric, which is exact only if every `\d` character is.
         if python_digit.contains(&cp) {
@@ -282,6 +307,22 @@ fn whitespace_and_digits_are_pythons_over_every_code_point() {
         }
     }
     assert!(python_space.contains(&0x1c) && python_digit.len() > 600);
+    assert!(python_isdigit.len() > python_digit.len());
+}
+
+/// The wrapper grammar the head walk reads is Python's `wrappers.GRAMMAR`, row
+/// for row and field for field: a row the harness never exercised still
+/// cannot drift.
+#[test]
+fn the_wrapper_grammar_is_pythons_row_for_row() {
+    let python: Value =
+        serde_json::from_str(&support::read("wrappers.json")).expect("wrappers.json parses");
+    let mismatches = support::wrappers::compare(&python);
+    assert!(
+        mismatches.is_empty(),
+        "the Rust wrapper table differs from Python's:\n{}",
+        mismatches.join("\n")
+    );
 }
 
 /// The two unit conversions are each other's inverse on every boundary, so the

@@ -55,21 +55,38 @@ fn an_escaped_double_quote_is_not_unescaped() {
     assert!(!has_unescaped_dquote("ab"));
 }
 
+fn opens(text: &str) -> Vec<(String, Option<char>)> {
+    heredoc_opens(text)
+        .into_iter()
+        .map(|m| (m.tag.to_owned(), m.quote))
+        .collect()
+}
+
 #[test]
 fn a_heredoc_delimiter_closes_with_the_quote_it_opened_with() {
-    assert_eq!(heredoc_opens("cat <<'EOF'"), vec![("EOF".to_owned(), true)]);
+    assert_eq!(opens("cat <<'EOF'"), vec![("EOF".to_owned(), Some('\''))]);
+    assert_eq!(opens("cat <<-\"X\" y"), vec![("X".to_owned(), Some('"'))]);
+    assert_eq!(opens("cat <<\"EOF'"), Vec::new());
+    assert_eq!(opens("cat <<EO\"F\""), vec![("EO".to_owned(), None)]);
     assert_eq!(
-        heredoc_opens("cat <<-\"X\" y"),
-        vec![("X".to_owned(), true)]
-    );
-    assert_eq!(heredoc_opens("cat <<\"EOF'"), Vec::new());
-    assert_eq!(
-        heredoc_opens("cat <<EO\"F\""),
-        vec![("EO".to_owned(), false)]
-    );
-    assert_eq!(
-        heredoc_opens("cat <<\"A' <<B"),
-        vec![("B".to_owned(), false)],
+        opens("cat <<\"A' <<B"),
+        vec![("B".to_owned(), None)],
         "a start that does not close is skipped, and the scan goes on"
     );
+}
+
+#[test]
+fn a_here_string_is_never_a_heredoc_opener() {
+    assert_eq!(opens("cat <<<EOF"), Vec::new());
+    assert_eq!(opens("cat <<< 'EOF'"), Vec::new());
+    assert!(heredoc_open_at("x<<<EOF", 2).is_none(), "a `<` before it");
+    assert!(heredoc_open_at("x<<<EOF", 1).is_none(), "a `<` after it");
+}
+
+#[test]
+fn only_a_space_or_a_tab_may_stand_before_the_delimiter() {
+    assert_eq!(opens("cat <<-\t EOF"), vec![("EOF".to_owned(), None)]);
+    assert_eq!(opens("cat <<\nEOF"), Vec::new());
+    let m = heredoc_open_at("a <<'T' b", 2).unwrap();
+    assert_eq!((m.start, m.end), (2, 7));
 }

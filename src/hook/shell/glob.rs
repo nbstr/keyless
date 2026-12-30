@@ -16,8 +16,9 @@
 //!       Upgrade trigger: a transcript scan finds credential content printed by
 //!       such a call, or a program on this list is found to be missing.
 
+use super::dollar_quotes::quoted_text;
 use super::head::{head_of, rest_after_head};
-use super::quoting::{is_wholly_quoted, tokens, unquote, words};
+use super::quoting::{tokens, unquote, words};
 use super::statement::statements;
 use super::text::{Chars, py_strip, sub};
 
@@ -129,12 +130,21 @@ pub fn keeps_glob(word: &str, heads: &[&str]) -> bool {
         .any(|h| !h.is_empty() && SELF_GLOBBING.contains(h))
 }
 
+/// Python's `quoted_text(word) or unquote(word)`: the text of a word that is
+/// one quoted string, else the word with one pair of enclosing quotes removed.
+pub fn text_or_unquoted(word: &str) -> String {
+    quoted_text(word)
+        .filter(|t| !t.is_empty())
+        .unwrap_or_else(|| unquote(word).to_owned())
+}
+
 /// The code a LOCAL shell is handed, as command text to scan on its own,
 /// nested shells followed to `depth` levels.
 ///
-/// `bash -c '<code>'` contributes `<code>`: every wholly quoted word. `eval
-/// <words>` contributes its words with one level of quoting removed, which is
-/// what `eval` does before it runs them: `eval 'cat .e*'` runs `cat .e*`.
+/// `bash -c '<code>'` contributes `<code>`: every word that is one quoted
+/// string, `$'…'` decoded. `eval <words>` contributes its words with one level
+/// of quoting removed, which is what `eval` does before it runs them: `eval
+/// 'cat .e*'` runs `cat .e*`.
 pub fn local_shell_payloads(cmd: &str, depth: usize) -> Vec<String> {
     let mut out = Vec::new();
     if cmd.is_empty() || depth == 0 {
@@ -146,7 +156,12 @@ pub fn local_shell_payloads(cmd: &str, depth: usize) -> Vec<String> {
             continue;
         }
         let found: Vec<String> = if head == "eval" {
-            let inner = tokens(rest_after_head(stmt)).join(" ");
+            let rest = rest_after_head(stmt);
+            let inner = words(rest)
+                .into_iter()
+                .map(|(a, b)| text_or_unquoted(sub(rest, a, b)))
+                .collect::<Vec<_>>()
+                .join(" ");
             if py_strip(&inner).is_empty() {
                 Vec::new()
             } else {
@@ -155,11 +170,8 @@ pub fn local_shell_payloads(cmd: &str, depth: usize) -> Vec<String> {
         } else {
             words(stmt)
                 .into_iter()
-                .map(|(a, b)| sub(stmt, a, b))
-                .filter(|tok| is_wholly_quoted(tok))
-                .map(unquote)
+                .filter_map(|(a, b)| quoted_text(sub(stmt, a, b)))
                 .filter(|inner| !py_strip(inner).is_empty())
-                .map(str::to_owned)
                 .collect()
         };
         for inner in found {
