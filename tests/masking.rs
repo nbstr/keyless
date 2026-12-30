@@ -245,9 +245,9 @@ fn known_limit_compression_cannot_be_caught() {
     // A missing tool is a broken environment, not a pass. This used to be
     // `Err(_) => return`, which made the whole test evaporate into a green tick
     // wherever `gzip` was absent — the one shape that is indistinguishable, from
-    // the outside, from a limit that was actually demonstrated. Both CI runners
-    // for this project (`ubuntu-latest`, `macos-latest`) ship `/usr/bin/gzip`,
-    // so its absence is a fact worth failing on rather than skipping past.
+    // the outside, from a limit that was actually demonstrated. macOS and
+    // Ubuntu both ship `/usr/bin/gzip`, so its absence is a fact worth failing
+    // on rather than skipping past.
     let mut gzip = Command::new("/usr/bin/gzip")
         .arg("-c")
         .stdin(Stdio::piped())

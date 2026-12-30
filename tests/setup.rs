@@ -70,9 +70,7 @@ mod support;
 use std::path::{Path, PathBuf};
 use std::process::{Command, Output};
 
-use support::{flat, scratch, terminal};
-
-const BIN: &str = env!("CARGO_BIN_EXE_keyless");
+use support::{flat, keyless_command_at, scratch, terminal};
 
 /// A machine: a config, a receipt, an agent directory, and the guards' switch.
 struct Machine {
@@ -163,17 +161,13 @@ impl Machine {
     }
 
     fn command_with_path(&self, args: &[&str], first: Option<&Path>) -> Command {
-        let mut command = Command::new(BIN);
+        let mut command = keyless_command_at(&self.home());
         command
             .args(args)
             .arg("--config")
             .arg(self.config())
             .arg("--audit")
             .arg(self.root.join("audit.jsonl"))
-            // What confines the paths NO flag names: `init` resolves the
-            // settings file from `HOME` alone, and `doctor` resolves the agent
-            // directory from it whenever `--claude-dir` is absent.
-            .env("HOME", self.home())
             // The guards' switch is resolved from XDG like everything else, so
             // this is what keeps `disable` out of the real one.
             .env("XDG_CONFIG_HOME", self.root.join("xdg-config"))

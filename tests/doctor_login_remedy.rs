@@ -5,9 +5,8 @@ mod support;
 
 use std::os::unix::fs::PermissionsExt;
 use std::path::Path;
-use std::process::Command;
 
-use support::scratch;
+use support::{keyless_command_at, scratch};
 
 const ASKS: &str = "nx auth.require proton";
 const RAW: &str = "pass-cli login";
@@ -32,14 +31,13 @@ fn report(tag: &str, nx: Option<&[u8]>) -> String {
         },
     }});
     std::fs::write(&config, body.to_string()).expect("write the config");
-    let output = Command::new(env!("CARGO_BIN_EXE_keyless"))
+    let output = keyless_command_at(&dir)
         .arg("--config")
         .arg(&config)
         .arg("--audit")
         .arg(dir.join("audit.jsonl"))
         .arg("doctor")
         .env("PATH", &bin)
-        .env("HOME", &dir)
         .output()
         .expect("the binary must run");
     let _ = std::fs::remove_dir_all(&dir);

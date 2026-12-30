@@ -67,7 +67,7 @@
 
 // The daemon is macOS-only (`src/lib.rs`), so this whole file is. On any other
 // platform the crate below compiles to nothing and the binary reports 0 tests —
-// ABSENT rather than ignored, which is why CI's `ignored == 15` assertion is
+// ABSENT rather than ignored, which is why the gate's `ignored == 15` assertion is
 // unchanged and still means "the Proton live suite, and nothing else".
 #![cfg(any(target_os = "macos", keyless_force_xnu))]
 
@@ -615,7 +615,7 @@ fn the_two_test_peers_have_different_identities() {
 ///
 /// pid 1 is `launchd`, owned by root, and this test is not root. So it is a
 /// genuine cross-uid read, on any machine, without creating a user — which
-/// makes it the one part of the privilege boundary CI can actually check.
+/// makes it the one part of the privilege boundary the gate can actually check.
 #[test]
 fn the_attestation_primitives_read_across_a_uid_boundary() {
     let me = own_identity();

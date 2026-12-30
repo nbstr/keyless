@@ -29,8 +29,8 @@
 //! compiled on macOS only. Nothing in the crate stubs it: a caller that needs
 //! a kernel fact off macOS does not get a weaker fact, it fails to compile.
 //!
-//! CI defeats the gate with `--cfg keyless_force_xnu`, runs the link on Linux
-//! and requires it to fail on exactly those four names. That is what keeps the
+//! `scripts/linux-gates.sh` defeats the gate with `--cfg keyless_force_xnu`, runs
+//! the link on Linux and requires it to fail on exactly those four names. That is what keeps the
 //! porting table in `install/README.md` honest, and it is why the gate is
 //! written as `any(target_os = "macos", keyless_force_xnu)` rather than as a
 //! bare `target_os`.

@@ -1,13 +1,11 @@
 #![allow(dead_code)]
 
 use std::path::{Path, PathBuf};
-use std::process::{Command, Output};
+use std::process::Output;
 
 use crate::support::backend::Backend;
 use crate::support::proton::{Listing, stub_pass_cli_listing};
-use crate::support::{PROTON_DECOY, recorded, scratch};
-
-pub const BIN: &str = env!("CARGO_BIN_EXE_keyless");
+use crate::support::{PROTON_DECOY, keyless_command, recorded, scratch};
 
 /// One live item, so the name form resolves without a real vault.
 pub const ONE_LIVE_ITEM: &str = r#"{"items":[{"id":"ITEM1","share_id":"SHARE1",
@@ -49,7 +47,7 @@ impl Fixture {
 
     /// Run the real binary with this fixture's home, or with none at all.
     pub fn keyless(&self, config: &Path, home: Option<&Path>, args: &[&str]) -> Output {
-        let mut command = Command::new(BIN);
+        let mut command = keyless_command();
         command
             .arg("--config")
             .arg(config)
