@@ -7,6 +7,7 @@ pub mod compare;
 pub mod corpus;
 pub mod differences;
 pub mod engine;
+pub mod limits;
 pub mod workspace;
 
 use std::collections::BTreeMap;
@@ -26,6 +27,12 @@ pub struct Exercised {
     pub rows: usize,
     pub views: usize,
     pub per_source: BTreeMap<String, usize>,
+    /// The most CPU either engine spent on one case, against the budget.
+    pub heaviest_cpu: std::time::Duration,
+    /// The longest either engine took on the wall, against the backstop.
+    pub longest_wall: std::time::Duration,
+    /// Cases the harness ended, by what ended them, either engine.
+    pub ended: BTreeMap<&'static str, usize>,
 }
 
 /// The result of one pass.
@@ -85,6 +92,13 @@ pub fn pass(
         e.stdout += usize::from(l.stdout != Stdout::Empty);
         e.rows += usize::from(!l.rows.is_empty());
         e.views += usize::from(!l.views.is_empty());
+        for o in [&l, &r] {
+            e.heaviest_cpu = e.heaviest_cpu.max(o.cost.cpu);
+            e.longest_wall = e.longest_wall.max(o.cost.wall);
+            if let Some(reason) = o.cost.ended_by {
+                *e.ended.entry(reason).or_default() += 1;
+            }
+        }
         let found = compare(&l, &r);
         if !found.is_empty() {
             out.mismatches.insert(case.id.clone(), found);
