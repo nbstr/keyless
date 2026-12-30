@@ -10,7 +10,9 @@ use super::text::Chars;
 /// what the heredoc is fed to and where its output goes. `quoted` records
 /// whether the delimiter was quoted, which decides whether the shell expands
 /// the body before it lands. `spans` are the byte spans of the body's lines in
-/// the command, newlines excluded.
+/// the command, newlines excluded. `start` is the byte offset of its `<<`, and
+/// `nested` is true when that operator sits inside a quoted string, the script
+/// of `bash -c '…'`.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Heredoc {
     pub tag: String,
@@ -18,6 +20,8 @@ pub struct Heredoc {
     pub opener: String,
     pub body: String,
     pub spans: Vec<(usize, usize)>,
+    pub start: Option<usize>,
+    pub nested: bool,
 }
 
 /// Blank here-document bodies, preserving byte length.

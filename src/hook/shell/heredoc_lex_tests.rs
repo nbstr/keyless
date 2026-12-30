@@ -107,3 +107,18 @@ fn spans_are_bytes_and_bodies_keep_multibyte_text() {
     assert_eq!(docs[0].body, "ü");
     assert_eq!(docs[0].opener, "é <<A");
 }
+
+#[test]
+fn an_opener_closed_by_its_backtick_has_no_body() {
+    none("x=`cat <<EOF`\nzz rd\nEOF");
+    none("x=`cat <<EOF\\`y\\``\nzz");
+    none("x=`a \\`cat <<EOF\\`` \nzz\nEOF");
+}
+
+#[test]
+fn a_doc_knows_where_it_opened_and_whether_a_string_holds_it() {
+    let docs = heredocs("bash -c 'cat <<EOF\nhi\nEOF'");
+    assert_eq!((docs[0].start, docs[0].nested), (Some(13), true));
+    let docs = heredocs("cat <<EOF\nhi\nEOF");
+    assert_eq!((docs[0].start, docs[0].nested), (Some(4), false));
+}

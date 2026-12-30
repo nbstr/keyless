@@ -72,23 +72,29 @@ pub fn option_values(stmt: &str) -> BTreeSet<usize> {
 }
 
 /// The command lines a statement hands a wrapper as a STRING: `script -c`,
-/// `su -c`, `runuser -c`, `flock -c`, `env -S`, and `watch`'s joined words.
+/// `su -c`, `runuser -c`, `flock -c`, `env -S`, and `watch`'s joined words. Of
+/// nested `watch`es the outermost joins the rest, and its string holds them.
 pub fn wrapper_command_strings(stmt: &str) -> Vec<String> {
     if py_strip(stmt).is_empty() {
         return Vec::new();
     }
-    head_walk(stmt)
-        .strings
-        .into_iter()
-        .map(|s| {
-            let text = sub(stmt, s.start, s.end);
-            if s.joined {
-                tokens(text).join(" ")
-            } else {
-                unquote(text).to_owned()
-            }
-        })
-        .collect()
+    let mut strings = head_walk(stmt).strings;
+    strings.sort_by_key(|s| (s.start, s.end, s.joined));
+    let mut whole = false;
+    let mut out = Vec::new();
+    for s in strings {
+        if s.joined && whole {
+            continue;
+        }
+        whole = whole || s.joined;
+        let text = sub(stmt, s.start, s.end);
+        out.push(if s.joined {
+            tokens(text).join(" ")
+        } else {
+            unquote(text).to_owned()
+        });
+    }
+    out
 }
 
 /// The command name a statement actually invokes, or "" when undecidable.

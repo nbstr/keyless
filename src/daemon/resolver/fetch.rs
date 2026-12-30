@@ -76,14 +76,16 @@ impl Resolver {
                         name.to_owned(),
                         Cached {
                             outcome: fetched.outcome.clone(),
-                            at: Instant::now(),
+                            at: self.clock.now(),
                         },
                     );
                 }
                 // The store could not answer. The entry stands, and the floor
                 // stops the next reader asking again immediately.
                 _ if fetched.is_silent() => {
-                    shared.silent_since.insert(name.to_owned(), Instant::now());
+                    shared
+                        .silent_since
+                        .insert(name.to_owned(), self.clock.now());
                 }
                 // The store answered about this name and had nothing, or
                 // refused. Whatever is held is disowned by the only party that

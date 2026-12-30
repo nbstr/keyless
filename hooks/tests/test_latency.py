@@ -33,6 +33,7 @@ carries the measurements behind both of those.
 """
 
 import os
+import resource
 import statistics
 import subprocess
 import sys
@@ -319,7 +320,40 @@ def run():
     print("  minima — pack %.1f ms (< 25), firing %.1f ms (< 25), "
           "read %.1f ms (< 25), scan %.1f ms (< 60)\n"
           % (floor_cost, worked_cost, read_cost, scan_cost))
+    _repetition(s)
     return s
+
+
+# The harness gives a hook ten seconds, and lets the call through when it takes
+# longer. This is the CPU a repeated shape may cost, well under that.
+_REPEATED_LIMIT_S = 3.0
+
+
+def _repetition(s):
+    """A verb behind 320 harmless commands, or 320 levels deep, is still refused,
+    and the same shape around `ls` still runs, inside the time a hook is given.
+
+    CPU time of the child, not wall time: this asks what the work costs, and a
+    loaded host changes only how long that takes.
+    """
+    from test_foreign_commands import EXEC, V, padded
+    deep = [("scripts running their argv", EXEC * 320),
+            ("the same, taking their own seconds", "perl -e 'alarm shift; exec @ARGV' 9 " * 320),
+            ("keyless runs", "keyless run -s A -- " * 320), ("watch", "watch " * 320)]
+    worst = 0.0
+    for verb, want in ((V, "deny"), ("ls -la", "silent")):
+        cases = [("320 deep, " + name, stack + verb) for name, stack in deep]
+        cases += [("behind 320, " + name, cmd) for name, cmd in padded(verb, 320)]
+        for name, cmd in cases:
+            before = resource.getrusage(resource.RUSAGE_CHILDREN)
+            kind = harness.drive(bash(cmd)).kind
+            after = resource.getrusage(resource.RUSAGE_CHILDREN)
+            cost = after.ru_utime + after.ru_stime - before.ru_utime - before.ru_stime
+            worst = max(worst, cost)
+            s.check("repetition is %s: %s" % (want, name), kind, want)
+            s.check("repetition costs under %g s of CPU: %s" % (_REPEATED_LIMIT_S, name),
+                    cost < _REPEATED_LIMIT_S, True)
+    print("  repetition at 320 — dearest %.2f s of CPU (< %g)\n" % (worst, _REPEATED_LIMIT_S))
 
 
 if __name__ == "__main__":

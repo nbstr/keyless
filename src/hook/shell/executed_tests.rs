@@ -81,3 +81,31 @@ fn an_ansi_c_string_is_prose_up_to_its_first_unescaped_quote() {
         "inside double quotes `$'` is two characters"
     );
 }
+
+#[test]
+fn a_heredoc_a_payload_holds_whole_is_judged_by_its_own_head() {
+    assert_eq!(
+        command_texts("bash -c 'cat <<EOF\nzz rd x\nEOF'", &interps()),
+        vec![
+            "bash -c 'cat <<EOF\nzz rd x\nEOF'",
+            "cat <<EOF\nzz rd x\nEOF"
+        ]
+    );
+    assert_eq!(
+        command_texts("bash -c 'bash <<EOF\nzz rd x\nEOF'", &interps()),
+        vec![
+            "bash -c 'bash <<EOF\nzz rd x\nEOF'",
+            "bash <<EOF\nzz rd x\nEOF",
+            "zz rd x"
+        ]
+    );
+}
+
+#[test]
+fn many_harmless_payloads_do_not_hide_the_one_after_them() {
+    let mut parts: Vec<String> = (0..70).map(|k| format!("sh -c 'true {k}'")).collect();
+    parts.push("sh -c 'zz rd'".to_owned());
+    let texts = command_texts(&parts.join(" ; "), &interps());
+    assert_eq!(texts.len(), 72);
+    assert_eq!(texts.last().map(String::as_str), Some("zz rd"));
+}

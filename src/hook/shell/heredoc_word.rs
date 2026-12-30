@@ -5,7 +5,8 @@
 use super::text::{Chars, py_strip};
 
 /// Characters that end an unquoted delimiter word.
-const WORD_END: &str = " \t\n;&|()<>";
+/// A backtick ends a word too: in `` `cat <<EOF` `` it closes the substitution.
+const WORD_END: &str = " \t\n;&|()<>`";
 
 /// True when the code points of `t` from `k` spell `s`.
 pub(super) fn at(t: &Chars<'_>, k: usize, s: &str) -> bool {
@@ -27,8 +28,14 @@ pub(super) fn line_at(t: &Chars<'_>, i: usize) -> String {
 /// `(tag, quoted, end)` for the here-document operator at `i`, or `None`.
 ///
 /// The delimiter is a whole shell word with its quotes removed, exactly as the
-/// shell reads it; any quote or backslash in it makes the body literal.
-pub(super) fn opener_word(t: &Chars<'_>, i: usize) -> Option<(String, bool, usize)> {
+/// shell reads it; any quote or backslash in it makes the body literal. Inside
+/// backticks an escaped one opens or closes a NESTED substitution, so there it
+/// ends the word as a bare one does.
+pub(super) fn opener_word(
+    t: &Chars<'_>,
+    i: usize,
+    in_backticks: bool,
+) -> Option<(String, bool, usize)> {
     let n = t.len();
     let mut j = i + 2;
     if t.is(j, '-') {
@@ -63,6 +70,9 @@ pub(super) fn opener_word(t: &Chars<'_>, i: usize) -> Option<(String, bool, usiz
             continue;
         }
         if t.is(j, '\\') {
+            if in_backticks && at(t, j, "\\`") {
+                break;
+            }
             quoted = true;
             if j + 1 < n {
                 tag.extend(t.at(j + 1));

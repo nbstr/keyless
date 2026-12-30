@@ -34,7 +34,7 @@ zeroize = "1"
 # good kind of minimalism — a wrong `ioctl` request constant compiles, links,
 # and corrupts memory at runtime.
 #
-# Feature-gated down to the six modules actually used. `default-features =
+# Feature-gated down to the modules actually used. `default-features =
 # false` is not spelled here because nix's default feature set is already
 # empty; the list below is additive, not a subtraction.
 nix = { version = "0.31", features = [
@@ -46,6 +46,7 @@ nix = { version = "0.31", features = [
     "pthread", # pthread_kill: the shutdown wake must reach ONE thread
     "fs",      # fcntl(F_SETFL, O_NONBLOCK) on the pipe a credential is written to
     "user",    # geteuid/getegid: which uid the renewal loop itself runs as
+    "time",    # clock_gettime: the clock that counts time asleep
 ] }
 
 # The hook engine's compiled-in patterns: the shell grammar's tokens, and the

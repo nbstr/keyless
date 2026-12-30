@@ -179,6 +179,9 @@ pub struct HeredocOpen<'a> {
 pub fn heredoc_open_at(text: &str, at: usize) -> Option<HeredocOpen<'_>> {
     let b = text.as_bytes();
     let byte = |k: usize| b.get(k).copied();
+    // The `(?!<)` test never decides a match alone: a `<` after `<<` starts
+    // neither the quote nor the tag, so the walk below refuses it anyway. It is
+    // kept as the pattern spells it, and no input can tell the two apart.
     if byte(at) != Some(b'<') || byte(at + 1) != Some(b'<') || byte(at + 2) == Some(b'<') {
         return None;
     }

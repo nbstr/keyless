@@ -1,6 +1,7 @@
 mod caching;
 mod coalescing;
 mod failures;
+mod sleep;
 mod stale;
 
 use super::{Outcome, Resolver};

@@ -55,6 +55,7 @@ pub mod assignment;
 pub mod bindings;
 pub mod delegation;
 pub mod executed;
+pub mod expansion;
 pub mod glob;
 pub mod head;
 mod head_options;
@@ -80,7 +81,8 @@ pub use arithmetic::arithmetic_end;
 pub use assignment::assignment_split;
 pub use bindings::{Binding, literal_bindings, only_reads_elsewhere, resolve};
 pub use delegation::{delegated_head, delegated_heads};
-pub use executed::{command_texts, executed_view, executed_view_with, fed_bodies};
+pub use executed::{command_texts, executed_view, executed_view_with, fed_bodies, work_bound};
+pub use expansion::{EXPAND_LIMIT, MAX_GROWTH, expand_local_assignments, expansion};
 pub use glob::{
     LOCAL_SHELLS, REMOTE_FS, SELF_GLOBBING, keeps_glob, local_shell_payloads,
     runs_local_shell_code, shell_globs,
@@ -95,7 +97,7 @@ pub use operands::{
     candidate_operands, file_operands, file_operands_spanned, first_positional, positional_span,
 };
 pub use pattern_token::{Lists, is_unmistakable_regex, pattern_token_start, received};
-pub use payloads::{EXPAND_LIMIT, expand_local_assignments, interpreter_payloads};
+pub use payloads::interpreter_payloads;
 pub use quoting::{is_wholly_quoted, raw_words, strip_quoted, tokens, unquote, words};
 pub use statement::{separator_positions, statement_spans, statements};
 pub use substitution::{flatten_substitutions, substitution_payloads, substitution_spans};

@@ -378,6 +378,21 @@ impl std::fmt::Debug for Pass<'_> {
     }
 }
 
+/// A generation its creator has not published yet.
+///
+/// Dropping it gives the generation up, so whatever is left on disk is retired
+/// like any other leftover. Does nothing for a generation that was published.
+pub(crate) struct Building<'g> {
+    generations: &'g Generations,
+    name: GenerationName,
+}
+
+impl Drop for Building<'_> {
+    fn drop(&mut self) {
+        self.generations.lock_building().remove(&self.name);
+    }
+}
+
 /// The on-disk layout of one root's worth of Proton Pass generations, and the
 /// in-process count of who is reading which one right now.
 ///
@@ -425,6 +440,10 @@ pub struct Generations {
     /// See [`Generations::report_session_fault`] and
     /// [`Generations::report_pointer_fault`].
     session_fault: Mutex<Option<SessionFault>>,
+    /// The generations this process has created and not yet published, each
+    /// with the exclusive `flock` on its directory that says so to every other
+    /// process. See [`Generations::create`].
+    building: Mutex<BTreeMap<GenerationName, fs::File>>,
 }
 
 /// What a pending session fault is about — read by
@@ -462,6 +481,7 @@ impl Generations {
             reported_failures: Mutex::new(BTreeSet::new()),
             probe: Mutex::new(None),
             session_fault: Mutex::new(None),
+            building: Mutex::new(BTreeMap::new()),
         }
     }
 
@@ -567,6 +587,21 @@ impl Generations {
     /// in the same millisecond cannot collide at all — the pid is part of the
     /// name.
     ///
+    /// # The lock that says somebody is still building it
+    ///
+    /// The directory is held under an exclusive `flock` until
+    /// [`Generations::publish`] makes it current or its [`Building`] guard gives
+    /// it up, and [`Generations::candidates`] passes over a directory
+    /// somebody holds. That is how a daemon's sweep knows to leave alone a
+    /// generation a separate `keylessd login` is logging into. A lock rather
+    /// than a marker file, because the kernel drops it with the process: a
+    /// login that crashed leaves an ordinary leftover the next sweep retires,
+    /// never one that looks busy for ever.
+    ///
+    /// A filesystem that takes no locks costs only that signal: the candidate
+    /// clock in [`Generations::candidates`] still gives a generation its whole
+    /// grace from the moment it was created.
+    ///
     /// # Errors
     ///
     /// Whatever creating or securing the directory failed at. Nothing is left
@@ -594,7 +629,25 @@ impl Generations {
             let _ = fs::remove_dir_all(&dir);
             return Err(error);
         }
+        if let Ok(held) = fs::File::open(&dir)
+            && held.lock().is_ok()
+        {
+            self.lock_building().insert(name.clone(), held);
+        }
         Ok((name, dir))
+    }
+
+    /// Hold on to a generation this process created until it is published or
+    /// the returned guard drops, whichever comes first.
+    pub(crate) fn building(&self, name: &GenerationName) -> Building<'_> {
+        Building {
+            generations: self,
+            name: name.clone(),
+        }
+    }
+
+    fn lock_building(&self) -> MutexGuard<'_, BTreeMap<GenerationName, fs::File>> {
+        self.building.lock().unwrap_or_else(PoisonError::into_inner)
     }
 
     /// Make `name` current: write-temp, sync, chown, rename over
@@ -668,10 +721,15 @@ impl Generations {
             return Err(error);
         }
 
-        let _passes = self.lock();
+        let passes = self.lock();
         fs::rename(&temp, self.root.join(CURRENT_FILE)).inspect_err(|_| {
             let _ = fs::remove_file(&temp);
-        })
+        })?;
+        drop(passes);
+        // Released only once `current` names it, so there is no instant at
+        // which it is neither held nor current.
+        self.lock_building().remove(name);
+        Ok(())
     }
 
     /// Every generation eligible for retirement right now, oldest first, plus
@@ -710,6 +768,17 @@ impl Generations {
     /// as renewals kept happening. A per-candidate anchor fixed at the
     /// successor's own mint time cannot be reset by a publish that has
     /// nothing to do with that candidate.
+    ///
+    /// # A generation nobody has published yet
+    ///
+    /// It was never superseded, so neither clock above says anything about it.
+    /// One that is still being built is held under a lock — see
+    /// [`Generations::create`] — and is passed over whatever its age, before
+    /// the sort, so it is nobody's successor either. And no anchor is ever
+    /// earlier than the candidate's own creation: a generation cannot have
+    /// stopped being current before it existed. That second rule covers the
+    /// instant between the directory appearing and its lock being taken, and
+    /// gives what a crashed login left behind the same grace as anything else.
     #[must_use]
     pub fn candidates(&self, now: SystemTime, grace: Duration) -> Vec<Candidate> {
         let Ok(current) = self.current() else {
@@ -737,6 +806,9 @@ impl Generations {
                 let Some(created_at) = name.created_at() else {
                     continue;
                 };
+                if is_being_built(&entry.path()) {
+                    continue;
+                }
                 on_disk.push((name, created_at));
             }
         }
@@ -752,10 +824,11 @@ impl Generations {
 
         let mut found = Vec::with_capacity(on_disk.len());
         for index in 0..on_disk.len() {
-            let (name, _) = &on_disk[index];
+            let (name, created_at) = &on_disk[index];
             let anchor = on_disk
                 .get(index + 1)
-                .map_or(current_mtime, |(_, created_at)| *created_at);
+                .map_or(current_mtime, |(_, successor)| *successor)
+                .max(*created_at);
             let Ok(age) = now.duration_since(anchor) else {
                 continue;
             };
@@ -1124,6 +1197,20 @@ impl Generations {
             SessionFault::Pointer => self.current().is_err(),
         }
     }
+}
+
+/// Whether some process holds the lock [`Generations::create`] takes on a
+/// generation it has not published.
+///
+/// Asked with a SHARED lock, released on return, so two sweeps asking at once
+/// never read each other as a builder.
+fn is_being_built(dir: &Path) -> bool {
+    fs::File::open(dir).is_ok_and(|directory| {
+        matches!(
+            directory.try_lock_shared(),
+            Err(fs::TryLockError::WouldBlock)
+        )
+    })
 }
 
 fn write_all_and_sync(mut file: &fs::File, body: &[u8]) -> io::Result<()> {

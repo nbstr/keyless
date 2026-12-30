@@ -14,6 +14,9 @@ heads. Measured on real sessions, every one refused as a vault read:
 The first is Python's `pass` statement, the second a line of prose inside a
 string, the third an ARGUMENT to a script — `sys.argv[1]`, which no shell runs.
 
+The shell such code does run is read where it is handed to a process API
+(`process_calls.py`) or back-quoted in a language that runs one.
+
 So this module names the languages that are not shell, and nothing else. A
 program missing from `FOREIGN` is treated as shell, which is the direction that
 keeps scanning: a user-added interpreter, `make`, `just`, `docker` and `kubectl`
@@ -21,15 +24,6 @@ all keep the behaviour they had.
 """
 
 __all__ = ["FOREIGN", "BACKTICK_RUNS_SHELL", "is_foreign", "runs_inline_code"]
-
-# debt: a foreign body or `-c` payload contributes no shell text except Perl, Ruby
-#       and PHP backticks, so a print verb handed to the language's own process
-#       API — `os.system("…")`, `subprocess.run("…", shell=True)`, `execSync("…")`
-#       — is not seen by KL-VAULT or KL-RUNNER. Reading those bodies as shell did
-#       not see it either: the verb sits in a string argument the shell view blanks.
-#       Upgrade trigger: a replayed session or an adversarial row reaches a print
-#       verb through one of those calls. nbstr/keyless#89.
-
 
 # Interpreters whose code is a language of its own, mapped to the short-option
 # LETTERS that hand them that code inline. A bundled flag counts — `perl -ne`,

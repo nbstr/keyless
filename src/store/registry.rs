@@ -56,6 +56,26 @@ impl Resolution {
             ),
         }
     }
+
+    /// The word an audit row groups this verdict under.
+    ///
+    /// Several stores can fail one name in different ways, and one that was
+    /// reached and answered says more than one that was not, so the first
+    /// error that is not [`StoreError::Unavailable`] names the kind.
+    #[must_use]
+    pub fn kind(&self) -> &'static str {
+        match self {
+            Resolution::Found { .. } => "resolved",
+            Resolution::NotFound { .. } => "not-found",
+            Resolution::Failed(errors) => errors
+                .iter()
+                .find(|error| !matches!(error, StoreError::Unavailable { .. }))
+                .or_else(|| errors.first())
+                .map_or("unavailable", StoreError::kind),
+            Resolution::Refused { .. } => "refused",
+            Resolution::Ambiguous { .. } => "ambiguous",
+        }
+    }
 }
 
 impl Registry {

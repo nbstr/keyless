@@ -19,6 +19,8 @@ use super::text::Chars;
 
 /// A here-document under construction: its body lines as code-point spans.
 struct Doc {
+    start: usize,
+    nested: bool,
     tag: String,
     quoted: bool,
     opener: String,
@@ -66,6 +68,7 @@ struct Walk<'a> {
 
 impl Walk<'_> {
     fn open(&mut self, i: usize, tag: String, quoted: bool, quote: Option<Kind>) {
+        let start = self.t.byte(i);
         let opener = line_at(&self.t, i);
         self.pending.push(Pending {
             doc: self.found.len(),
@@ -78,6 +81,8 @@ impl Walk<'_> {
             opener,
             spans: Vec::new(),
             kept: true,
+            start,
+            nested: quote.is_some(),
         });
     }
 
@@ -172,7 +177,7 @@ impl Walk<'_> {
 /// echo $((1<<x))    an arithmetic shift, and `$[1<<x]` too
 /// cat \<<EOF        an escaped `<`: a plain `<EOF` redirect
 /// $(cat <<EOF)      a substitution that closed before its line ended:
-///                   bash and zsh both read the next line as a COMMAND
+/// `cat <<EOF`       bash and zsh both read the next line as a COMMAND
 /// ```
 ///
 /// Two more decide where a body starts and ends. A line continuation moves the
@@ -218,7 +223,15 @@ pub fn heredocs(cmd: &str) -> Vec<Heredoc> {
         }
         if t.is(i, '\\') {
             // An escape in every context but '…'. A backslash-newline joins the
-            // line to the next, so no body can start at that newline.
+            // line to the next, so no body can start at that newline. Inside
+            // backticks an escaped backtick is a nested substitution's own.
+            if t.is(i + 1, '`') && w.lex.has(Kind::Backtick) {
+                if top == Some(Kind::EscBacktick) {
+                    w.lex.pop();
+                } else if !w.lex.has(Kind::EscBacktick) {
+                    w.lex.push(Kind::EscBacktick);
+                }
+            }
             i += 2;
             continue;
         }
@@ -299,7 +312,7 @@ pub fn heredocs(cmd: &str) -> Vec<Heredoc> {
         if at(t, i, "<<") {
             // `<<<` opens nothing: `<` ends a delimiter word, so its tag is
             // empty and the walk steps on; a here-string's word is inline.
-            match opener_word(t, i) {
+            match opener_word(t, i, w.lex.has(Kind::Backtick)) {
                 None => i += 2,
                 Some((tag, quoted, end)) => {
                     w.open(i, tag, quoted, None);
@@ -329,6 +342,8 @@ pub fn heredocs(cmd: &str) -> Vec<Heredoc> {
             tag: doc.tag,
             quoted: doc.quoted,
             opener: doc.opener,
+            start: Some(doc.start),
+            nested: doc.nested,
         })
         .collect()
 }

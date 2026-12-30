@@ -31,7 +31,12 @@ fn a_proven_onepassword_row_names_the_vault_it_is_confined_to() {
     let detail = points_at(&load.config, "onepassword");
     assert!(detail.contains("chosen by the CLI"), "{detail}");
 
-    let action = remedy(&load.config, "onepassword", &unavailable("onepassword"));
+    let action = remedy(
+        &load.config,
+        "onepassword",
+        &unavailable("onepassword"),
+        false,
+    );
     assert!(action.contains("op signin"), "{action}");
     assert!(action.contains("stores.onepassword.vault"), "{action}");
     assert!(action.contains("stores.onepassword.account"), "{action}");

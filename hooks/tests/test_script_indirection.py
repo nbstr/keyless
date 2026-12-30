@@ -138,6 +138,7 @@ def run():
         _oversize(s, root)
         _written_in_the_same_call(s, root)
         _precision(s, root)
+        _behind_other_scripts(s, root)
     finally:
         shutil.rmtree(root, ignore_errors=True)
     return s
@@ -232,6 +233,15 @@ def _oversize(s, root):
             _kind("bash huge.sh", root), "silent")
 
 
+def _behind_other_scripts(s, root):
+    names = ["pad/p%d.sh" % i for i in range(40)]
+    for name in names:
+        _put(root, name, "echo hi\n")
+    padding = "".join("bash %s; " % name for name in names)
+    s.check("fires: a runner behind forty other scripts", _kind(padding + "bash x.sh", root), "deny")
+    s.check("silent: forty harmless scripts", _kind(padding + "bash harmless.sh", root), "silent")
+
+
 def _precision(s, root):
     s.check("precision: a file without the execute bit is not run by path",
             _kind("./data.sh", root), "silent")
@@ -262,11 +272,40 @@ def _written_in_the_same_call(s, root):
              "printf '%s\\n' x > harmless.sh && bash harmless.sh"),
             ("written by an append redirect, then run by path",
              "echo x >> harmless.sh; ./harmless.sh"),
+            ("edited in place, then run", "sed -i '' s/a/b/ harmless.sh; bash harmless.sh"),
+            ("a sed redirected onto it, then run",
+             "sed s/a/b/ x.txt > harmless.sh; bash harmless.sh"),
+            ("the destination of a copy, then run", "cp x.sh harmless.sh; bash harmless.sh"),
+            ("restored by git, then run", "git checkout harmless.sh; bash harmless.sh"),
+            ("rewritten by a python program, then run",
+             "python3 -c 'import sys; open(sys.argv[1], \"w\")' harmless.sh; bash harmless.sh"),
+            ("rewritten by a script nobody has read, then run",
+             "python3 gen.py harmless.sh; bash harmless.sh"),
+            ("written behind an interpreter that runs its argv, then run",
+             "perl -e 'exec @ARGV' tee harmless.sh; bash harmless.sh"),
             ("written by a program nobody listed, then run", "echo x | tee new.sh; bash new.sh")):
         s.check("written: %s" % label, _kind(cmd, root), "deny")
     for label, cmd in (
             ("chmod, then run an existing script", "chmod +x harmless.sh && ./harmless.sh"),
             ("read it, then run it", "cat harmless.sh && bash harmless.sh"),
+            # nbstr/keyless#143: naming a script is not writing it. Each reads it
+            # through a program that writes only by an operator these lack.
+            ("print a line of it, then run it", "sed -n 1p harmless.sh; bash harmless.sh"),
+            ("copy it elsewhere, then run it", "cp harmless.sh /tmp/b; bash harmless.sh"),
+            ("run it, then copy it elsewhere", "bash harmless.sh && cp harmless.sh /tmp/b"),
+            ("awk it, then run it", "awk '{print $1}' harmless.sh; bash harmless.sh"),
+            ("sort it, then run it", "sort harmless.sh; bash harmless.sh"),
+            ("diff it with git, then run it", "git diff harmless.sh; bash harmless.sh"),
+            ("stage it, then run it", "git add harmless.sh && ./harmless.sh"),
+            ("read it from python, then run it",
+             "python3 -c 'import sys; print(open(sys.argv[1]).read())' harmless.sh; "
+             "bash harmless.sh"),
+            ("run by an interpreter that runs its argv",
+             "perl -e 'alarm 90; exec @ARGV' bash harmless.sh"),
+            ("run behind a wrapper option no grammar knows",
+             "sudo --frobnicate a bash harmless.sh"),
+            ("read by one, then run",
+             "perl -e 'alarm 9; exec @ARGV' sed -n 1p harmless.sh; bash harmless.sh"),
             ("the same script run twice", "./harmless.sh; ./harmless.sh"),
             # Regression: refused live as "writes core/pr-dismissals and runs it"
             # on 2026-12-04, though the call wrote only a /tmp log.

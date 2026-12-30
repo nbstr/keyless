@@ -137,3 +137,11 @@ fn command_strings_are_unquoted_and_watch_joins_its_words() {
     );
     assert!(wrapper_command_strings("ls -c x").is_empty());
 }
+
+#[test]
+fn of_nested_watches_only_the_outermost_joins() {
+    assert_eq!(
+        wrapper_command_strings("watch watch ls -l"),
+        vec!["watch ls -l"]
+    );
+}

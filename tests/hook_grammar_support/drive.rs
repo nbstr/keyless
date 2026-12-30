@@ -108,6 +108,7 @@ pub fn everything(s: &str) {
     let _ = shell::substitution_payloads(s, 3);
     let _ = shell::interpreter_payloads(s, interps, 3);
     let _ = shell::expand_local_assignments(s, shell::EXPAND_LIMIT);
+    let _ = shell::expansion(s);
     let _ = shell::local_shell_payloads(s, 3);
     let toks = shell::tokens(s);
     let _ = shell::runs_local_shell_code(&head, &toks);
@@ -116,7 +117,12 @@ pub fn everything(s: &str) {
     let _ = shell::keeps_glob(s, &[head.as_str()]);
     let _ = shell::fed_bodies(&shell::heredocs(s), interps);
     let texts = shell::command_texts(s, interps);
-    assert!(texts.len() <= 64, "command_texts returned {}", texts.len());
+    let unfolded: usize = texts.iter().map(|t| t.chars().count()).sum();
+    let longest = texts.iter().map(|t| t.chars().count()).max().unwrap_or(0);
+    assert!(
+        unfolded <= shell::work_bound(s) + longest,
+        "command_texts unfolded {unfolded} characters"
+    );
     let bindings = shell::literal_bindings(s);
     for b in bindings.values() {
         boundary(s, b.end, "literal_bindings");

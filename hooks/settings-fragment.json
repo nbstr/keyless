@@ -27,7 +27,6 @@
   },
   "permissions": {
     "allow": [
-      "Bash(keyless ls:*)",
       "Bash(keyless items:*)",
       "Bash(keyless fields:*)",
       "Bash(keyless doctor:*)",

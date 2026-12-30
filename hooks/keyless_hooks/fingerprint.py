@@ -339,9 +339,9 @@ _QUOTED_REF_HEADS = frozenset([
 _SEGMENT = re.compile(r"^[A-Za-z_$][A-Za-z0-9_$]*$")
 
 # A value spelled as an ENVIRONMENT-VARIABLE NAME — capitals and digits joined by
-# underscores — is the name of a credential, not one. It is what `keyless ls`
-# prints (`inject as -s AWS_SECRET_ACCESS_KEY=<STORE_NAME>.`), what a name
-# mapping is (`NEXUS_API_KEY=NEXUS_STAGING_API_KEY`), and what a workflow's
+# underscores — is the name of a credential, not one. It is what a listing
+# of names prints (`inject as -s AWS_SECRET_ACCESS_KEY=<STORE_NAME>.`), what a
+# name mapping is (`NEXUS_API_KEY=NEXUS_STAGING_API_KEY`), and what a workflow's
 # secret wiring holds (`client_secret_secret: GOOGLE_CLIENT_SECRET`). Each was
 # reported as a credential in a transcript, and none carries a value.
 #

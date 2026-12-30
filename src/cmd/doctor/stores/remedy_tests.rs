@@ -22,7 +22,7 @@ fn the_proton_next_action_names_the_variable_that_selects_the_session() {
     let load = loaded(
         r#"{"stores":{"proton":{"enabled":true,"session_dir":"/tmp/keyless-doctor-agent"}}}"#,
     );
-    let action = remedy(&load.config, "proton", &unavailable("proton"));
+    let action = remedy(&load.config, "proton", &unavailable("proton"), false);
     assert!(
         action.contains("PROTON_PASS_SESSION_DIR=/tmp/keyless-doctor-agent pass-cli login"),
         "the next action did not name this machine's session directory: {action}"
@@ -35,7 +35,7 @@ fn the_proton_next_action_with_no_session_directory_asks_for_one_first() {
     // still says how the directory travels, because that is the half nobody
     // guesses.
     let load = loaded(r#"{"stores":{"proton":{"enabled":true}}}"#);
-    let action = remedy(&load.config, "proton", &unavailable("proton"));
+    let action = remedy(&load.config, "proton", &unavailable("proton"), false);
     assert!(action.contains("stores.proton.session_dir"), "{action}");
     assert!(action.contains("PROTON_PASS_SESSION_DIR"), "{action}");
 }

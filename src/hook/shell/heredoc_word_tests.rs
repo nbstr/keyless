@@ -1,7 +1,7 @@
 use super::*;
 
 fn word(cmd: &str) -> Option<(String, bool, usize)> {
-    opener_word(&Chars::new(cmd), 0)
+    opener_word(&Chars::new(cmd), 0, false)
 }
 
 #[test]

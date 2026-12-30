@@ -12,6 +12,8 @@ pub(super) enum Kind {
     Double,
     /// `` `…` ``
     Backtick,
+    /// `` \` `` inside backticks: a nested substitution's own.
+    EscBacktick,
     /// `$( … )`
     Dollar,
     /// `( … )`
@@ -40,6 +42,11 @@ pub(super) struct Lexer {
 }
 
 impl Lexer {
+    /// True when `kind` is open anywhere on the stack.
+    pub(super) fn has(&self, kind: Kind) -> bool {
+        self.kinds.contains(&kind)
+    }
+
     pub(super) fn top(&self) -> Option<Kind> {
         self.kinds.last().copied()
     }

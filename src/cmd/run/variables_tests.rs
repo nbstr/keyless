@@ -85,7 +85,7 @@ fn a_literal_dollar_name_handed_to_a_non_shell_is_reported() {
     let warnings = quoting_warnings(&OsString::from("curl"), &args, &plans);
     assert_eq!(warnings.len(), 1, "{warnings:?}");
     assert!(warnings[0].contains("$TOKEN"), "{warnings:?}");
-    assert!(warnings[0].contains("sh -c"), "{warnings:?}");
+    assert!(warnings[0].contains("-s ITS_VARIABLE="), "{warnings:?}");
     // `${TOKEN}` is the same mistake with braces, and it used to slip past
     // a check that only looked for the bare spelling.
     let braced: Vec<OsString> = vec![OsString::from("Bearer ${TOKEN}")];
@@ -95,11 +95,42 @@ fn a_literal_dollar_name_handed_to_a_non_shell_is_reported() {
     );
 }
 
+/// The remedy must not be worse than the mistake: a shell that expands the
+/// value into the program's arguments shows it to every process on the machine.
+#[test]
+fn no_suggested_form_expands_the_value_into_a_programs_arguments() {
+    use super::quoting_warnings;
+    use std::ffi::OsString;
+
+    let plans = vec![vec!["TOKEN".to_owned()]];
+    let args = [OsString::from("Bearer $TOKEN")];
+    for program in ["curl", "/usr/bin/psql", "gh"] {
+        let warnings = quoting_warnings(&OsString::from(program), &args, &plans);
+        let warning = warnings.first().expect("a warning");
+        // The first mention quotes what the caller typed. Every other one is
+        // in a form being suggested, and `printf` is a builtin: its arguments
+        // are no process's.
+        let suggested = warning.split_once("$TOKEN").expect("the literal").1;
+        for (at, _) in suggested.match_indices("$TOKEN") {
+            assert!(
+                suggested[..at].ends_with("printf \"%s\" \""),
+                "a suggested form expands the value into an argument: {warning}"
+            );
+        }
+        assert!(warning.contains("-s ITS_VARIABLE="), "{warning}");
+        assert_eq!(
+            warning.contains("--expand-header '…{{TOKEN}}…'"),
+            program == "curl",
+            "{warning}"
+        );
+    }
+}
+
 /// THE CONTROL, and it is the reason the list of interpreters exists.
 ///
-/// `sh -c '… $TOKEN …'` is the CORRECT form and contains the same literal.
-/// A check that warned on it would fire on every properly written command
-/// in the tool's own documentation — and a warning that fires on the right
+/// `sh -c '… $TOKEN …'` contains the same literal and its shell expands it. A
+/// check that warned on it would fire on properly written commands in the
+/// tool's own documentation — and a warning that fires on the right
 /// answer is one people learn to ignore, which costs more than it saves.
 #[test]
 fn the_sanctioned_shell_form_is_never_warned_about() {

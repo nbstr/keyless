@@ -73,6 +73,18 @@ impl StoreError {
         }
     }
 
+    /// A short, fixed word for the audit log, so failures can be grouped
+    /// without parsing the sentence.
+    #[must_use]
+    pub const fn kind(&self) -> &'static str {
+        match self {
+            StoreError::Unavailable { .. } => "unavailable",
+            StoreError::Backend { .. } => "backend",
+            StoreError::Misconfigured { .. } => "misconfigured",
+            StoreError::Refused { .. } => "refused",
+        }
+    }
+
     /// The cause, without the `store `x`` prefix `Display` adds for a log line.
     #[must_use]
     pub fn detail(&self) -> &str {

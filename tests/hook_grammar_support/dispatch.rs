@@ -121,6 +121,8 @@ fn docs_of(v: &Value, of: Option<&str>) -> Result<Vec<Heredoc>, String> {
                 opener: s("opener"),
                 body: s("body"),
                 spans,
+                start: None,
+                nested: false,
             })
         })
         .collect()
@@ -332,6 +334,10 @@ pub fn call(fn_name: &str, text: Option<&str>, rest: &[Value], defaults: &Defaul
             t,
             a.usize_at(0, shell::EXPAND_LIMIT)?
         )),
+        "expansion" => match shell::expansion(t) {
+            None => Value::Null,
+            Some(text) => json!(text),
+        },
         "runs_local_shell_code" => json!(shell::runs_local_shell_code(t, &a.strings(0)?)),
         "shell_globs" => json!(shell::shell_globs(t)),
         "keeps_glob" => json!(shell::keeps_glob(t, &a.strings(0)?)),

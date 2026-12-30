@@ -16,9 +16,13 @@ is not a swap — and that is tracked as nbstr/keyless#82.
 """
 
 from .languages import BACKTICK_RUNS_SHELL, is_foreign
-from .shellview import heredocs, head_of, interpreter_payloads, statements, substitution_spans
+from .programs.shellword import produced_program
+from .programs.source import LANGUAGE, doc_for, source_of
+from .shellview import (heredocs, head_of, interpreter_payloads, statement_before,
+                        statement_spans, statements, stripped, substitution_spans)
 
-__all__ = ["executed_view", "fed_bodies", "command_texts"]
+__all__ = ["executed_view", "fed_bodies", "process_commands", "work_bound",
+           "command_texts"]
 
 
 def executed_view(cmd, docs=None):
@@ -96,11 +100,11 @@ def fed_bodies(docs, interpreters):
 
     For a language of its own — `python3 - <<'PY'` — no line is a shell command,
     and reading one as shell is what refused Python's `pass` statement and a line
-    of prose inside a Python string as vault reads. The only shell such a body can
-    hold is a back-quoted span in a language where backticks run one (Perl, Ruby,
-    PHP), and only those spans are returned. A body fed to an unquoted delimiter
-    is still EXPANDED by the outer shell first; `command_texts` reads those `$(…)`
-    off the enclosing text, where they stay visible.
+    of prose inside a Python string as vault reads. What such a body returns is a
+    back-quoted span in a language where backticks run a shell (Perl, Ruby, PHP);
+    what it hands a process API is `process_commands`' to read. A body fed to an
+    unquoted delimiter is still EXPANDED by the outer shell first; `command_texts`
+    reads those `$(…)` off the enclosing text, where they stay visible.
     """
     out = []
     for doc in docs:
@@ -118,24 +122,89 @@ def fed_bodies(docs, interpreters):
     return out
 
 
-# debt: `command_texts` follows at most _TEXT_DEPTH levels of nesting and returns
-#       at most _TEXT_LIMIT texts, so a command nesting a verb four interpreters or
-#       substitutions deep, or burying it past sixty-four other payloads, is read
-#       as its outer layers only. Measured against the checks' own adversarial
-#       corpus, the deepest real spelling is three levels.
+def process_commands(text, docs, interpreters):
+    """The commands the foreign programs in `text` hand to a process API — inline
+    code, a here-string, a here-document, or text piped in by `echo`, `printf`
+    or `cat <<EOF`. `process_calls.py` says which calls those are."""
+    if not any(head in text for head in LANGUAGE):
+        return []
+    # Imported at its use: compiling its patterns costs every call that runs no
+    # other language a millisecond.
+    from .process_calls import may_start_a_process, shell_commands
+    if not may_start_a_process(text):
+        return []
+    out = []
+    view = None
+    spans = statement_spans(text)
+    unused = list(docs)
+    for idx, (start, end) in enumerate(spans):
+        stmt = text[start:end]
+        head = head_of(stmt)
+        if head not in LANGUAGE or head not in interpreters:
+            continue
+        source = source_of(stmt, head, _take_doc(stmt, unused))
+        k = statement_before(spans, idx) if source.stdin else -1
+        if k >= 0:
+            view = stripped(text) if view is None else view
+            if view[spans[k][1]:spans[k + 1][0]].strip() in ("|", "|&"):
+                source = source.fed(_fed_through(text[spans[k][0]:spans[k][1]], unused))
+        for code in source.texts:
+            out.extend(shell_commands(source.language, code))
+    return out
+
+
+def _take_doc(stmt, unused):
+    doc = doc_for(stmt, unused)
+    if doc is not None:
+        unused.remove(doc)
+    return doc
+
+
+def _fed_through(producer, unused):
+    head = head_of(producer)
+    if head == "cat":
+        doc = _take_doc(producer, unused)
+        return doc.body if doc is not None else None
+    return produced_program(producer, head)
+
+
+def _read_as_payload(doc, text, payloads):
+    """True when a here-document inside a quoted string sits whole in a payload:
+    the payload is a text of its own, and there the opener's real head decides
+    what the body is. On the enclosing line the head is the shell the string was
+    handed to, `bash -c 'cat <<EOF …'`, which reads data as commands."""
+    if not doc.nested or not doc.spans:
+        return False
+    source = text[doc.start:doc.spans[-1][1]]
+    return any(source in payload for payload in payloads)
+
+
+# debt: `command_texts` follows at most _TEXT_DEPTH levels of nesting, so a command
+#       nesting a verb four interpreters or substitutions deep is read as its
+#       outer layers only. Measured against the checks' own adversarial corpus,
+#       the deepest real spelling is three levels.
 #       Upgrade trigger: an adversarial case or a replayed session reaches a verb
-#       at depth four, or KL-VAULT/KL-RUNNER decisions log a call whose text count
-#       hit the limit.
+#       at depth four.
 _TEXT_DEPTH = 3
-_TEXT_LIMIT = 64
+
+_WORK_FLOOR = 1 << 18
+
+
+def work_bound(text):
+    """How many characters of command text one call may unfold into before the
+    scan stops. Never a count of texts: seventy harmless `sh -c` strings used one
+    up and hid the string after them. It grows with the input, so no ordinary
+    call comes near it, and `vaultscan` REFUSES a call that passes it."""
+    return _WORK_FLOOR + 8 * len(text or "")
 
 
 def command_texts(cmd, interpreters):
     """Every text the shell will RUN as a command line, starting from `cmd`.
 
-    Three extractors, applied to each other's output until nothing new appears:
-    a substitution the shell executes, a string handed to an interpreter, and a
-    here-document body fed to one. Applying them once each to the outer command
+    Four extractors, applied to each other's output until nothing new appears: a
+    substitution the shell executes, a string handed to an interpreter, a
+    here-document body fed to one, and a command a program in another language
+    hands to a process API. Applying them once each to the outer command
     was not enough in either direction:
 
     * `echo "$(sh -c 'op read x')"` — the substitution body is an interpreter
@@ -150,19 +219,27 @@ def command_texts(cmd, interpreters):
     """
     out = []
     seen = set()
+    left = work_bound(cmd)
     frontier = [cmd or ""]
     for level in range(_TEXT_DEPTH + 1):
         nxt = []
         for text in frontier:
-            if not text.strip() or text in seen or len(out) >= _TEXT_LIMIT:
+            if left < 0 or text in seen or not text.strip():
                 continue
+            left -= len(text)
             seen.add(text)
             out.append(text)
             if level == _TEXT_DEPTH:
                 continue
             docs = heredocs(text)
             nxt.extend(text[a:b] for a, b, _ in substitution_spans(executed_view(text, docs)))
-            nxt.extend(interpreter_payloads(text, interpreters, depth=1))
-            nxt.extend(fed_bodies(docs, interpreters))
+            payloads = interpreter_payloads(text, interpreters, depth=1)
+            nxt.extend(payloads)
+            # At the last level a payload is returned and not opened, so there a
+            # body inside it is still read from here.
+            opened = level + 1 < _TEXT_DEPTH
+            nxt.extend(fed_bodies([doc for doc in docs if not (
+                opened and _read_as_payload(doc, text, payloads))], interpreters))
+            nxt.extend(process_commands(text, docs, interpreters))
         frontier = nxt
     return out
