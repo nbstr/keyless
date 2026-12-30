@@ -1,5 +1,9 @@
 //! The row for a live store that could not answer, and what to type next.
 
+use std::ffi::OsStr;
+use std::io::Read;
+use std::path::Path;
+
 use super::StoreRow;
 use crate::cmd::status::Mark;
 use crate::config::Config;
@@ -30,7 +34,12 @@ pub(super) fn failing_row(config: &Config, id: &str, error: &StoreError) -> Stor
         // backend fails they are looking at. Never its stdout; see
         // `crate::error`.
         detail: error.detail().to_owned(),
-        action: Some(remedy(config, id, error)),
+        action: Some(remedy(
+            config,
+            id,
+            error,
+            asks_for_logins(std::env::var_os("PATH").as_deref()),
+        )),
     }
 }
 
@@ -40,7 +49,9 @@ pub(super) fn failing_row(config: &Config, id: &str, error: &StoreError) -> Stor
 /// MACHINE, not about the lookup that failed — and because a `Misconfigured`
 /// error already carries the config fix in its own detail, so repeating it would
 /// give a reader two sentences to reconcile.
-pub(super) fn remedy(config: &Config, id: &str, error: &StoreError) -> String {
+///
+/// `asks` is [`asks_for_logins`]'s answer about this machine.
+pub(super) fn remedy(config: &Config, id: &str, error: &StoreError, asks: bool) -> String {
     if matches!(error, StoreError::Misconfigured { .. }) {
         return format!(
             "the fix is one line of {}'s config file, not anything in the store",
@@ -63,8 +74,14 @@ pub(super) fn remedy(config: &Config, id: &str, error: &StoreError) -> String {
         // the broken session untouched. That answer cost a day.
         "proton" => match &config.stores.proton.session_dir {
             Some(dir) => format!(
-                "`{}`, or re-issue the agent token — the variable is not optional, \
+                "{}`{}`, or re-issue the agent token — the variable is not optional, \
                  a bare `pass-cli login` logs into the DEFAULT session",
+                if asks {
+                    "`nx auth.require proton`, which asks for the login and waits for it; \
+                     when that cannot run, "
+                } else {
+                    ""
+                },
                 crate::store::proton::login_into(dir.as_path())
             ),
             None => format!(
@@ -83,4 +100,30 @@ pub(super) fn remedy(config: &Config, id: &str, error: &StoreError) -> String {
             .to_owned(),
         other => format!("check the settings for `stores.{other}`"),
     }
+}
+
+/// Whether this machine has the `nx` that raises a login and waits for it.
+///
+/// Read off `path` and never run. A session that reads this report cannot type
+/// a login itself, and there `nx auth.require` puts it in front of somebody who
+/// can. The common `nx` on a developer's machine is a build tool of the same
+/// name and knows no such verb; it installs as a script, and the one meant here
+/// is a compiled program, so a file that opens with `#!` is not it.
+pub(super) fn asks_for_logins(path: Option<&OsStr>) -> bool {
+    path.into_iter()
+        .flat_map(std::env::split_paths)
+        .map(|dir| dir.join("nx"))
+        .find(|candidate| is_executable(candidate))
+        .is_some_and(|nx| {
+            let mut head = [0; 2];
+            std::fs::File::open(nx)
+                .and_then(|mut file| file.read_exact(&mut head))
+                .is_ok_and(|()| head != *b"#!")
+        })
+}
+
+fn is_executable(path: &Path) -> bool {
+    use std::os::unix::fs::PermissionsExt;
+    std::fs::metadata(path)
+        .is_ok_and(|meta| meta.is_file() && meta.permissions().mode() & 0o111 != 0)
 }

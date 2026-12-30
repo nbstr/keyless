@@ -95,6 +95,13 @@ redacted with the same masker that filters the child's output, so a value typed
 as a literal flag — the habit this tool replaces — is recorded as
 `[keyless:NAME]` rather than as itself.
 
+A `run` whose names did not all arrive adds `failures`: for each such name, a
+short fixed `kind` to group by (`unavailable`, `backend`, `misconfigured`,
+`refused`, `not-found`, `ambiguous`, …) and the `reason` stderr gave, masked and
+clipped. A row too full for every reason keeps every kind and drops reasons from
+the last name back. The daemon's row for a lookup its store failed carries the
+store's words in `reason`, beside `decision`.
+
 Many agent sessions append concurrently. Reading the last row and appending the
 next one happen under an exclusive advisory lock, so the chain stays linear, and a
 row and its newline leave in one `write` under `O_APPEND`, capped below

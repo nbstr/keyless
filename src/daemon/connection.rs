@@ -206,7 +206,7 @@ impl Connection {
             age: answer.age,
         });
 
-        let (decision, state, reply) = match answer.outcome {
+        let (decision, state, reply) = match &answer.outcome {
             Outcome::Found(secret) => {
                 self.record(
                     request,
@@ -230,7 +230,7 @@ impl Connection {
                 self.absence(&request.name),
             ),
             Outcome::Failed { reason, kind } => (
-                Decision::new(kind.as_str()),
+                Decision::with_reason(kind.as_str(), reason),
                 State::Degraded,
                 Reply::Failed(format!("{reason}; {}", self.advice(&request.name))),
             ),

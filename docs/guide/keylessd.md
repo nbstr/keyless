@@ -135,6 +135,7 @@ hours.** When a store gives no verdict within its timeout, the daemon serves the
 value it last read for that name if that value is younger than
 `cache_silent_seconds` — 14400 by default, never more than **24 hours**, and `0`
 turns it off. The audit row says `source: "stale"` and carries the value's age.
+Every age and window here is real time: time the machine spent asleep counts.
 A store that answers always wins, and a name the store disowned has already been
 evicted, so it is never served from here. Past the window the run degrades as
 before.
