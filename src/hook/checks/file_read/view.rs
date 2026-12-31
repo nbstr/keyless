@@ -5,6 +5,7 @@
 //! validated whole against a bounded identifier pattern. There is no code path
 //! on which a value reaches the view.
 
+use std::cell::RefCell;
 use std::fs::{self, DirBuilder, OpenOptions};
 use std::io::Write;
 use std::os::unix::fs::{DirBuilderExt, OpenOptionsExt};
@@ -97,6 +98,39 @@ fn blob(path: &str, names: &[String], note: &str, host: &Host) -> Result<String,
     Ok(lines.join("\n") + "\n")
 }
 
+/// A view's path and bytes.
+pub type View = (String, Vec<u8>);
+
+thread_local! {
+    /// Set while the shadow run of the Rust engine is deciding on this thread:
+    /// a view is collected here instead of written, so the Python engine's view,
+    /// which is the one the agent is pointed at, is never overwritten.
+    static CAPTURED: RefCell<Option<Vec<View>>> = const { RefCell::new(None) };
+}
+
+/// Run `f` with every view it writes on this thread collected rather than
+/// written, and return them, path and bytes, in the order they were made. The
+/// path is the one the check reports, so the engine's message is unchanged.
+pub fn capturing<T>(f: impl FnOnce() -> T) -> (T, Vec<View>) {
+    let before = CAPTURED.with(|cell| cell.replace(Some(Vec::new())));
+    let out = f();
+    let views = CAPTURED
+        .with(|cell| cell.replace(before))
+        .unwrap_or_default();
+    (out, views)
+}
+
+/// Collect `text` for `target` when this thread is capturing; `true` when it was.
+fn captured(target: &str, text: &str) -> bool {
+    CAPTURED.with(|cell| match cell.borrow_mut().as_mut() {
+        Some(views) => {
+            views.push((target.to_owned(), text.as_bytes().to_vec()));
+            true
+        }
+        None => false,
+    })
+}
+
 /// Write the names-only view of `path` and return where, or `None` when it
 /// could not be written.
 ///
@@ -111,6 +145,12 @@ pub fn write_view(
 ) -> Result<Option<String>, Raised> {
     let text = blob(path, names, note, host)?;
     let directory = render_dir();
+    let digest = hex(&sha256::digest(path.as_bytes()));
+    let name = format!("{}.env", digest.get(..16).unwrap_or(&digest));
+    let target = pyos::join(&directory, &[&name]);
+    if captured(&target, &text) {
+        return Ok(Some(target));
+    }
     let Some(dir) = pyos::to_path(&directory) else {
         return Ok(None);
     };
@@ -118,9 +158,6 @@ pub fn write_view(
         return Ok(None);
     }
     prune(&dir);
-    let digest = hex(&sha256::digest(path.as_bytes()));
-    let name = format!("{}.env", digest.get(..16).unwrap_or(&digest));
-    let target = pyos::join(&directory, &[&name]);
     let Some(target_path) = pyos::to_path(&target) else {
         return Ok(None);
     };

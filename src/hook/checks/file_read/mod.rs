@@ -22,7 +22,7 @@ mod message;
 mod needle;
 mod option_roles;
 mod statements;
-mod view;
+pub(crate) mod view;
 
 use serde_json::{Map, Value};
 
