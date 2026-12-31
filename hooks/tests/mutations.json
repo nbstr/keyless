@@ -2500,7 +2500,7 @@
  },
  {
   "id": "MSEAL4-a-seal-is-not-inherited",
-  "why": "A text reached from a sealed one is read as unsealed when its own statement carries no seal, so a nested `keyless run` without `--sealed` inside a seal is refused although its output lands in the seal. `sealed lifts: an unsealed keyless run inside the seal` must red.",
+  "why": "A text reached from a sealed one is read as unsealed when its own statement carries no seal, so a nested `keyless run` without `--sealed` inside a seal is refused although its output lands in the seal. `sealed lifts: an unsealed keyless run in a shell string inside the seal` must red: in the unwrapped spelling the nested run's own statement carries the seal, so that row cannot tell the two apart.",
   "file": "keyless_hooks/vaultscan.py",
   "find": "                    pending[sealed or seals].append((tail, origin, ran, depth))\n",
   "replace": "                    pending[seals].append((tail, origin, ran, depth))\n"
