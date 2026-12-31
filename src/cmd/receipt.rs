@@ -30,13 +30,11 @@
 //! is the difference between a tool that is idempotent and a tool that is
 //! merely repeatable.
 //!
-//! # Why the hook installer writes into the same file
+//! # Who writes it
 //!
-//! `hooks/install.py` owns the merge into the agent's settings file, and it runs
-//! standalone as well as under `keyless setup`. Two receipts would drift, so
-//! there is one, and the two programs own disjoint keys in it: this module owns
-//! `files`, the installer owns `claude`. Neither rewrites the other's key —
-//! see `_load_receipt` in `hooks/install.py`.
+//! `keyless setup` alone. `files` holds the files it wrote whole; `claude`
+//! holds what it merged into Claude Code's settings file, which is another
+//! program's, so it records entries rather than a digest.
 
 use std::io;
 use std::path::{Path, PathBuf};
@@ -73,9 +71,9 @@ pub struct FileRecord {
     pub remove_on_uninstall: bool,
 }
 
-/// What the hook installer merged into the agent's settings file.
+/// What setup merged into the agent's settings file.
 ///
-/// Written by `hooks/install.py`, read by both. Entries rather than a digest,
+/// Entries rather than a digest,
 /// because the file belongs to another program and is expected to change
 /// underneath us for reasons that have nothing to do with this tool.
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq, Default)]
@@ -85,7 +83,9 @@ pub struct ClaudeRecord {
     /// Whether that file did not exist before.
     #[serde(default)]
     pub created: bool,
-    /// The events a handler was registered on.
+    /// The events setup registered or migrated a pointer on. Uninstall removes
+    /// the keyless handler on each, and setup does not re-add one somebody
+    /// removed from an event on this list.
     #[serde(default)]
     pub events: Vec<String>,
     /// The `permissions.allow` rules that were added — never the ones that were

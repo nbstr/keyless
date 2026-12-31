@@ -13,13 +13,20 @@ Proton Pass, the macOS Keychain, Vault, Doppler, or a `.env` file.
 
 ```console
 $ keyless setup
-~/.claude/settings.json: added a PreToolUse handler; added a PostToolUse handler; added 4 permission allow rule(s); added 8 permission deny rule(s)
+  ✔ guards    proven     ~/.claude/settings.json
+                         added a PreToolUse handler
+                         added a PostToolUse handler
+                         added a SessionStart handler
+                         added 4 permission allow rule(s)
+                         added 8 permission deny rule(s)
 ```
 
-`keyless setup` installs this pack along with everything else, which is the point
-of it: for a while the binaries had one installer and this pack had another, and
-neither mentioned the other. `./install.sh` still works standalone and does the
-same merge.
+`keyless setup` registers entries that name only the `keyless` binary
+(`keyless hook pre-tool-use --agent claude-code --registered-timeout 60`, its
+`post-tool-use` twin, and `keyless guide --session-start --agent claude-code`),
+and replaces any entry that runs `keyless_hook.py` with them. `keyless_hook.py`
+forwards to the engine, so an entry not yet replaced keeps working.
+`./install.sh` registers this Python pack directly and goes when the pack does.
 
 **Turning it off is one word**, and reaching for it is better than working around
 the pack by hand:

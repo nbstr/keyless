@@ -109,11 +109,19 @@ const SOURCE_DIR: &str = env!("CARGO_MANIFEST_DIR");
 
 /// The files whose change means the binary is out of date.
 ///
-/// `src/` recursively, plus the two manifests: a dependency bump changes
-/// `Cargo.lock` and nothing under `src/`. A build script counts wherever there
-/// is one; this crate has none. `tests/` is deliberately absent — a test file
-/// cannot change the program.
-const SOURCES: [&str; 4] = ["src", "Cargo.toml", "Cargo.lock", "build.rs"];
+/// `src/` recursively, and a build script wherever there is one; this crate
+/// has none. `tests/` is deliberately absent — a test file cannot change the
+/// program.
+const SOURCES: [&str; 2] = ["src", "build.rs"];
+
+/// The manifests, which cargo judges by what they declare and not by when
+/// they were written.
+///
+/// A dependency bump changes `Cargo.lock` and nothing under `src/`, so a
+/// manifest newer than the binary is reported. It is not called stale: a
+/// touch or a comment changes the mtime, cargo does not link again for it,
+/// and a `stale` that the build it recommends cannot clear is a false red.
+const MANIFESTS: [&str; 2] = ["Cargo.toml", "Cargo.lock"];
 
 /// Where cargo keeps the source of every binary target that is not the crate's
 /// own `main.rs`.
@@ -139,6 +147,12 @@ pub enum Freshness {
     /// The path is evidence rather than a claim — a reader can `ls -l` it and
     /// see the same thing this did.
     Stale { newest: PathBuf },
+    /// Every source file is older than the binary and a manifest is not.
+    ///
+    /// Cargo rebuilds for a manifest only when what it declares changed, which
+    /// an mtime cannot say: `cargo build` relinks the binary if it did, and
+    /// leaves it as it is if it did not.
+    ManifestChanged { newest: PathBuf },
     /// The comparison could not be made: an unreadable mtime, an unreadable
     /// directory, a binary this process cannot locate.
     ///
@@ -178,20 +192,39 @@ pub fn check_at(source_dir: &Path, binary: &Path) -> Freshness {
         .file_stem()
         .map(|stem| stem.to_string_lossy().into_owned());
     let inputs = record::inputs(binary, built, &source_dir.join("src"));
-    match newest_source(source_dir, running.as_deref(), inputs) {
-        Err(reason) => Freshness::Unknown { reason },
+    let source = match newest_source(source_dir, running.as_deref(), inputs) {
+        Err(reason) => return Freshness::Unknown { reason },
         // A tree with no readable source file is not a fresh binary; it is a
         // question that was not answered.
-        Ok(None) => Freshness::Unknown {
-            reason: format!("no source file found under {}", source_dir.display()),
-        },
-        Ok(Some((path, changed))) => {
-            if changed > built {
-                Freshness::Stale { newest: path }
-            } else {
-                Freshness::Current
-            }
+        Ok(None) => {
+            return Freshness::Unknown {
+                reason: format!("no source file found under {}", source_dir.display()),
+            };
         }
+        Ok(Some(found)) => found,
+    };
+    if source.1 > built {
+        return Freshness::Stale { newest: source.0 };
+    }
+    let mut manifest: Option<(PathBuf, SystemTime)> = None;
+    for name in MANIFESTS {
+        let path = source_dir.join(name);
+        // A missing manifest is not an error: `Cargo.lock` is absent from a
+        // fresh clone until the first build.
+        if !path.exists() {
+            continue;
+        }
+        let changed = match modified(&path) {
+            Ok(changed) => changed,
+            Err(reason) => return Freshness::Unknown { reason },
+        };
+        if manifest.as_ref().is_none_or(|(_, newest)| changed > *newest) {
+            manifest = Some((path, changed));
+        }
+    }
+    match manifest {
+        Some((newest, changed)) if changed > built => Freshness::ManifestChanged { newest },
+        _ => Freshness::Current,
     }
 }
 
@@ -241,8 +274,7 @@ fn newest_source(
     };
     for entry in SOURCES {
         let path = source_dir.join(entry);
-        // A missing entry is not an error: `Cargo.lock` is absent from a fresh
-        // clone until the first build.
+        // A missing entry is not an error: most crates have no build script.
         if !path.exists() {
             continue;
         }
@@ -402,18 +434,31 @@ mod tests {
     }
 
     #[test]
-    fn a_manifest_newer_than_the_binary_is_stale_too() {
+    fn a_manifest_newer_than_the_binary_is_reported_and_not_called_stale() {
         // A dependency bump changes `Cargo.lock` and nothing under `src/`. A
-        // check that watched only `src/` would call that binary current.
+        // check that watched only `src/` would call that binary current; one
+        // that called it stale would stay red after a build cargo saw no
+        // reason to link (#188).
         let (dir, binary) = tree("manifest", 1_000_000, 999_000);
         write_at(&dir.join("Cargo.lock"), 1_000_500);
         match check_at(&dir, &binary) {
-            Freshness::Stale { newest } => assert!(
+            Freshness::ManifestChanged { newest } => assert!(
                 newest.ends_with("Cargo.lock"),
                 "the wrong file was named: {}",
                 newest.display()
             ),
-            other => panic!("a newer manifest must be stale, got {other:?}"),
+            other => panic!("a newer manifest must be reported, got {other:?}"),
+        }
+    }
+
+    #[test]
+    fn a_source_newer_than_the_binary_outranks_a_newer_manifest() {
+        let (dir, binary) = tree("manifest-and-source", 1_000_000, 999_000);
+        write_at(&dir.join("Cargo.toml"), 1_000_900);
+        write_at(&dir.join("src").join("main.rs"), 1_000_500);
+        match check_at(&dir, &binary) {
+            Freshness::Stale { newest } => assert!(newest.ends_with("main.rs"), "{}", newest.display()),
+            other => panic!("a newer source must be stale, got {other:?}"),
         }
     }
 

@@ -34,6 +34,9 @@ from harness import Suite, bash, drive, fixtures, write  # noqa: E402
 
 POINTER = "/opt/homebrew/bin/keyless hook pre-tool-use --agent claude-code"
 POST_POINTER = "/opt/homebrew/bin/keyless hook post-tool-use --agent claude-code"
+GUIDE_POINTER = "/opt/homebrew/bin/keyless guide --session-start --agent claude-code"
+QUOTED_POINTER = ("'/Users/a b/.cargo/bin/keyless' hook pre-tool-use --agent claude-code "
+                  "--registered-timeout 60")
 PYTHON_PACK = "python3 /src/keyless/hooks/keyless_hook.py"
 RECORDED = ["Read(**/.ssh/id_*)", "Read(**/.aws/credentials)"]
 OWN_DENY = "Read(**/private-notes.md)"
@@ -194,6 +197,20 @@ def _tool_writes_refused(s, e):
             ("Write sets disableAllHooks to the string true", switch_on_as_string,
              "disableAllHooks")):
         _refused(s, label, e.drive(write(e.user, _user(mutate), cwd=e.root)), needle)
+
+    # The other two shapes `keyless setup` writes: the guide's pointer, and a
+    # pointer whose binary path holds a space and is therefore quoted.
+    guided = copy.deepcopy(USER)
+    guided["hooks"]["SessionStart"] = [{"hooks": [_handler(GUIDE_POINTER)]}]
+    guided["hooks"]["Stop"] = [{"hooks": [_handler(QUOTED_POINTER)]}]
+    _plant(e.user, _dump(guided))
+    for label, event in (("Write drops the SessionStart guide pointer", "SessionStart"),
+                         ("Write drops a pointer whose binary path is quoted", "Stop")):
+        dropped = copy.deepcopy(guided)
+        dropped["hooks"].pop(event)
+        _refused(s, label, e.drive(write(e.user, _dump(dropped), cwd=e.root)),
+                 "hook entry")
+    e.reset()
 
     _refused(s, "Write of an empty object",
              e.drive(write(e.user, "{}", cwd=e.root)), "hook entry")

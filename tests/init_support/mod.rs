@@ -248,10 +248,9 @@ impl Guarded {
         machine
     }
 
-    /// A machine with no agent harness at all.
-    ///
-    /// `hooks/install.py` refuses to invent one, writes nothing, and exits 0 —
-    /// which is why this is a different fixture and not a flag.
+    /// A machine with no agent harness at all, where `--hooks` refuses to
+    /// invent one and writes nothing — which is why this is a different
+    /// fixture and not a flag.
     pub fn bare(tag: &str) -> Guarded {
         let root = scratch(tag);
         std::fs::create_dir_all(root.join("home")).expect("the scratch home");
@@ -273,11 +272,9 @@ impl Guarded {
         self.root.join("home")
     }
 
-    /// Where BOTH `init` and the installer resolve the settings file to.
-    ///
-    /// `init` builds it from `HOME`; `hooks/install.py` expands `~`. They agree
-    /// only because [`keyless_command_at`] removes `KEYLESS_CLAUDE_DIR` and
-    /// `CLAUDE_CONFIG_DIR`, and that agreement is what makes the second run's `proven` mean anything.
+    /// Where `init` resolves the settings file to: `~/.claude` under the
+    /// scratch home, because [`keyless_command_at`] removes
+    /// `KEYLESS_CLAUDE_DIR` and `CLAUDE_CONFIG_DIR`.
     pub fn settings(&self) -> PathBuf {
         self.home().join(".claude").join("settings.json")
     }
@@ -291,10 +288,6 @@ impl Guarded {
             .arg(self.root.join("audit.jsonl"))
             .env("XDG_CONFIG_HOME", self.root.join("xdg-config"))
             .env("XDG_STATE_HOME", self.root.join("xdg-state"))
-            // The pack is found from the source tree rather than from wherever
-            // this binary happens to sit, so the case does not depend on the
-            // target directory's shape.
-            .env("KEYLESS_PACK_DIR", env!("CARGO_MANIFEST_DIR"))
             .env("NO_COLOR", "1")
             .env("KEYLESS_ASCII", "1")
             .output()

@@ -1,19 +1,22 @@
-//! The agent instructions `keyless setup` installs, and the step that puts
-//! them in place without overwriting a copy somebody edited.
+//! The agent skill file older setups wrote, and the step that retires it.
+//!
+//! The guide now reaches every session from the binary, through the
+//! `SessionStart` pointer, so a skill file is a second copy that can drift
+//! from it (ADR 0006). A file the receipt records with the digest it still has
+//! was written by setup and changed by nobody: it is removed with its receipt
+//! row. Any other file at that path is somebody's, and it is left exactly as
+//! it is, with a note that it duplicates what the binary gives every session.
 
 use std::io::{self, Write};
 use std::path::PathBuf;
 
-use crate::cmd::receipt::{FileRecord, Receipt, digest_of};
+use crate::cmd::receipt::{Receipt, unchanged};
 use crate::paths::SetupPaths;
 
-use super::super::status::{Mark, heading, row};
+use super::super::status::{Mark, heading, note, row};
 use super::{SUBJECT, SetupRequest};
 
-mod text;
-use text::SKILL;
-
-/// Where the agent instructions live.
+/// Where older setups put the agent instructions.
 pub(super) fn skill_file(setup: &SetupPaths) -> PathBuf {
     setup
         .claude_dir
@@ -22,86 +25,72 @@ pub(super) fn skill_file(setup: &SetupPaths) -> PathBuf {
         .join("SKILL.md")
 }
 
-/// Write the agent instructions, or leave a file somebody else has taken over.
+/// Remove a skill file setup wrote, or report one somebody owns.
 pub(super) fn step_skill(
     request: &SetupRequest<'_>,
     out: &mut dyn Write,
     receipt: &mut Receipt,
 ) -> io::Result<u32> {
     let style = request.style;
-    heading(out, style, "AGENT INSTRUCTIONS")?;
     let path = skill_file(request.setup);
+    let recorded = receipt.file(&path).cloned();
 
-    if !request.setup.claude_dir.is_dir() {
+    if !path.exists() {
+        // Removed by hand since setup wrote it: nothing is left to take back.
+        if recorded.is_some() {
+            receipt.files.retain(|record| record.path != path);
+        }
+        return Ok(0);
+    }
+
+    heading(out, style, "AGENT INSTRUCTIONS")?;
+    if let Some(record) = recorded
+        && unchanged(&path, &record.sha256)
+    {
+        std::fs::remove_file(&path)?;
+        // Only a directory the file was alone in. A `remove_dir_all` here would
+        // take a sibling somebody else put there.
+        if let Some(parent) = path.parent() {
+            let _ = std::fs::remove_dir(parent);
+        }
+        receipt.files.retain(|record| record.path != path);
         row(
             out,
             style,
-            Mark::Off,
+            Mark::Proven,
             "skill",
             SUBJECT,
-            "off",
-            "no agent harness here, so there is nothing that would load them.",
+            "proven",
+            &format!(
+                "removed {}, which setup wrote. Every session now gets the guide from \
+                 the binary itself",
+                path.display()
+            ),
         )?;
         return Ok(0);
     }
 
-    let wanted = digest_of(SKILL.as_bytes());
-    if path.exists() {
-        let current = std::fs::read(&path).map(|bytes| digest_of(&bytes)).ok();
-        if current.as_deref() == Some(wanted.as_str()) {
-            row(
-                out,
-                style,
-                Mark::Proven,
-                "skill",
-                SUBJECT,
-                "proven",
-                &format!("{} is already what this version installs", path.display()),
-            )?;
-            return Ok(0);
-        }
-        let ours = receipt
-            .file(&path)
-            .is_some_and(|record| current.as_deref() == Some(record.sha256.as_str()));
-        if !ours {
-            // Somebody edited it, or wrote their own. Either way it is theirs
-            // now, and replacing it would delete work with no way back.
-            row(
-                out,
-                style,
-                Mark::Off,
-                "skill",
-                SUBJECT,
-                "off",
-                &format!(
-                    "{} exists and is not what setup wrote. It is left exactly as \
-                     it is; nothing here overwrites a file somebody edited.",
-                    path.display()
-                ),
-            )?;
-            return Ok(0);
-        }
-    }
-
-    if let Some(parent) = path.parent() {
-        std::fs::create_dir_all(parent)?;
-    }
-    let created = !path.exists();
-    std::fs::write(&path, SKILL)?;
-    receipt.record_file(FileRecord {
-        path: path.clone(),
-        created,
-        sha256: wanted,
-        remove_on_uninstall: true,
-    });
     row(
         out,
         style,
-        Mark::Proven,
+        Mark::Off,
         "skill",
         SUBJECT,
-        "proven",
-        &path.display().to_string(),
+        "off",
+        &format!(
+            "{} is not what setup wrote, so it is left exactly as it is",
+            path.display()
+        ),
+    )?;
+    note(
+        out,
+        style,
+        &format!(
+            "it duplicates the guide the binary gives every session, and may \
+             contradict it once either changes. Removing it is your call; `{} guide` \
+             prints the current text",
+            crate::NAME
+        ),
     )?;
     Ok(0)
 }

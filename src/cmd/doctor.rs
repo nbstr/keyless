@@ -94,7 +94,7 @@ use crate::paths::Paths;
 use crate::store::Registry;
 
 use self::build::report_build;
-pub use self::hooks::HookEnv;
+pub use self::hooks::{HookEnv, limit_row};
 use self::hooks::report_hooks;
 use self::names::report_names;
 use self::paths::report_paths;
@@ -190,6 +190,7 @@ pub fn doctor(request: &DoctorRequest<'_>, out: &mut dyn Write) -> io::Result<i3
         // Every Python registration, beside the switch: a script that has gone
         // refuses every tool call, so it is red at the top, not a footnote.
         problems += report_hooks(&setup.settings(), hook_env, style, out)?;
+        problems += self::hooks::pointers::report_pointers(setup, hook_env, style, out)?;
     }
     if let Some(resolved) = resolution {
         report_paths(resolved, style, out)?;
@@ -296,8 +297,7 @@ fn guards(
     heading(out, style, "GUARDS")?;
     match crate::cmd::setup::guards(setup) {
         Guards::Armed => {
-            let registered = std::fs::read_to_string(setup.settings())
-                .is_ok_and(|text| text.contains("keyless_hook.py"));
+            let registered = crate::cmd::setup::register::registered(&setup.settings());
             if registered {
                 row(
                     out,
