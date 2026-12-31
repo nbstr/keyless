@@ -647,7 +647,7 @@
   "id": "M94-vault-blind-to-quoted-substitution",
   "why": "Removes the substitution view from the shared `command_texts`. `echo \"$(op read …)\"` then reads as one quoted word and renders no verdict — the one spelling of a vault read that reaches a print verb unrefused, while the unquoted spelling still denies.",
   "file": "keyless_hooks/executed.py",
-  "find": "            nxt.extend(text[a:b] for a, b, _ in substitution_spans(executed_view(text, docs)))\n",
+  "find": "            nxt.extend((text[a:b], at(a))\n                       for a, b, _ in substitution_spans(executed_view(text, docs)))\n",
   "replace": ""
  },
  {
@@ -717,7 +717,7 @@
   "id": "M104-fed-heredoc-not-read",
   "why": "Stops reading here-document bodies fed to an interpreter, so `bash <<EOF` with `keyless disable` or a vault verb on a line of its own runs past KL-SWITCH, KL-VAULT and KL-RUNNER.",
   "file": "keyless_hooks/executed.py",
-  "find": "            nxt.extend(fed_bodies([doc for doc in docs if not (\n                opened and _read_as_payload(doc, text, payloads))], interpreters))\n",
+  "find": "            nxt.extend((body, at(doc.start)) for doc, body in _fed_bodies(fed, interpreters))\n",
   "replace": ""
  },
  {
@@ -1340,8 +1340,8 @@
   "id": "MS11-cd-not-followed",
   "why": "`cd sub && bash only-here.sh` runs sub/only-here.sh. Resolving against the call's cwd alone finds nothing: `fires: cd to a literal dir, then a relative script` must red.",
   "file": "keyless_hooks/scripts.py",
-  "find": "zip(spans, Walk(text, [cwd]).cwds):",
-  "replace": "zip(spans, [[cwd]] * len(spans)):"
+  "find": "zip(spans, Walk(text, cwds).cwds):",
+  "replace": "zip(spans, [cwds] * len(spans)):"
  },
  {
   "id": "MS12-unquoted-c-word-ignored",
@@ -1361,8 +1361,8 @@
   "id": "MS16-scripts-unwired",
   "why": "The wiring: `scripts_in` is the only place a script file becomes a text to scan. Unhooking it reopens the planted bypass.",
   "file": "keyless_hooks/vaultscan.py",
-  "find": "                for body, path, at in scripts_in(text, where, reading,",
-  "replace": "                for body, path, at in [] if True else scripts_in(text, where, reading,"
+  "find": "                for body, path, ran in scripts_in(text, at, reading,",
+  "replace": "                for body, path, ran in [] if True else scripts_in(text, at, reading,"
  },
  {
   "id": "MS17-nested-scripts-not-followed",
@@ -2502,8 +2502,8 @@
   "id": "MSEAL4-a-seal-is-not-inherited",
   "why": "A text reached from a sealed one is read as unsealed when its own statement carries no seal, so a nested `keyless run` without `--sealed` inside a seal is refused although its output lands in the seal. `sealed lifts: an unsealed keyless run inside the seal` must red.",
   "file": "keyless_hooks/vaultscan.py",
-  "find": "                    pending[sealed or seals].append((tail, origin, where, depth))\n",
-  "replace": "                    pending[seals].append((tail, origin, where, depth))\n"
+  "find": "                    pending[sealed or seals].append((tail, origin, ran, depth))\n",
+  "replace": "                    pending[seals].append((tail, origin, ran, depth))\n"
  },
  {
   "id": "MSEAL5-the-flag-read-before-the-verb",
@@ -2558,8 +2558,8 @@
   "id": "MPIPE1-piped-programs-unread",
   "why": "The wiring: `piped_programs` is the only place a program piped into a shell becomes a text. Unhooking it reopens `echo '<verb>' | sh` (#163): `piped fires: echo into sh` must red.",
   "file": "keyless_hooks/vaultscan.py",
-  "find": "            for kind, program, seals in piped_programs(text):\n",
-  "replace": "            for kind, program, seals in []:\n"
+  "find": "            for offset, kind, program, seals in piped_programs_at(text):\n",
+  "replace": "            for offset, kind, program, seals in []:\n"
  },
  {
   "id": "MPIPE2-undecidable-pipe-not-refused",
@@ -2621,7 +2621,7 @@
   "id": "M293-substitutions-not-read",
   "why": "A literal printer's substitution stops being read: `eval \"$(echo <verb>)\"` is allowed again.",
   "file": "keyless_hooks/piped.py",
-  "find": "    out = [(LITERAL, program, False) for program in _substituted_programs(text)]\n",
+  "find": "    out = [(at, LITERAL, program, False) for at, program in _substituted_programs(text)]\n",
   "replace": "    out = []\n"
  },
  {
@@ -2761,7 +2761,7 @@
   "id": "MG7-process-calls-not-read",
   "why": "Every command a program in another language runs goes unseen again: `refuses: py_system` must red.",
   "file": "keyless_hooks/executed.py",
-  "find": "            nxt.extend(process_commands(text, docs, interpreters))\n",
+  "find": "            nxt.extend((command, at(offset))\n                       for offset, command in _process_commands(text, docs, interpreters))\n",
   "replace": ""
  },
  {
@@ -2915,8 +2915,8 @@
   "id": "MG29-texts-counted",
   "why": "A count of texts is spent by harmless ones, and hides the text after them: `refuses: behind 70, distinct process calls` must red.",
   "file": "keyless_hooks/executed.py",
-  "find": "            if left < 0 or text in seen or not text.strip():\n",
-  "replace": "            if len(out) >= 64 or text in seen or not text.strip():\n"
+  "find": "            if left < 0 or key in seen or not text.strip():\n",
+  "replace": "            if len(out) >= 64 or key in seen or not text.strip():\n"
  },
  {
   "id": "MG30-delegations-counted",
@@ -3736,5 +3736,145 @@
   "file": "keyless_hooks/piped.py",
   "find": "    return command_word and (not before or before[-1].isspace())\n",
   "replace": "    return command_word\n"
+ },
+ {
+  "id": "H194-D1-delegated-command-not-a-statement",
+  "why": "The command `find -exec` runs is no statement again, so `find . -exec <vault verb> \\;` reaches no gate (#194): `KL-VAULT through -exec ;` must red.",
+  "file": "keyless_hooks/shellview.py",
+  "find": "    for a, b in delegated_spans(cmd, start, end):\n        out.append((a, b))\n",
+  "replace": "    for a, b in ():\n        out.append((a, b))\n"
+ },
+ {
+  "id": "H194-D2-delegated-command-one-reading",
+  "why": "A delegated command loses its other head readings, so `find . -exec sudo --frobnicate x <verb> \\;` is judged headed `x` alone: `KL-VAULT through behind an unknown wrapper option` must red.",
+  "file": "keyless_hooks/shellview.py",
+  "find": "        out.extend(_readings_spans(cmd, a, b))\n",
+  "replace": ""
+ },
+ {
+  "id": "H194-D3-a-semicolon-ends-nothing",
+  "why": "A delegated command runs past its `\\;` into the next operand, so `-exec ls {} \\; -exec env \\;` is one command headed `ls`: `statements of find . -exec ls {} \\; -exec env \\;` must red.",
+  "file": "keyless_hooks/delegation.py",
+  "find": "    return toks[j] in _SEMICOLONS or toks[j] == \"+\" and toks[j - 1] == \"{}\"\n",
+  "replace": "    return toks[j] == \"+\" and toks[j - 1] == \"{}\"\n"
+ },
+ {
+  "id": "H194-D4-a-plus-ends-anywhere",
+  "why": "`find` ends a command at `+` only straight after `{}`; cut at any `+`, `-exec env + x {} +` loses its arguments: `statements of find . -exec env + x {} +` must red.",
+  "file": "keyless_hooks/delegation.py",
+  "find": "    return toks[j] in _SEMICOLONS or toks[j] == \"+\" and toks[j - 1] == \"{}\"\n",
+  "replace": "    return toks[j] in _SEMICOLONS or toks[j] == \"+\"\n"
+ },
+ {
+  "id": "H194-D5-the-head-delegates",
+  "why": "The first word of a statement is read as an operand, so a statement that starts with an operand-shaped word hands a command on: `statements of -exec env` must red.",
+  "file": "keyless_hooks/delegation.py",
+  "find": "    for k in range(1, len(toks) - 1):\n",
+  "replace": "    for k in range(0, len(toks) - 1):\n"
+ },
+ {
+  "id": "H194-D6-a-delegated-dump-is-rewritten",
+  "why": "The mask is spliced into `find`'s own expression ahead of its `\\;` instead of the call being refused: `not spliced: find . -exec env \\;` must red.",
+  "file": "keyless_hooks/checks/env_dump.py",
+  "find": "        if _delegated(cmd, spans, idx):\n",
+  "replace": "        if False:\n"
+ },
+ {
+  "id": "H194-D7-a-delegated-shell-prints-nothing",
+  "why": "The shell string `find -exec sh -c` runs is not followed for what it prints: `KL-ENV through -exec sh -c` must red.",
+  "file": "keyless_hooks/printed.py",
+  "find": "        heads = {head}.union(delegated_heads(base[a:b]))\n",
+  "replace": "        heads = {head}\n"
+ },
+ {
+  "id": "H194-D8-an-echo-shadows-the-shell",
+  "why": "A `find` that runs both `echo` and `sh -c` follows only the echo: `followed: find . -exec echo {} \\; -exec sh -c 'env' \\;` must red.",
+  "file": "keyless_hooks/printed.py",
+  "find": "        if heads & LOCAL_SHELLS:\n",
+  "replace": "        elif heads & LOCAL_SHELLS:\n"
+ },
+ {
+  "id": "H190-Q1-joined-pieces-unread",
+  "why": "A shell string joined from quoted pieces is read piece by piece again (#190): `KL-VAULT: -c, split at the space` must red.",
+  "file": "keyless_hooks/shellview.py",
+  "find": "        if joined is not None and joined != inner and joined.strip():\n",
+  "replace": "        if False:\n"
+ },
+ {
+  "id": "H190-Q2-eval-pieces-unjoined",
+  "why": "`eval 'e''nv'` is read with its inner quotes kept, a word no shell runs: `KL-ENV: eval, split in the word` must red.",
+  "file": "keyless_hooks/shellglob.py",
+  "find": "            joined = \" \".join(shell_value(rest[a:b]) or rest[a:b] for a, b in spans)\n",
+  "replace": "            joined = inner\n"
+ },
+ {
+  "id": "H190-Q3-dump-needle-quote-blind",
+  "why": "The cheap test skips a call whose dump is spelled in quoted pieces, `bash -c 'e''nv'`: `KL-ENV: -c, split in the word` must red.",
+  "file": "keyless_hooks/checks/env_dump.py",
+  "find": "            or _DUMP_NEEDLE.search(_QUOTES.sub(\"\", payload.command))\n",
+  "replace": ""
+ },
+ {
+  "id": "H190-C1-nested-text-runs-where-the-call-starts",
+  "why": "A string run after a `cd` resolves its scripts from where the call starts (#190): `KL-VAULT: bash -c after &&` must red.",
+  "file": "keyless_hooks/executed.py",
+  "find": "            at = Walk(text, cwds).at if cwds is not None else _nowhere\n",
+  "replace": "            at = (lambda _offset: cwds) if cwds is not None else _nowhere\n"
+ },
+ {
+  "id": "H190-C2-one-text-one-directory",
+  "why": "The same string run from two directories is read from the first only: `KL-VAULT: one string run from two directories` must red.",
+  "file": "keyless_hooks/executed.py",
+  "find": "            key = (text, None if cwds is None else tuple(cwds))\n",
+  "replace": "            key = text\n"
+ },
+ {
+  "id": "H190-C3-scan-one-text-one-directory",
+  "why": "The vault scan follows a text's scripts from the first directory it runs in only: `KL-VAULT: one keyless run child from two directories` must red.",
+  "file": "keyless_hooks/vaultscan.py",
+  "find": "            if (text, tuple(at)) in seen:\n                continue\n            seen.add((text, tuple(at)))\n",
+  "replace": "            if text in seen:\n                continue\n            seen.add(text)\n"
+ },
+ {
+  "id": "H190-C4-a-run-child-runs-where-the-text-starts",
+  "why": "A `keyless run` child after a `cd` resolves its scripts from where its text starts: `KL-VAULT: a keyless run child` must red.",
+  "file": "keyless_hooks/vaultscan.py",
+  "find": "                    pending[sealed or seals].append((tail, origin, ran, depth))\n",
+  "replace": "                    pending[sealed or seals].append((tail, origin, at, depth))\n"
+ },
+ {
+  "id": "H190-C5-a-piped-program-runs-where-the-text-starts",
+  "why": "A program piped into a shell after a `cd` resolves its scripts from where its text starts: `KL-VAULT: a program piped into sh` must red.",
+  "file": "keyless_hooks/vaultscan.py",
+  "find": "                    pending[sealed or seals].append((program, origin, walk.at(offset), depth))\n",
+  "replace": "                    pending[sealed or seals].append((program, origin, at, depth))\n"
+ },
+ {
+  "id": "H190-C6-an-alias-runs-where-the-text-starts",
+  "why": "An alias body defined after a `cd` resolves its scripts from where its text starts: `KL-VAULT: an alias body, a program to run later` must red.",
+  "file": "keyless_hooks/vaultscan.py",
+  "find": "                    pending[sealed].append((body, origin, ran, depth))\n",
+  "replace": "                    pending[sealed].append((body, origin, at, depth))\n"
+ },
+ {
+  "id": "H190-C7-a-printed-text-runs-where-the-call-starts",
+  "why": "KL-FILE and KL-ENV follow a printing string after a `cd` into scripts from where the call starts: `KL-FILE: bash -c after &&` must red.",
+  "file": "keyless_hooks/filetexts.py",
+  "find": "        for text, cwds in ([(t.text, t.cwds) for t in printed_texts(top, where)] if printed\n",
+  "replace": "        for text, cwds in ([(t.text, where) for t in printed_texts(top, where)] if printed\n"
+ },
+ {
+  "id": "H190-C8-a-run-child-is-followed-from-the-start",
+  "why": "KL-FILE, KL-ENV and KL-SWITCH follow a `keyless run` child after a `cd` from where the call starts: `KL-FILE: a keyless run child` must red.",
+  "file": "keyless_hooks/filetexts.py",
+  "find": "                        pending.append((child, ran))\n",
+  "replace": "                        pending.append((child, [start]))\n"
+ },
+ {
+  "id": "H190-C9-a-script-string-runs-where-the-script-starts",
+  "why": "A string a script runs after its own `cd` is followed from the script's directory: `KL-FILE: a script that runs a string after a cd` must red.",
+  "file": "keyless_hooks/filetexts.py",
+  "find": "                for inner, ran in ([(t.text, t.cwds) for t in texts] if printed\n",
+  "replace": "                for inner, ran in ([(t.text, [script.cwd]) for t in texts] if printed\n"
  }
 ]

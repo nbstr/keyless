@@ -21,7 +21,8 @@ import bisect
 import re
 
 from .arithmetic import arithmetic_end as _arithmetic_end
-from .dollar_quotes import quoted_text
+from .delegation import DELEGATING_OPERANDS, delegated_ranges
+from .dollar_quotes import quoted_text, shell_value
 from .heredoc_lex import HEREDOC_OPEN, Heredoc, heredocs
 from .languages import FOREIGN, runs_inline_code
 from .wrappers import (AMBIGUOUS, FLAG, GRAMMAR, OPTIONAL, STRING, UNKNOWN, VALUE,
@@ -33,8 +34,10 @@ __all__ = [
     "statement_spans", "statements_before", "statements", "head_of", "head_or_wrapper", "words",
     "candidate_operands", "file_operands", "file_operands_spanned",
     "expand_local_assignments", "expansion",
-    "interpreter_payloads", "rest_after_head", "first_positional",
-    "positional_span", "delegated_head", "delegated_heads", "head_readings",
+    "interpreter_payloads", "interpreter_payloads_at", "code_words", "rest_after_head",
+    "first_positional",
+    "positional_span", "delegated_head", "delegated_heads", "delegated_spans",
+    "head_readings",
     "option_values", "wrapper_command_strings", "Reading", "HEREDOC_OPEN",
     "flatten_substitutions", "substitution_payloads", "substitution_spans",
     "assignment_split", "is_wrapper", "unquote", "tokens",
@@ -302,7 +305,31 @@ def _alternate_spans(cmd, start, end):
     middle of a stack ends where its command begins, because the command is a
     statement already: spelling the rest of the line once per level would make
     every check quadratic in the depth.
+
+    And so does the command after `find`'s `-exec`, `-execdir`, `-ok` or
+    `-okdir` (`delegated_spans`), with its own readings.
     """
+    out = _readings_spans(cmd, start, end)
+    for a, b in delegated_spans(cmd, start, end):
+        out.append((a, b))
+        out.extend(_readings_spans(cmd, a, b))
+    return sorted(set(out))
+
+
+def delegated_spans(cmd, start, end):
+    """(start, end) of each command a delegating operand of this statement runs,
+    `delegation.delegated_ranges` over its words."""
+    text = strip_heredocs(cmd[start:end])
+    if "-exec" not in text and "-ok" not in text:
+        return []
+    spans = words(text)
+    return [(start + spans[a][0], start + spans[b - 1][1])
+            for a, b in delegated_ranges([text[x:y] for x, y in spans])]
+
+
+def _readings_spans(cmd, start, end):
+    """The head readings and argv commands of one statement, `_alternate_spans`'
+    first two kinds."""
     text = strip_heredocs(cmd[start:end])
     walk = _head_walk(text)
     runners = "argv" in text or "ARGV" in text
@@ -329,7 +356,7 @@ def _alternate_spans(cmd, start, end):
                 out.append((start + at, stop))
                 if nested or len(inner.readings) > 1:
                     pending.append((k, inner))
-    return sorted(out)
+    return out
 
 
 def _argv_commands(spans, toks, reading):
@@ -1050,16 +1077,24 @@ def interpreter_payloads(cmd, interpreters, depth=2):
     command-shaped check re-scan it as what it is, at one level of nesting per
     call and a bounded total.
     """
+    return [text for _at, text in interpreter_payloads_at(cmd, interpreters, depth)]
+
+
+def interpreter_payloads_at(cmd, interpreters, depth=2):
+    """[(offset, text)] — `interpreter_payloads`, each with the offset in `cmd`
+    of the statement that hands the text on, which is where it runs."""
     out = []
     if not cmd or depth <= 0:
         return out
-    for stmt in statements(cmd):
+    for at, end in statement_spans(cmd):
+        stmt = cmd[at:end]
         # `script -c`, `su -c`, `flock -c`, `env -S`, `watch`: a wrapper handed
         # its command as a STRING. It is a command line whatever the head is.
         for scripted in wrapper_command_strings(stmt):
             if scripted.strip():
-                out.append(scripted)
-                out.extend(interpreter_payloads(scripted, interpreters, depth - 1))
+                out.append((at, scripted))
+                out.extend((at, t) for t in interpreter_payloads(scripted, interpreters,
+                                                                 depth - 1))
         head = head_of(stmt)
         if head not in interpreters:
             continue
@@ -1068,11 +1103,34 @@ def interpreter_payloads(cmd, interpreters, depth=2):
             # `python3 find.py 'pass received'` hands the script an ARGUMENT.
             # Only a shell runs its arguments; see `languages`.
             continue
-        for start, end in spans:
-            inner = quoted_text(stmt[start:end])
-            if inner is not None and inner.strip():
-                out.append(inner)
-                out.extend(interpreter_payloads(inner, interpreters, depth - 1))
+        for inner in code_words(stmt, spans):
+            out.append((at, inner))
+            out.extend((at, t) for t in interpreter_payloads(inner, interpreters, depth - 1))
+    return out
+
+
+def code_words(stmt, spans):
+    """The code each quoted word of `stmt` hands the program, `spans` its words.
+
+    A word that is one quoted string gives its inside as written. A word the
+    shell JOINS from quoted pieces gives the joined text too: `bash -c 'op
+    '"read x"` runs `op read x`, which neither piece spells, and `'o''p read x'`
+    is one string to a reader of its first and last characters with the inner
+    quotes still in it. Both readings are kept, the way an operand is read raw
+    and collapsed, because the joined one is a guess wherever `shell_value`
+    leaves a parameter as written.
+    """
+    out = []
+    for start, end in spans:
+        word = stmt[start:end]
+        inner = quoted_text(word)
+        if inner is not None and inner.strip():
+            out.append(inner)
+        if "'" not in word and '"' not in word:
+            continue
+        joined = shell_value(word)
+        if joined is not None and joined != inner and joined.strip():
+            out.append(joined)
     return out
 
 
@@ -1133,12 +1191,6 @@ def positional_span(stmt, index=0):
     return "", -1
 
 
-# Operands that introduce a PROGRAM inside a statement whose own head reads
-# nothing. `find`'s four are the whole set: the word after each is a command the
-# statement runs on every file it matched.
-_DELEGATING_OPERANDS = frozenset(["-exec", "-execdir", "-ok", "-okdir"])
-
-
 def delegated_heads(stmt):
     """Every program a statement hands its own matches to, in order.
 
@@ -1162,7 +1214,7 @@ def delegated_heads(stmt):
         return []
     out = []
     for start, end in words(stmt):
-        if stmt[start:end] in _DELEGATING_OPERANDS:
+        if stmt[start:end] in DELEGATING_OPERANDS:
             for reading in head_readings(stmt[end:]):
                 if reading.name and reading.name not in out:
                     out.append(reading.name)

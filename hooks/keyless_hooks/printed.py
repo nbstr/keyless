@@ -38,8 +38,8 @@ from .cwdwalk import MOVERS, Walk
 from .executed import executed_view
 from .localtexts import FED, SHELL_CODE, SUBSTITUTION, Text, feeds_a_shell
 from .shellglob import LOCAL_SHELLS, local_shell_payloads
-from .shellview import (HEREDOC_OPEN, head_of, heredocs, strip_heredocs,
-                        stripped, substitution_spans, tokens, words)
+from .shellview import (HEREDOC_OPEN, delegated_heads, head_of, heredocs,
+                        strip_heredocs, stripped, substitution_spans, tokens, words)
 
 __all__ = ["PASSES", "printed_texts", "prints_operands"]
 
@@ -96,10 +96,12 @@ def printed_texts(text, cwds, depth=0):
             continue
         if depth >= _DEPTH:
             continue
-        if head in _ECHOES:
+        # `find . -exec sh -c '…' \;` prints what the command it runs prints.
+        heads = {head}.union(delegated_heads(base[a:b]))
+        if heads & _ECHOES:
             for start, end in bodies[bisect_left(bodies, (a, 0)):bisect_left(bodies, (b, 0))]:
                 out.extend(printed_texts(text[start:end], walk.at(a), depth + 1))
-        elif head in LOCAL_SHELLS:
+        if heads & LOCAL_SHELLS:
             for payload in local_shell_payloads(base[a:b], depth=1):
                 out.extend(_as(SHELL_CODE, printed_texts(payload, walk.at(a), depth + 1)))
             docs = heredocs(text) if docs is None else docs

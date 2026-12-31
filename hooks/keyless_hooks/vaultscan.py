@@ -21,10 +21,11 @@ import re
 
 from .bindings import literal_bindings, resolve
 from .dollar_quotes import quoted_text
-from .executed import command_texts, work_bound
+from .executed import command_texts_in, work_bound
 from .kubectl import (HEADS as KUBECTL_HEADS, kubectl_args, kubectl_path,
                       opaque_substitutions)
-from .piped import LITERAL, piped_programs
+from .cwdwalk import Walk
+from .piped import LITERAL, piped_programs_at
 from .scripts import Reading, scripts_in
 from .seal import breach, innermost_child, keyless_run_tail
 from .shellview import (_REDIRECT_TOKEN, expansion, head_of, rest_after_head,
@@ -169,37 +170,44 @@ def _texts(cmd, cfg, cwd=None, reading=None, blind=None):
     is unknown, and the caller refuses.
     """
     out = []
+    listed = set()
     seen = set()
     opened = set()
     left = work_bound(cmd)
-    pending = {False: [(cmd, None, cwd, 0)], True: []}
+    pending = {False: [(cmd, None, [cwd], 0)], True: []}
     while pending[False] or pending[True]:
         sealed = not pending[False]
         top, origin, where, depth = pending[sealed].pop(0)
-        if top in opened:
+        if (top, tuple(where)) in opened:
             continue
-        opened.add(top)
-        texts = command_texts(top, cfg.interpreters)
-        if left < 0 or sum(map(len, texts)) > work_bound(top):
+        opened.add((top, tuple(where)))
+        # Each text with the directories it runs in: `cd sub && bash -c 'bash
+        # ../k.sh'` runs `../k.sh` from `sub`, not from where the call starts.
+        texts = command_texts_in(top, cfg.interpreters, where)
+        if left < 0 or sum(len(text) for text, _at in texts) > work_bound(top):
             if reading is not None:
                 reading.overrun = True
             break
-        for text in texts:
-            if text in seen:
+        for text, at in texts:
+            if (text, tuple(at)) in seen:
                 continue
-            seen.add(text)
+            seen.add((text, tuple(at)))
             left -= len(text)
-            out.append((text, origin, sealed))
-            for stmt in statements(text):
+            if text not in listed:
+                listed.add(text)
+                out.append((text, origin, sealed))
+            walk = Walk(text, at)
+            for (a, b), ran in zip(walk.spans, walk.cwds):
+                stmt = text[a:b]
                 tail, seals = keyless_run_tail(stmt)
                 if tail:
                     tail, seals = innermost_child(tail, seals)
-                    pending[sealed or seals].append((tail, origin, where, depth))
+                    pending[sealed or seals].append((tail, origin, ran, depth))
                 for body in _alias_bodies(stmt):
-                    pending[sealed].append((body, origin, where, depth))
-            for kind, program, seals in piped_programs(text):
+                    pending[sealed].append((body, origin, ran, depth))
+            for offset, kind, program, seals in piped_programs_at(text):
                 if kind == LITERAL:
-                    pending[sealed or seals].append((program, origin, where, depth))
+                    pending[sealed or seals].append((program, origin, walk.at(offset), depth))
                 elif not (sealed or seals) and blind is not None:
                     blind.append((program, origin))
             # The call's OWN literal variables only. Substituted into a script —
@@ -212,13 +220,13 @@ def _texts(cmd, cfg, cwd=None, reading=None, blind=None):
                 if reading is not None:
                     reading.overrun = True
             elif expanded != text:
-                pending[sealed].append((expanded, origin, where, depth))
+                pending[sealed].append((expanded, origin, at, depth))
             if reading is not None and depth < _SCRIPT_DEPTH:
-                for body, path, at in scripts_in(text, where, reading,
-                                                 outer=origin is None,
-                                                 origin=origin):
+                for body, path, ran in scripts_in(text, at, reading,
+                                                  outer=origin is None,
+                                                  origin=origin):
                     left += work_bound(body)
-                    pending[sealed].append((body, path, at, depth + 1))
+                    pending[sealed].append((body, path, [ran], depth + 1))
     return out
 
 
