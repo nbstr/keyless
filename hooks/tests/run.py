@@ -29,6 +29,7 @@ import test_cwd_walk  # noqa: E402
 import test_delegated_commands  # noqa: E402
 import test_daemon_advice  # noqa: E402
 import test_deadline  # noqa: E402
+import test_entry_preload  # noqa: E402
 import test_failopen  # noqa: E402
 import test_false_positive_assign  # noqa: E402
 import test_false_positive_env  # noqa: E402
@@ -94,6 +95,7 @@ MIN_CHECKS = {
     "test_false_positive_assign": 20,
     "test_false_positive_write": 38,
     "test_failopen": 60,
+    "test_entry_preload": 6,
     "test_foreign_commands": 90,
     "test_guard_grammar": 100,
     "test_adversarial": 60,
@@ -137,7 +139,7 @@ def main():
               test_false_positive_vault, test_false_positive_file,
               test_false_positive_env, test_false_positive_assign,
               test_false_positive_write,
-              test_failopen, test_deadline,
+              test_failopen, test_entry_preload, test_deadline,
               test_adversarial, test_shell_grammar, test_guard_grammar,
               test_foreign_commands,
               test_daemon_advice,

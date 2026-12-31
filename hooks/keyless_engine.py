@@ -13,9 +13,8 @@ is paid on every tool call in every session, so nothing heavier belongs here.
 
 import time
 
-# The deadline is measured from here when this file is run directly, and from
-# the first line of `keyless_hook.py` when it forwards; see
-# `keyless_hooks/deadline.py`.
+# The deadline is measured from here when this file is run directly; a caller
+# that imports it passes its own clock to `main`. See `keyless_hooks/deadline.py`.
 STARTED = time.monotonic()
 
 import os  # noqa: E402
