@@ -15,6 +15,7 @@ use crate::hook::cwdwalk::{Dirs, Walk, start_of};
 use crate::hook::filetexts::{bind_names, printed_scripts};
 use crate::hook::localtexts::{Kind, local_texts};
 use crate::hook::pyos::{self, Host, Raised};
+use crate::hook::secretpaths::Judge;
 use crate::hook::shell::{expansion, strip_heredocs};
 use crate::hook::vaultscan::Use;
 use crate::hook::verdict::Opinion;
@@ -45,6 +46,9 @@ pub fn bash_deny(call: &Call, cfg: &Config, host: &Host) -> Result<Option<Opinio
     // as a text of its own. Each view is labelled, because which one fired is
     // half of the answer to "was this operand ever a path".
     let start = start_of(&call.cwd, host)?;
+    // One judge for the whole call: the views repeat each other's statements,
+    // and an operand's answer from a directory does not change between them.
+    let mut judge = Judge::new(&cfg.protected, &cfg.allowed, host);
     let mut seen: HashSet<(String, Dirs)> = HashSet::new();
     for item in local_texts(cmd, &start, host)? {
         let base = strip_heredocs(&item.text);
@@ -85,12 +89,12 @@ pub fn bash_deny(call: &Call, cfg: &Config, host: &Host) -> Result<Option<Opinio
                 own = Walk::new(&text, &item.cwds, host)?;
                 &own
             };
-            if let Some(hit) = scan_statements(&text, cfg, dirs, &label, None, host)? {
+            if let Some(hit) = scan_statements(&text, cfg, dirs, &label, None, &mut judge, host)? {
                 return Ok(Some(hit));
             }
         }
     }
-    script_deny(call, cfg, &start, host)
+    script_deny(call, cfg, &start, &mut judge, host)
 }
 
 /// `_script_deny`: the same read, written into a script FILE this call runs.
@@ -100,6 +104,7 @@ fn script_deny(
     call: &Call,
     cfg: &Config,
     start: &Dirs,
+    judge: &mut Judge<'_>,
     host: &Host,
 ) -> Result<Option<Opinion>, Raised> {
     for (script, texts) in printed_scripts(call, cfg, &|| needle(cfg), start, Use::Fresh, host)? {
@@ -110,7 +115,9 @@ fn script_deny(
         );
         for item in &texts {
             let walk = Walk::new(&item.text, &item.cwds, host)?;
-            if let Some(hit) = scan_statements(&item.text, cfg, &walk, &label, Some(&bind), host)? {
+            if let Some(hit) =
+                scan_statements(&item.text, cfg, &walk, &label, Some(&bind), judge, host)?
+            {
                 return Ok(Some(hit));
             }
         }

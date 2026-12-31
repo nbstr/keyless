@@ -4,7 +4,9 @@
 //! corpora feed an interpreter, an adversarial set over every rule and table
 //! entry, a syntax set of programs CPython accepts and rejects, and seeded
 //! one-edit variants of the first two. The namer below is pure — no filesystem
-//! — and the generator ran the same one in Python, so the fixture reproduces.
+//! — and the generator, `hooks/tests/export_python_reader.py`, runs the same one
+//! in Python: `python3 -I hooks/tests/export_python_reader.py` rewrites every
+//! answer from CPython and the pack, and re-reads the corpus programs.
 
 use super::*;
 use crate::hook::pyos::{normpath, strip};
@@ -66,7 +68,12 @@ const DECLINED: [&str; 7] = [
 ];
 
 fn rows() -> Vec<serde_json::Value> {
-    serde_json::from_str(include_str!("fixtures.json")).unwrap()
+    let fixture: serde_json::Value = serde_json::from_str(include_str!("fixtures.json")).unwrap();
+    assert_eq!(
+        fixture["regenerate"], "python3 -I hooks/tests/export_python_reader.py",
+        "the fixture names the command that regenerates it"
+    );
+    fixture["rows"].as_array().unwrap().clone()
 }
 
 #[test]

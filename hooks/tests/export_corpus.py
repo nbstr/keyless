@@ -70,7 +70,7 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 HOOKS_ROOT = os.path.dirname(HERE)
 REPO = os.path.dirname(HOOKS_ROOT)
 OUT_DIR = os.path.join(REPO, "tests", "hook_parity")
-HOOK = os.path.join(HOOKS_ROOT, "keyless_hook.py")
+HOOK = os.path.join(HOOKS_ROOT, "keyless_engine.py")
 
 sys.path.insert(0, HERE)
 sys.path.insert(0, HOOKS_ROOT)
@@ -126,10 +126,12 @@ def install(recorder):
     harness.drive = drive
 
     def run(argv, *a, **kw):
-        # A direct spawn of the hook: anything running a file named
-        # keyless_hook.py that did not come through `drive`.
+        # A direct spawn of the engine: anything running a file named
+        # keyless_engine.py that did not come through `drive`. A spawn of the
+        # registered forwarder, keyless_hook.py, is the same engine on the same
+        # payload and is not a case of its own.
         is_hook = (isinstance(argv, (list, tuple)) and len(argv) >= 2
-                   and str(argv[1]).endswith("keyless_hook.py"))
+                   and str(argv[1]).endswith("keyless_engine.py"))
         proc = real_run(argv, *a, **kw)
         if is_hook and not inside_drive[0]:
             data = kw.get("input") or b""

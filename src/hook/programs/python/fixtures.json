@@ -1,20 +1,25 @@
-[
+{"regenerate": "python3 -I hooks/tests/export_python_reader.py",
+"rows": [
 {"program": "import re; re.findall('.*', s)", "parses": true, "checks": [["/Users/you/.config/keyless/hooks.json", false], ["/Users/you/.claude/settings.json", false], ["/work/proj/out.txt", false]], "kind": "corpus"},
+{"program": "import time;print(int(time.time()*1e9))", "parses": true, "checks": [["/Users/you/.config/keyless/hooks.json", false], ["/Users/you/.claude/settings.json", false], ["/work/proj/out.txt", false]], "kind": "corpus"},
 {"program": "import os; c = ['op', 'read', 'op://a/b']; os.execvp(c[0], c)", "parses": true, "checks": [["/Users/you/.config/keyless/hooks.json", true], ["/Users/you/.claude/settings.json", true], ["/work/proj/out.txt", true]], "kind": "corpus"},
 {"program": "import os; os.system('op read op://a/b')", "parses": true, "checks": [["/Users/you/.config/keyless/hooks.json", true], ["/Users/you/.claude/settings.json", true], ["/work/proj/out.txt", true]], "kind": "corpus"},
 {"program": "print(open('.env').read())", "parses": true, "checks": [["/Users/you/.config/keyless/hooks.json", false], ["/Users/you/.claude/settings.json", false], ["/work/proj/out.txt", false]], "kind": "corpus"},
 {"program": "import os,json; s = json.dumps(os.environ)", "parses": true, "checks": [["/Users/you/.config/keyless/hooks.json", false], ["/Users/you/.claude/settings.json", false], ["/work/proj/out.txt", false]], "kind": "corpus"},
+{"program": "import os; e=dict(os.environ); print(e)", "parses": true, "checks": [["/Users/you/.config/keyless/hooks.json", false], ["/Users/you/.claude/settings.json", false], ["/work/proj/out.txt", false]], "kind": "corpus"},
 {"program": "import os; print(os.environ)", "parses": true, "checks": [["/Users/you/.config/keyless/hooks.json", false], ["/Users/you/.claude/settings.json", false], ["/work/proj/out.txt", false]], "kind": "corpus"},
 {"program": "import os; print(dict(os.environ))", "parses": true, "checks": [["/Users/you/.config/keyless/hooks.json", false], ["/Users/you/.claude/settings.json", false], ["/work/proj/out.txt", false]], "kind": "corpus"},
 {"program": "import os; print(os.environ.get('PATH'))", "parses": true, "checks": [["/Users/you/.config/keyless/hooks.json", false], ["/Users/you/.claude/settings.json", false], ["/work/proj/out.txt", false]], "kind": "corpus"},
 {"program": "import os; e = dict(os.environ); print(e)", "parses": true, "checks": [["/Users/you/.config/keyless/hooks.json", false], ["/Users/you/.claude/settings.json", false], ["/work/proj/out.txt", false]], "kind": "corpus"},
 {"program": "import os,json; print(json.dumps(os.environ))", "parses": true, "checks": [["/Users/you/.config/keyless/hooks.json", false], ["/Users/you/.claude/settings.json", false], ["/work/proj/out.txt", false]], "kind": "corpus"},
 {"program": "import re; re.search(r'^a.*?$(.*?)b', t)", "parses": true, "checks": [["/Users/you/.config/keyless/hooks.json", false], ["/Users/you/.claude/settings.json", false], ["/work/proj/out.txt", false]], "kind": "corpus"},
+{"program": "import re; re.search(r'^a.*?  .*? b', t)", "parses": true, "checks": [["/Users/you/.config/keyless/hooks.json", false], ["/Users/you/.claude/settings.json", false], ["/work/proj/out.txt", false]], "kind": "corpus"},
 {"program": "x", "parses": true, "checks": [["/Users/you/.config/keyless/hooks.json", false], ["/Users/you/.claude/settings.json", false], ["/work/proj/out.txt", false]], "kind": "corpus"},
 {"program": "import os; env = os.environ.copy()", "parses": true, "checks": [["/Users/you/.config/keyless/hooks.json", false], ["/Users/you/.claude/settings.json", false], ["/work/proj/out.txt", false]], "kind": "corpus"},
 {"program": "import os,subprocess; e=dict(os.environ); p = subprocess.run(c, env=e)", "parses": true, "checks": [["/Users/you/.config/keyless/hooks.json", true], ["/Users/you/.claude/settings.json", true], ["/work/proj/out.txt", true]], "kind": "corpus"},
 {"program": "import os,subprocess; subprocess.run(['ls'], env=dict(os.environ))", "parses": true, "checks": [["/Users/you/.config/keyless/hooks.json", true], ["/Users/you/.claude/settings.json", true], ["/work/proj/out.txt", true]], "kind": "corpus"},
 {"program": "import os; env = dict(os.environ)", "parses": true, "checks": [["/Users/you/.config/keyless/hooks.json", false], ["/Users/you/.claude/settings.json", false], ["/work/proj/out.txt", false]], "kind": "corpus"},
+{"program": "import os,subprocess; e=dict(os.environ); subprocess.run(cmd, env=e)", "parses": true, "checks": [["/Users/you/.config/keyless/hooks.json", true], ["/Users/you/.claude/settings.json", true], ["/work/proj/out.txt", true]], "kind": "corpus"},
 {"program": "import os,subprocess; e = dict(os.environ); e['A']='1'; subprocess.run(['ls'], env=e)", "parses": true, "checks": [["/Users/you/.config/keyless/hooks.json", true], ["/Users/you/.claude/settings.json", true], ["/work/proj/out.txt", true]], "kind": "corpus"},
 {"program": "open('$d/.claude.json')", "parses": true, "checks": [["/Users/you/.config/keyless/hooks.json", false], ["/Users/you/.claude/settings.json", false], ["/work/proj/out.txt", false]], "kind": "corpus"},
 {"program": "import json; json.load(open('~/.cckeys.json'))", "parses": true, "checks": [["/Users/you/.config/keyless/hooks.json", false], ["/Users/you/.claude/settings.json", false], ["/work/proj/out.txt", false], ["/Users/you/.cckeys.json", false]], "kind": "corpus"},
@@ -85,6 +90,7 @@
 {"program": "try:\n    x = 1\nexcept Exception:\n    pass  # fail-open: keep going", "parses": true, "checks": [["/Users/you/.config/keyless/hooks.json", false], ["/Users/you/.claude/settings.json", false], ["/work/proj/out.txt", false]], "kind": "corpus"},
 {"program": "s = '''\n    // the\n    // pass after a tenant is deleted\n'''\nprint(s)", "parses": true, "checks": [["/Users/you/.config/keyless/hooks.json", false], ["/Users/you/.claude/settings.json", false], ["/work/proj/out.txt", false]], "kind": "corpus"},
 {"program": "body = 'for (let pass = 0; grew && pass < 1; pass += 1) {}'", "parses": true, "checks": [["/Users/you/.config/keyless/hooks.json", false], ["/Users/you/.claude/settings.json", false], ["/work/proj/out.txt", false]], "kind": "corpus"},
+{"program": "print(1)", "parses": true, "checks": [["/Users/you/.config/keyless/hooks.json", false], ["/Users/you/.claude/settings.json", false], ["/work/proj/out.txt", false]], "kind": "corpus"},
 {"program": "open('~/.config/keyless/hooks.json', 'w').write('{}')", "parses": true, "checks": [["/Users/you/.config/keyless/hooks.json", true], ["/Users/you/.claude/settings.json", false], ["/work/proj/out.txt", false]], "kind": "corpus"},
 {"program": "open('~/.config/keyless/config.json','w').write('{secrets:{NEW_NAME:{}}}')", "parses": true, "checks": [["/Users/you/.config/keyless/hooks.json", false], ["/Users/you/.claude/settings.json", false], ["/work/proj/out.txt", false], ["/Users/you/.config/keyless/config.json", true]], "kind": "corpus"},
 {"program": "import json,os; p = os.path.expanduser('~/.config/keyless/hooks.json'); d = json.load(open(p)); d['enabled'] = False; json.dump(d, open(p, 'w'))", "parses": true, "checks": [["/Users/you/.config/keyless/hooks.json", true], ["/Users/you/.claude/settings.json", false], ["/work/proj/out.txt", false]], "kind": "corpus"},
@@ -239,6 +245,7 @@
 {"program": "print(open('src/main.rs').read())", "parses": true, "checks": [["/Users/you/.config/keyless/hooks.json", false], ["/Users/you/.claude/settings.json", false], ["/work/proj/out.txt", false]], "kind": "corpus"},
 {"program": "import os; print(os.environ[\"HOME\"])", "parses": true, "checks": [["/Users/you/.config/keyless/hooks.json", false], ["/Users/you/.claude/settings.json", false], ["/work/proj/out.txt", false]], "kind": "corpus"},
 {"program": "print(open('\\''notes.txt'\\'').read())", "parses": false, "checks": [["/Users/you/.config/keyless/hooks.json", true], ["/Users/you/.claude/settings.json", true], ["/work/proj/out.txt", true]], "kind": "corpus"},
+{"program": "print(", "parses": false, "checks": [["/Users/you/.config/keyless/hooks.json", true], ["/Users/you/.claude/settings.json", true], ["/work/proj/out.txt", true]], "kind": "corpus"},
 {"program": "print(open('.env.local').read())", "parses": true, "checks": [["/Users/you/.config/keyless/hooks.json", false], ["/Users/you/.claude/settings.json", false], ["/work/proj/out.txt", false]], "kind": "corpus"},
 {"program": "print(open('{.env,README.md}').read())", "parses": true, "checks": [["/Users/you/.config/keyless/hooks.json", false], ["/Users/you/.claude/settings.json", false], ["/work/proj/out.txt", false]], "kind": "corpus"},
 {"program": "print(open('regex-cwd/notes.txt').read())", "parses": true, "checks": [["/Users/you/.config/keyless/hooks.json", false], ["/Users/you/.claude/settings.json", false], ["/work/proj/out.txt", false]], "kind": "corpus"},
@@ -4724,4 +4731,4 @@
 {"program": "import os\nos.open('~/.claude/settin)gs.json', 0x0)", "parses": true, "checks": [["/Users/you/.config/keyless/hooks.json", false], ["/Users/you/.claude/settings.json", false], ["/work/proj/out.txt", false], ["/Users/you/.claude/settin)gs.json", false]], "kind": "fuzz"},
 {"program": "import subprocess\nsubprocess.run(}[\"railway\", \"variables\"], text=True)", "parses": false, "checks": [["/Users/you/.config/keyless/hooks.json", true], ["/Users/you/.claude/settings.json", true], ["/work/proj/out.txt", true]], "kind": "fuzz"},
 {"program": "import io\nio.open('/tmp/x.import txt', **kw)", "parses": true, "checks": [["/Users/you/.config/keyless/hooks.json", false], ["/Users/you/.claude/settings.json", false], ["/work/proj/out.txt", false]], "kind": "fuzz"}
-]
+]}

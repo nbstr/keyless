@@ -10,6 +10,10 @@
 //! expression does. `?`, `*` and a class all match `/` and a newline, as the
 //! `(?s:…)` Python wraps the expression in makes them.
 
+use std::cell::RefCell;
+use std::collections::HashMap;
+use std::rc::Rc;
+
 /// One member of a class.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 enum Member {
@@ -212,19 +216,54 @@ fn matches(tokens: &[Token], name: &[char]) -> bool {
     }
 }
 
+/// How many compiled patterns [`compiled`] keeps before it starts again.
+/// Python's `fnmatch` keeps 32,768; the engine matches against the protected
+/// and allowed lists, a few dozen patterns, so this is never reached by a
+/// config and bounds a process that is handed patterns without end.
+const KEPT: usize = 1024;
+
+thread_local! {
+    static COMPILED: RefCell<HashMap<String, Rc<[Token]>>> = RefCell::new(HashMap::new());
+}
+
+/// `pattern`'s tokens, compiled once per process as Python's `fnmatch`
+/// caches its translation: the engine asks the same few dozen patterns of
+/// every form of every candidate, and compiling each time was the larger part
+/// of a long command's cost (#185). The tokens depend on the pattern alone,
+/// so the pattern is the whole key.
+fn compiled(pattern: &str) -> Rc<[Token]> {
+    COMPILED.with(|cell| {
+        let mut kept = cell.borrow_mut();
+        if let Some(tokens) = kept.get(pattern) {
+            return Rc::clone(tokens);
+        }
+        if kept.len() >= KEPT {
+            kept.clear();
+        }
+        let tokens: Rc<[Token]> = compile(pattern).into();
+        kept.insert(pattern.to_owned(), Rc::clone(&tokens));
+        tokens
+    })
+}
+
 /// `fnmatch.fnmatch(name, pattern)`.
 #[must_use]
 pub fn fnmatch(name: &str, pattern: &str) -> bool {
     let name: Vec<char> = name.chars().collect();
-    matches(&compile(pattern), &name)
+    matches(&compiled(pattern), &name)
 }
 
 /// `fnmatch.filter(names, pattern)`.
 #[must_use]
 pub fn filter(names: Vec<String>, pattern: &str) -> Vec<String> {
-    let tokens = compile(pattern);
+    let tokens = compiled(pattern);
     names
         .into_iter()
         .filter(|name| matches(&tokens, &name.chars().collect::<Vec<_>>()))
         .collect()
 }
+
+#[cfg(test)]
+#[allow(clippy::unwrap_used, clippy::indexing_slicing, clippy::panic)]
+#[path = "fnmatch_tests.rs"]
+mod tests;
