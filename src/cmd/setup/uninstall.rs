@@ -3,10 +3,11 @@
 
 use std::io::{self, Write};
 
-use crate::cmd::receipt::{ClaudeRecord, Receipt, unchanged};
+use crate::cmd::receipt::{Receipt, unchanged};
 
 use super::super::status::{Mark, heading, note, row, verbatim};
-use super::{SUBJECT, SetupRequest, hooks_installer};
+use super::register::{Found, Outcome, Registration};
+use super::{SUBJECT, SetupRequest};
 
 /// Take back exactly what setup created.
 ///
@@ -45,8 +46,8 @@ pub fn uninstall(
             note(
                 out,
                 style,
-                "A pack installed by hand is removed by hand: `hooks/install.sh \
-                 --uninstall`. Nothing here guesses at entries it did not write.",
+                "Entries written by hand are removed by hand. Nothing here guesses at \
+                 entries it did not write.",
             )?;
             return Ok(0);
         }
@@ -59,8 +60,8 @@ pub fn uninstall(
     heading(out, style, "UNINSTALL")?;
     let mut problems = 0;
 
-    if let Some(claude) = &receipt.claude {
-        problems += remove_claude(request, claude, out, err)?;
+    if receipt.claude.is_some() {
+        problems += remove_claude(request, &receipt, out)?;
     }
 
     for record in &receipt.files {
@@ -163,17 +164,48 @@ pub fn uninstall(
     Ok(i32::from(problems > 0))
 }
 
-/// Hand the settings-file removal back to the installer that performed it.
+/// Take the pointers and permission rules the receipt records back out of the
+/// settings file it names.
 fn remove_claude(
     request: &SetupRequest<'_>,
-    claude: &ClaudeRecord,
+    receipt: &Receipt,
     out: &mut dyn Write,
-    err: &mut dyn Write,
 ) -> io::Result<u32> {
     let style = request.style;
-    let installer = match hooks_installer() {
-        Ok(path) => path,
-        Err(reason) => {
+    let registration = request.registration();
+    let found = Found {
+        dir: request.setup.claude_dir.clone(),
+        settings: request.setup.settings(),
+    };
+    match registration.unregister(&found, receipt) {
+        Outcome::Changed { file, changes, .. } => {
+            row(
+                out,
+                style,
+                Mark::Proven,
+                "guards",
+                SUBJECT,
+                "proven",
+                &format!("removed from {}", file.display()),
+            )?;
+            for change in changes {
+                verbatim(out, style, &change)?;
+            }
+            Ok(0)
+        }
+        Outcome::Unchanged { file, notes } => {
+            row(
+                out,
+                style,
+                Mark::Proven,
+                "guards",
+                SUBJECT,
+                "proven",
+                &format!("{}: {}", file.display(), notes.join("; ")),
+            )?;
+            Ok(0)
+        }
+        Outcome::Refused { file, reason } => {
             row(
                 out,
                 style,
@@ -181,45 +213,9 @@ fn remove_claude(
                 "guards",
                 SUBJECT,
                 "broken",
-                &reason,
+                &format!("{}: {reason}. Nothing was removed from it", file.display()),
             )?;
-            return Ok(1);
+            Ok(1)
         }
-    };
-    let done = std::process::Command::new("python3")
-        .arg(&installer)
-        .arg("--uninstall")
-        .arg("--claude-dir")
-        .arg(&request.setup.claude_dir)
-        .arg("--receipt")
-        .arg(&request.setup.receipt)
-        .arg("--report")
-        .output()?;
-    if done.status.success() {
-        row(
-            out,
-            style,
-            Mark::Proven,
-            "guards",
-            SUBJECT,
-            "proven",
-            &format!("removed from {}", claude.settings.display()),
-        )?;
-        for line in String::from_utf8_lossy(&done.stdout).lines() {
-            verbatim(out, style, line)?;
-        }
-        Ok(0)
-    } else {
-        row(
-            out,
-            style,
-            Mark::Broken,
-            "guards",
-            SUBJECT,
-            "broken",
-            &format!("{} exited {}", installer.display(), done.status),
-        )?;
-        write!(err, "{}", String::from_utf8_lossy(&done.stderr))?;
-        Ok(1)
     }
 }

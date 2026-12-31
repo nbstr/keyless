@@ -441,8 +441,13 @@ pub(crate) struct SetupArgs {
     #[arg(long)]
     pub(crate) daemon: bool,
 
-    /// Do not install the agent instructions.
+    /// Leave out the `SessionStart` pointer, which gives every session the
+    /// guide.
     #[arg(long)]
+    pub(crate) no_guide: bool,
+
+    /// The older spelling of `--no-guide`, accepted with a warning.
+    #[arg(long, hide = true)]
     pub(crate) no_skill: bool,
 
     /// Put back entries a previous setup installed and you have since removed.

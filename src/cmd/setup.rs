@@ -71,11 +71,13 @@ use crate::paths::{Paths, SetupPaths};
 
 use super::status::{Style, command, heading, note, verbatim};
 
+pub mod register;
 mod skill;
 mod steps;
 pub mod switch;
 pub mod uninstall;
 
+use register::{ClaudeCode, Options, Registration};
 use skill::skill_file;
 use steps::{step_binaries, step_config, step_daemon, step_guards};
 
@@ -94,8 +96,9 @@ pub struct SetupRequest<'a> {
     pub restore: bool,
     /// Also stand up the daemon, which needs root.
     pub with_daemon: bool,
-    /// Install the agent instructions.
-    pub with_skill: bool,
+    /// Register the `SessionStart` pointer, which gives every session the
+    /// guide.
+    pub with_guide: bool,
     /// Whether a question may be asked at all.
     pub interactive: bool,
     /// Take the detected answer without asking.
@@ -104,6 +107,19 @@ pub struct SetupRequest<'a> {
     pub only: Option<&'a str>,
     /// Colour and character set.
     pub style: Style,
+}
+
+impl SetupRequest<'_> {
+    /// Claude Code's registration, with this run's options.
+    pub(crate) fn registration(&self) -> ClaudeCode {
+        ClaudeCode::new(
+            Options {
+                restore: self.restore,
+                with_guide: self.with_guide,
+            },
+            crate::paths::home(),
+        )
+    }
 }
 
 /// Where the packaged file `relative` is, or the reason it could not be found.
@@ -161,30 +177,6 @@ pub fn packaged(relative: &[&str]) -> Result<PathBuf, String> {
 
 /// Names the directory holding the packaged `hooks/` and `install/` trees.
 pub const PACK_DIR_ENV: &str = "KEYLESS_PACK_DIR";
-
-/// The older, narrower spelling: the hook pack's own directory.
-///
-/// Kept because it is what `init --hooks` has always documented, and because it
-/// points at `hooks/` itself rather than at the repository root — a distinction
-/// that matters to anybody who has vendored the pack on its own.
-pub const HOOKS_DIR_ENV: &str = "KEYLESS_HOOKS_DIR";
-
-/// Where `hooks/install.py` is.
-///
-/// # Errors
-///
-/// Neither `KEYLESS_HOOKS_DIR` nor any packaged location holds it.
-pub fn hooks_installer() -> Result<PathBuf, String> {
-    if let Ok(dir) = std::env::var(HOOKS_DIR_ENV)
-        && !dir.is_empty()
-    {
-        let candidate = Path::new(&dir).join("install.py");
-        if candidate.is_file() {
-            return Ok(candidate);
-        }
-    }
-    packaged(&["hooks", "install.py"])
-}
 
 // ---------------------------------------------------------------------------
 // the guards' own switch
@@ -269,10 +261,8 @@ pub fn setup(
     let mut problems = 0;
     problems += step_binaries(request, out)?;
     problems += step_config(request, stdin, out, err, &mut receipt)?;
-    problems += step_guards(request, out, err, &mut receipt)?;
-    if request.with_skill {
-        problems += skill::step_skill(request, out, &mut receipt)?;
-    }
+    problems += step_guards(request, out, &mut receipt)?;
+    problems += skill::step_skill(request, out, &mut receipt)?;
     problems += step_daemon(request, out, err)?;
 
     receipt.written_at = crate::time::rfc3339_utc(crate::time::now_unix_millis());
@@ -335,28 +325,33 @@ fn plan(request: &SetupRequest<'_>, out: &mut dyn Write) -> io::Result<()> {
         ),
     )?;
     // A plan that lists a file the run is about to skip is a plan that was
-    // wrong. The agent's two files are conditional on the harness existing, so
-    // the condition is stated here rather than discovered three rows later.
-    let agent = if request.setup.claude_dir.is_dir() {
-        ""
-    } else {
-        " — SKIPPED, no agent harness at that directory"
-    };
-    verbatim(
-        out,
-        style,
-        &format!(
-            "{}   the guards' registration, MERGED into{agent}",
-            request.setup.settings().display()
-        ),
-    )?;
-    if request.with_skill {
+    // wrong. The agent's file is conditional on the harness existing, so the
+    // condition is stated here rather than discovered three rows later.
+    let registration = request.registration();
+    match registration.detect(request.setup) {
+        Some(found) => {
+            for write in registration.plan(&found) {
+                verbatim(out, style, &format!("{}   {}", write.path.display(), write.why))?;
+            }
+        }
+        None => verbatim(
+            out,
+            style,
+            &format!(
+                "{}   the pointers — SKIPPED, no agent harness at that directory",
+                request.setup.settings().display()
+            ),
+        )?,
+    }
+    let skill = skill_file(request.setup);
+    if skill.exists() {
         verbatim(
             out,
             style,
             &format!(
-                "{}   the agent instructions{agent}",
-                skill_file(request.setup).display()
+                "{}   the old agent instructions: removed if setup wrote them and nobody \
+                 changed them, otherwise left",
+                skill.display()
             ),
         )?;
     }
