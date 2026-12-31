@@ -181,3 +181,23 @@ fn an_env_option_that_empties_the_environment_or_runs_a_command_is_no_dump() {
         assert_eq!(kl_env(cmd), None, "{cmd}");
     }
 }
+
+#[test]
+fn a_dump_find_runs_is_refused_never_rewritten() {
+    for cmd in [
+        r"find . -exec env \;",
+        r"find . -exec ls {} \; -exec env \;",
+        r"find . -okdir printenv ';'",
+        r"sudo find . -type f -exec env \;",
+    ] {
+        let (message, detail) = denied(cmd);
+        assert!(message.starts_with("[KL-ENV] `"), "{cmd}: {message}");
+        assert!(message.contains("inside this command"), "{cmd}: {message}");
+        assert_eq!(detail["shape"], "delegated", "{cmd}");
+    }
+    assert_eq!(
+        rewritten("env"),
+        format!("env | {MASK}"),
+        "the plain control"
+    );
+}

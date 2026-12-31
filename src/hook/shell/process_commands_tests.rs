@@ -180,6 +180,8 @@ PY"##,
             r##"bash -c 'python3 -c "import os; os.system(\"zz rd\")"'"##,
             r##"python3 -c "import os; os.system(\"zz rd\")""##,
             r##"import os; os.system(\"zz rd\")"##,
+            // The double-quoted word joined as the shell passes it (#190).
+            r##"import os; os.system("zz rd")"##,
             r##"zz rd"##
         ] as &[&str],
         "{t}"

@@ -48,3 +48,22 @@ fn a_local_shell_reads_dollar_quoted_code_decoded() {
         vec!["zz\nrd"]
     );
 }
+
+#[test]
+fn eval_and_a_shell_join_quoted_pieces() {
+    assert_eq!(
+        local_shell_payloads("eval 'e''nv'", 2),
+        vec!["e''nv", "env"]
+    );
+    assert_eq!(local_shell_payloads("eval 'cat .e*'", 2), vec!["cat .e*"]);
+    assert_eq!(
+        local_shell_payloads("sh -c \"e\"'nv'", 2),
+        vec!["env"],
+        "a word of two quoted strings is no one string, and joins"
+    );
+    assert_eq!(
+        local_shell_payloads("eval '' 'e''nv'", 1),
+        vec![" e''nv", "'' env"],
+        "a word that joins to nothing stays as written"
+    );
+}

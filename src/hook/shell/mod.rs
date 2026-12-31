@@ -98,8 +98,13 @@ pub mod wrappers;
 pub use arithmetic::arithmetic_end;
 pub use assignment::assignment_split;
 pub use bindings::{Binding, literal_bindings, only_reads_elsewhere, resolve};
-pub use delegation::{delegated_head, delegated_heads};
-pub use executed::{command_texts, executed_view, executed_view_with, fed_bodies, work_bound};
+pub use delegation::{
+    DELEGATING_OPERANDS, delegated_head, delegated_heads, delegated_ranges, delegated_spans,
+};
+pub use executed::{
+    Starts, WalkPlaces, command_texts, command_texts_in, executed_view, executed_view_with,
+    fed_bodies, place_at, work_bound,
+};
 pub use expansion::{EXPAND_LIMIT, MAX_GROWTH, expand_local_assignments, expansion};
 pub use glob::{
     LOCAL_SHELLS, REMOTE_FS, SELF_GLOBBING, keeps_glob, local_shell_payloads,
@@ -115,9 +120,9 @@ pub use operands::{
     candidate_operands, file_operands, file_operands_spanned, first_positional, positional_span,
 };
 pub use pattern_token::{Lists, is_unmistakable_regex, pattern_token_start, received};
-pub use payloads::interpreter_payloads;
+pub use payloads::{code_words, interpreter_payloads, interpreter_payloads_at};
 pub use process_calls::{may_start_a_process, shell_commands};
-pub use process_commands::process_commands;
+pub use process_commands::{process_commands, process_commands_at};
 pub use program_source::{Language, Source, source_of};
 pub use quoting::{is_wholly_quoted, raw_words, strip_quoted, tokens, unquote, words};
 pub use shellword::{produced_program, shell_value};

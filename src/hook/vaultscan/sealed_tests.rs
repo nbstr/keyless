@@ -1,7 +1,7 @@
 //! Seals and pipes: which command a sealed run seals, when its seal stops
 //! counting, and what program a shell reads from a pipe.
 
-use super::super::piped::{Piped, piped_programs};
+use super::super::piped::{Piped, piped_programs, piped_programs_at};
 use super::super::seal::{escapes, keyless_run_tail, shadows_keyless};
 use super::*;
 
@@ -219,5 +219,24 @@ fn a_substitution_glued_to_an_assignment_runs_nothing_and_cat_reads_after_its_he
     assert_eq!(
         piped_programs("A=1 cat | sh"),
         [(Piped::Undecidable("A=1 cat".into()), false)]
+    );
+}
+
+#[test]
+fn a_piped_program_runs_where_the_shell_that_reads_it_stands() {
+    assert_eq!(
+        piped_programs_at("cd sub && echo 'op read x' | sh"),
+        [(29, Piped::Literal("op read x".into()), false)],
+        "the offset of `sh`, the statement that runs it"
+    );
+    assert_eq!(
+        piped_programs_at("cd sub && eval \"$(echo 'op read x')\""),
+        [(18, Piped::Literal("op read x".into()), false)],
+        "the offset of the substitution"
+    );
+    assert_eq!(
+        piped_programs_at("cd sub && bash <(echo 'op read x')"),
+        [(15, Piped::Literal("op read x".into()), false)],
+        "the offset of the process substitution"
     );
 }

@@ -34,7 +34,7 @@ use moves::{Shell, bounded, moved};
 
 use super::pyos::{Host, Raised};
 use super::shell::text::{py_strip, sub};
-use super::shell::{head_of, head_readings, statement_spans, stripped};
+use super::shell::{Starts, head_of, head_readings, statement_spans, stripped};
 
 /// The statements that move the shell.
 pub const MOVERS: &[&str] = &["cd", "pushd", "popd"];
@@ -52,11 +52,44 @@ pub type Dirs = Vec<String>;
 ///
 /// Where resolving a path raises.
 pub fn cwds(text: &str, start: &[String], host: &Host) -> Result<Vec<Dirs>, Raised> {
+    Ok(walk(text, start, host)?.1)
+}
+
+/// `statement_spans(text)`, and parallel to it the directories each statement
+/// may run in.
+pub type Walked = (Vec<(usize, usize)>, Vec<Dirs>);
+
+/// `Walk(text, start)`: `statement_spans(text)`, and parallel to it the
+/// directories each statement may run in.
+///
+/// # Errors
+///
+/// Where resolving a path raises.
+pub fn walk(text: &str, start: &[String], host: &Host) -> Result<Walked, Raised> {
     let spans = statement_spans(text);
     if !MOVERS.iter().any(|m| text.contains(m)) {
-        return Ok(vec![start.to_vec(); spans.len()]);
+        let cwds = vec![start.to_vec(); spans.len()];
+        return Ok((spans, cwds));
     }
-    follow(text, &spans, start, host)
+    let cwds = follow(text, &spans, start, host)?;
+    Ok((spans, cwds))
+}
+
+/// `Walk(text, start)` as [`crate::hook::shell::command_texts_in`] reads it:
+/// the byte offset each statement of `text` starts at, with the directories it
+/// may run in, and nothing when no statement moves the shell, so every offset
+/// runs in `start`. [`crate::hook::shell::executed::place_at`] is its `at`.
+///
+/// # Errors
+///
+/// Where resolving a path raises.
+pub fn starts(text: &str, start: &[String], host: &Host) -> Result<Starts<Dirs>, Raised> {
+    if !MOVERS.iter().any(|m| text.contains(m)) {
+        return Ok(Vec::new());
+    }
+    let spans = statement_spans(text);
+    let walked = follow(text, &spans, start, host)?;
+    Ok(spans.iter().map(|&(a, _)| a).zip(walked).collect())
 }
 
 fn follow(
