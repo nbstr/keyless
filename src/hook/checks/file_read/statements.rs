@@ -14,7 +14,7 @@ use crate::hook::cwdwalk::Walk;
 use crate::hook::filetexts::Binder;
 use crate::hook::printed::prints_operands;
 use crate::hook::pyos::{Host, Raised};
-use crate::hook::secretpaths::{Protection, is_protected, resolve};
+use crate::hook::secretpaths::{Judge, Protection, resolve};
 use crate::hook::shell::text::sub;
 use crate::hook::shell::{
     Lists, REMOTE_FS, delegated_heads, file_operands_spanned, head_of, is_unmistakable_regex,
@@ -35,15 +35,13 @@ thread_local! {
 fn protected_from<'d>(
     cand: &str,
     cwds: &'d [String],
-    cfg: &Config,
+    judge: &mut Judge<'_>,
     expand_globs: bool,
     host: &Host,
 ) -> Result<Option<(Protection, &'d str)>, Raised> {
     let mut found = None;
     for cwd in cwds {
-        let Some(protection) =
-            is_protected(cand, cwd, &cfg.protected, &cfg.allowed, expand_globs, host)?
-        else {
+        let Some(protection) = judge.is_protected(cand, cwd, expand_globs)? else {
             continue;
         };
         let target = resolve(cand, cwd, host)?.unwrap_or_default();
@@ -61,12 +59,14 @@ fn protected_from<'d>(
 /// file, refused. `script` is `None` for a text of the call itself; for a text
 /// read out of a script file it puts that script's own variables into a
 /// statement, and only a program that prints the files it names is judged.
+/// `judge` is the call's, shared by every text and view it reads.
 pub(super) fn scan_statements(
     text: &str,
     cfg: &Config,
     walk: &Walk,
     view: &str,
     script: Option<&Binder>,
+    judge: &mut Judge<'_>,
     host: &Host,
 ) -> Result<Option<Opinion>, Raised> {
     let non_readers = strings(&cfg.non_readers);
@@ -139,7 +139,7 @@ pub(super) fn scan_statements(
                 keeps_glob(word, &[own_head.as_str(), head.as_str()])
             });
             let expand = !remote_fs && !from_pattern && role != Some(Role::Pattern) && globbed;
-            let Some((protection, cwd)) = protected_from(&cand, cwds, cfg, expand, host)? else {
+            let Some((protection, cwd)) = protected_from(&cand, cwds, judge, expand, host)? else {
                 continue;
             };
             // The deny fires either way; resolution only decides whether the
