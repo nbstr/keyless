@@ -13,14 +13,6 @@
 [[difference]]
 facets = ["rows", "stdout"]
 cases = [
-    "battery/test_guard_grammar.run#5be24ad664e3",
-    "battery/test_guard_grammar.run#cc4742b232fb",
-]
-why = """Master's `env_dump.py` (#150, fix for nbstr/keyless#145) reads `env`'s options through the wrapper walk's `option_values` and `_env_keeps_dumping`, so `env -u NAME` and `env --frobnicate NAME` stay bare dumps and are rewritten. The Rust shell grammar has no `option_values` yet; the #145 follow-up lane ports it, and with it KL-ENV's option reading. Until then the port reads `NAME` as an argument and stays silent. Remove this entry with that port: the harness fails on it the moment both engines agree."""
-
-[[difference]]
-facets = ["rows", "stdout"]
-cases = [
     "battery/test_cwd_walk._any_number_of_moves#24126e3004a6",
     "battery/test_cwd_walk._any_number_of_moves#435da1759a59",
     "battery/test_cwd_walk._any_number_of_moves#613e2751f15d",

@@ -39,7 +39,7 @@ use crate::hook::event::Event;
 use crate::hook::pyos::Raised;
 use crate::hook::shell::patterns::is_redirect;
 use crate::hook::shell::text::{from, py_space, py_strip, sub};
-use crate::hook::shell::{head_or_wrapper, statement_spans, words};
+use crate::hook::shell::{head_or_wrapper, option_values, statement_spans, words};
 use crate::hook::verdict::Opinion;
 
 pub const CHECK: &str = "KL-ENV";
@@ -59,6 +59,32 @@ fn dump_flags(verb: &str) -> Option<&'static [&'static str]> {
         "declare" | "typeset" => Some(&["-x", "-p"]),
         _ => None,
     }
+}
+
+/// `env`'s options that stop it printing the environment: `-i`, `-` and
+/// `--ignore-environment` empty it, `-S` hands it a command.
+const ENV_SILENCERS: &[char] = &['i', 'S'];
+
+/// Does `env`'s option `tok` leave a bare `env` a dump? Every option but the
+/// silencers does: `-0`, `-v`, `-u NAME`, `-C DIR`, `-P PATH`.
+fn env_keeps_dumping(tok: &str) -> bool {
+    if tok == "-" || !tok.starts_with('-') {
+        return false;
+    }
+    if let Some(long) = tok.strip_prefix("--") {
+        let name = long.split('=').next().unwrap_or("");
+        return !name.is_empty() && name != "ignore-environment" && name != "split-string";
+    }
+    for c in tok.chars().skip(1) {
+        if ENV_SILENCERS.contains(&c) {
+            return false;
+        }
+        if "uCP".contains(c) {
+            // The rest of the cluster is this option's attached value.
+            return true;
+        }
+    }
+    true
 }
 
 /// How a dump statement is spelled: its verb, whether it is bare, and whether
@@ -83,6 +109,14 @@ struct Dump {
 fn classify(stmt: &str) -> Option<Dump> {
     let head = head_or_wrapper(stmt)?;
     let allowed = dump_flags(&head.name)?;
+    let is_env = head.name == "env";
+    // `env -u NAME` prints every variable but one. A word the wrapper grammar
+    // consumed as an option's value is not an argument that changes the act.
+    let values = if is_env {
+        option_values(stmt)
+    } else {
+        std::collections::BTreeSet::new()
+    };
     let mut bare = true;
     let mut redirect = false;
     let mut skip_next = false;
@@ -93,6 +127,9 @@ fn classify(stmt: &str) -> Option<Dump> {
         let tok = sub(stmt, start, end);
         if skip_next {
             skip_next = false;
+            continue;
+        }
+        if values.contains(&start) || (is_env && env_keeps_dumping(tok)) {
             continue;
         }
         if is_redirect(tok) {

@@ -146,3 +146,38 @@ fn an_interpreter_dump_wins_over_a_shell_dump_in_the_same_command() {
     let (_, detail) = denied("env; python3 -c 'import os; print(os.environ)'");
     assert_eq!(detail, json!({"verb": "python3", "expr": "os.environ"}));
 }
+
+// Python's `_classify` on each, through the wrapper walk's `option_values` and
+// `_env_keeps_dumping` (#150, nbstr/keyless#145).
+#[test]
+fn an_env_option_that_keeps_the_dump_is_not_an_argument() {
+    for cmd in [
+        "env -u NAME",
+        "env --frobnicate NAME",
+        "env -uNAME",
+        "env -C /tmp",
+        "env -0v",
+        "env -P /bin",
+        "env -uSHELL",
+        "env -uiX",
+    ] {
+        assert_eq!(rewritten(cmd), masked(cmd, ""), "{cmd}");
+    }
+}
+
+#[test]
+fn an_env_option_that_empties_the_environment_or_runs_a_command_is_no_dump() {
+    for cmd in [
+        "env -iu NAME",
+        "env -vi",
+        "env -S 'ls'",
+        "env --ignore-environment",
+        "env --=x",
+        "env - NAME",
+        "env -- NAME",
+        "env -u NAME FOO=1 ls",
+        "printenv -u NAME",
+    ] {
+        assert_eq!(kl_env(cmd), None, "{cmd}");
+    }
+}
