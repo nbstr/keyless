@@ -1,33 +1,80 @@
 #!/usr/bin/env python3
-"""The file a registration names. Registered on both PreToolUse and PostToolUse
-with no matcher, because a matcher scopes the WHOLE handler and every branch for
-a tool outside it becomes dead code that never errors and never runs.
+"""The file a registration made before the pointers names. It runs the binary.
 
-It forwards to `keyless_engine.py`, in this process, so a registration naming
-this file decides exactly as the engine does. It fails open the way the engine
-does: a pack that does not import exits 1, which the harness reads as a hook
-error and lets the call through, never 2.
+`keyless setup` replaces every entry that names this file with one that names
+the `keyless` binary (`docs/adr/0006-the-binary-is-the-only-artifact.md`).
+Until setup runs again on a machine, this keeps that machine's guards: it reads
+the payload's event, hands the payload to `keyless hook <event> --agent
+claude-code` with whatever words the registration passed after this file, and
+repeats the binary's answer.
 
-Two shapes run it, and both are kept:
+It fails open as the engine does. No `keyless` to be found, a binary that
+cannot be started, one that exits non-zero, and anything this file gets wrong
+all end in exit 0 with nothing on stdout, which Claude Code reads as no
+opinion. It never exits 2, which Claude Code reads from a PreToolUse hook as a
+block.
 
-- **A cold start**, `python3 keyless_hook.py`: the engine is imported, then run.
-- **A warm launcher**, which compiles this file once and executes it into a
-  module NOT named `__main__` to preload it, then forks and executes the same
-  code as `__main__` for each call. So the engine is imported at module top
-  level, where a preload reaches it and the launcher can track its files for
-  staleness, and run only under `__main__`. The clock the deadline is measured
-  from is read there too, at the call, never at import: read at import, a
-  preloaded process would count every call's budget from the preload.
+Under a warm launcher, which preloads this file into a module that is not
+`__main__` and forks a `__main__` run per call, the preload imports only the
+standard library and runs nothing.
 """
 
+# debt: a Python stub kept for registrations that predate the pointer.
+#       Upgrade trigger: 1.0, whose release notes list its removal.
+
+import json
 import os
+import shutil
+import subprocess
 import sys
-import time
 
-sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+# Where an install puts the binary, for a harness whose PATH reaches none of
+# them: one started outside a login shell often has a short PATH.
+PLACES = ("~/.cargo/bin/keyless", "/opt/homebrew/bin/keyless",
+          "/usr/local/bin/keyless")
 
-import keyless_engine  # noqa: E402
+
+def binary():
+    """The `keyless` to run, or None."""
+    found = shutil.which("keyless")
+    if found:
+        return found
+    for place in PLACES:
+        path = os.path.expanduser(place)
+        if os.path.isfile(path) and os.access(path, os.X_OK):
+            return path
+    return None
+
+
+def event(data):
+    """`post-tool-use` for a PostToolUse payload, `pre-tool-use` for anything
+    else, a payload that does not parse included, as the binary's own rule."""
+    try:
+        payload = json.loads(data)
+    except (ValueError, RecursionError):
+        return "pre-tool-use"
+    name = payload.get("hook_event_name") if isinstance(payload, dict) else None
+    return "post-tool-use" if name == "PostToolUse" else "pre-tool-use"
+
+
+def main():
+    data = sys.stdin.buffer.read()
+    found = binary()
+    if found is None:
+        return
+    argv = [found, "hook", event(data), "--agent", "claude-code"] + sys.argv[1:]
+    try:
+        done = subprocess.run(argv, input=data, stdout=subprocess.PIPE)
+    except OSError:
+        return
+    if done.returncode == 0:
+        sys.stdout.buffer.write(done.stdout)
+        sys.stdout.flush()
+
 
 if __name__ == "__main__":
-    # The deadline is measured from here; see `keyless_hooks/deadline.py`.
-    keyless_engine.main(started=time.monotonic())
+    try:
+        main()
+    except BaseException:  # noqa: B036 - nothing here may block a call
+        pass
+    os._exit(0)

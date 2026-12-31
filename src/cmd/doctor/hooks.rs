@@ -1,22 +1,25 @@
-//! The `hook` rows under GUARDS: whether each `python3 … keyless_hook.py`
-//! registration in the agent's settings file still names a script that exists.
+//! The `hook` rows under GUARDS for each `python3 … keyless_hook.py`
+//! registration left in the agent's settings file. The binary's own pointers
+//! get theirs from [`crate::cmd::setup::register`], through [`pointers`].
 //!
-//! # Why this is red and not a footnote
+//! # Why every one is red
 //!
 //! A registration of the form `python3 <checkout>/hooks/keyless_hook.py` fails
 //! CLOSED. When the script is not at that path, `python3` exits 2, Claude Code
 //! reads exit 2 from a `PreToolUse` hook as a block, and every tool call in every
 //! session is refused until somebody edits the settings file by hand. A checkout
 //! that moves, or a pull that deletes the pack, bricks the agent
-//! (`docs/adr/0006-the-binary-is-the-only-artifact.md`, section Doctor). So a
-//! missing or unreadable script is [`Mark::Broken`] and counts toward the exit
-//! code, and the row names the path, the consequence and the remedy.
+//! (`docs/adr/0006-the-binary-is-the-only-artifact.md`, section Doctor). The
+//! pack is being retired, so a script that is there today is one pull from
+//! gone: every such entry is [`Mark::Broken`] and counts toward the exit code,
+//! and the row names the path, the consequence and `keyless setup`, which
+//! replaces it with the binary's pointer.
 //!
 //! # What a row can and cannot know
 //!
 //! - **The script.** Whether the named file exists and opens for reading is a
-//!   measurement doctor makes on this machine. A file that opens is still not
-//!   proof the guard fires, so a present script is `unproven`, never a tick.
+//!   measurement doctor makes on this machine, and the row says which: refusing
+//!   every call now, or the day the file goes.
 //! - **The interpreter.** Doctor looks the command's first word up on the `PATH`
 //!   it was itself started with. The harness runs hooks under its own
 //!   environment, which doctor cannot read: an app started outside a login shell
@@ -36,6 +39,7 @@ use std::ffi::OsString;
 use std::io::{self, Write};
 use std::path::{Path, PathBuf};
 
+use crate::cmd::setup::register::Row;
 use crate::cmd::status::{Mark, Style, action, note, row};
 
 use self::entries::entries;
@@ -45,6 +49,7 @@ use self::limit::{Limit, limit};
 mod entries;
 mod judge;
 mod limit;
+pub(super) mod pointers;
 
 /// The file name every Python registration of the pack runs.
 const MARKER: &str = "keyless_hook.py";
@@ -65,6 +70,12 @@ pub struct HookEnv {
     pub home: Option<PathBuf>,
     /// The source tree this binary was built from, when it still exists.
     pub checkout: Option<PathBuf>,
+    /// The binary a pointer should name: where `PATH` finds `keyless`, else
+    /// this one. `None` skips the pointer rows.
+    pub binary: Option<PathBuf>,
+    /// Whether to run the pointers on a synthetic input. A probe spawns what
+    /// the settings file names, so a report built in a test leaves it off.
+    pub probe: bool,
 }
 
 impl HookEnv {
@@ -78,27 +89,37 @@ impl HookEnv {
     #[must_use]
     pub fn discover() -> Self {
         let checkout = crate::freshness::source_dir();
+        let path = std::env::var_os("PATH");
         Self {
-            path: std::env::var_os("PATH"),
+            binary: crate::cmd::setup::register::pointer_binary(
+                path.as_deref(),
+                std::env::current_exe().ok(),
+            ),
+            path,
             home: std::env::var_os("HOME").map(PathBuf::from),
             checkout: checkout.is_dir().then(|| checkout.to_path_buf()),
+            probe: true,
         }
     }
 }
 
+/// The remedy for a Python entry whose script is there today.
+fn migrate() -> String {
+    format!(
+        "{} setup   replaces it with the binary's pointer",
+        crate::NAME
+    )
+}
+
 /// The remedy for a script that python3 cannot run.
-fn remedy(script: &Path, env: &HookEnv) -> String {
-    let setup_from = env.checkout.as_ref().map_or_else(
-        || "the keyless checkout".to_owned(),
-        |dir| dir.display().to_string(),
-    );
+fn remedy(script: &Path) -> String {
     let restore = checkout_of(script).map_or_else(
         || script.display().to_string(),
         |dir| dir.display().to_string(),
     );
     format!(
-        "re-run `{} setup` from {setup_from} so the entry names a script that exists, \
-         or restore the checkout at {restore}",
+        "{} setup   replaces the entry with the binary's pointer. Restoring the \
+         checkout at {restore} only puts off the same failure",
         crate::NAME
     )
 }
@@ -115,11 +136,18 @@ fn seconds(ms: u64) -> String {
 }
 
 /// The `limit` row for one entry, when its limit is not the one setup
-/// registers. Returns 1 when it is a problem.
-fn report_limit(entry: &entries::Entry, style: Style, out: &mut dyn Write) -> io::Result<i32> {
-    let event = &entry.event;
-    let (mark, state, detail, next) = match limit(entry) {
-        Limit::Current => return Ok(0),
+/// registers: the Python pack's entries and the binary's pointers alike, since
+/// both carry it in `--registered-timeout` and `timeout`.
+#[must_use]
+pub fn limit_row(event: &str, command: &str, timeout: Option<f64>) -> Option<Row> {
+    let entry = entries::Entry {
+        event: event.to_owned(),
+        command: command.to_owned(),
+        timeout,
+    };
+    let setup_limit = seconds(crate::hook::deadline::SETUP_REGISTERED_MS);
+    let (mark, state, detail, next) = match limit(&entry) {
+        Limit::Current => return None,
         Limit::Outrun {
             deadline_ms,
             timeout_ms,
@@ -134,9 +162,8 @@ fn report_limit(entry: &entries::Entry, style: Style, out: &mut dyn Write) -> io
                 seconds(deadline_ms)
             ),
             format!(
-                "re-run `{} setup`, which registers {} s and tells the guard the same",
+                "re-run `{} setup`, which registers {setup_limit} s and tells the guard the same",
                 crate::NAME,
-                seconds(crate::hook::deadline::SETUP_REGISTERED_MS)
             ),
         ),
         Limit::Old {
@@ -165,19 +192,36 @@ fn report_limit(entry: &entries::Entry, style: Style, out: &mut dyn Write) -> io
                     seconds(deadline_ms)
                 ),
                 format!(
-                    "re-run `{} setup` to move it to {} s. A command that is not \
-                     `python3 <script>` keeps its own words, so add `{} {}` to it by hand",
-                    crate::NAME,
-                    seconds(crate::hook::deadline::SETUP_REGISTERED_MS),
-                    crate::hook::deadline::FLAG,
-                    seconds(crate::hook::deadline::SETUP_REGISTERED_MS)
+                    "re-run `{} setup` to move it to {setup_limit} s",
+                    crate::NAME
                 ),
             )
         }
     };
-    row(out, style, mark, "limit", SUBJECT_WIDTH, state, &detail)?;
-    action(out, style, &next)?;
-    Ok(i32::from(mark.is_problem()))
+    Some(Row {
+        mark,
+        subject: "limit",
+        state,
+        detail,
+        action: Some(next),
+    })
+}
+
+/// Print `row` in this section's columns. Returns 1 when it is a problem.
+pub(super) fn print_row(row_: &Row, style: Style, out: &mut dyn Write) -> io::Result<i32> {
+    row(
+        out,
+        style,
+        row_.mark,
+        row_.subject,
+        SUBJECT_WIDTH,
+        row_.state,
+        &row_.detail,
+    )?;
+    if let Some(next) = &row_.action {
+        action(out, style, next)?;
+    }
+    Ok(i32::from(row_.mark.is_problem()))
 }
 
 /// The `hook` rows for the settings file at `settings`. Returns how many are
@@ -244,7 +288,7 @@ pub(super) fn report_hooks(
                      Claude Code reads exit 2 as a block, so every tool call is blocked",
                     script.display()
                 ),
-                Some(remedy(script, env)),
+                Some(remedy(script)),
             ),
             Verdict::Unreadable { script, reason } => (
                 Mark::Broken,
@@ -257,7 +301,7 @@ pub(super) fn report_hooks(
                 ),
                 Some(format!(
                     "make it a readable file again, or {}",
-                    remedy(script, env)
+                    remedy(script)
                 )),
             ),
             Verdict::NoInterpreter {
@@ -300,15 +344,14 @@ pub(super) fn report_hooks(
                 None,
             ),
             Verdict::ShellProgram { script } => (
-                Mark::Unproven,
-                "unproven",
+                Mark::Broken,
+                "broken",
                 format!(
-                    "{event}: {} is there. The command is a shell program, so which \
-                     program runs it is decided when it runs and was not checked. A file \
-                     on disk is not proof the guard fires",
+                    "{event}: a shell program runs the Python pack at {}. The pack is \
+                     being retired, and the day the file goes every tool call is blocked",
                     script.display()
                 ),
-                None,
+                Some(migrate()),
             ),
             Verdict::Present {
                 script,
@@ -316,15 +359,16 @@ pub(super) fn report_hooks(
             } => {
                 looked_up = true;
                 (
-                    Mark::Unproven,
-                    "unproven",
+                    Mark::Broken,
+                    "broken",
                     format!(
-                        "{event}: {} is there, run by {}. A file on disk is not proof \
-                         the guard fires",
-                        script.display(),
-                        interpreter.display()
+                        "{event}: {} runs the Python pack at {}. The pack is being \
+                         retired; python3 exits 2 the day the file goes, and Claude Code \
+                         reads exit 2 as a block on every tool call",
+                        interpreter.display(),
+                        script.display()
                     ),
-                    None,
+                    Some(migrate()),
                 )
             }
         };
@@ -333,7 +377,9 @@ pub(super) fn report_hooks(
             action(out, style, &text)?;
         }
         problems += i32::from(mark.is_problem());
-        problems += report_limit(entry, style, out)?;
+        if let Some(limit) = limit_row(&entry.event, &entry.command, entry.timeout) {
+            problems += print_row(&limit, style, out)?;
+        }
 
         let script = match &verdict {
             Verdict::Missing { script }
@@ -406,6 +452,7 @@ mod tests {
             path: Some(bin.into_os_string()),
             home: None,
             checkout: None,
+            ..HookEnv::default()
         }
     }
 
@@ -452,7 +499,7 @@ mod tests {
             .count()
     }
     #[test]
-    fn a_present_script_is_unproven_and_not_a_problem() {
+    fn a_present_script_is_broken_because_the_pack_is_being_retired() {
         let dir = scratch("present");
         let env = env_with_python(&dir);
         let root = checkout(&dir, "repo");
@@ -460,9 +507,13 @@ mod tests {
         let file = settings(&dir, &[format!("python3 {}", script.display())]);
 
         let (text, problems) = render(&file, &env);
-        assert_eq!(state_of(&text, "hook"), "unproven", "{text}");
-        assert_eq!(problems, 0, "{text}");
-        assert!(flat(&text).contains("is there, run by"), "{text}");
+        assert_eq!(state_of(&text, "hook"), "broken", "{text}");
+        assert_eq!(problems, 1, "{text}");
+        assert!(flat(&text).contains("runs the Python pack at"), "{text}");
+        assert!(
+            flat(&text).contains("keyless setup replaces it with the binary's pointer"),
+            "{text}"
+        );
         assert!(flat(&text).contains("PATH doctor runs with"), "{text}");
         let _ = std::fs::remove_dir_all(&dir);
     }
@@ -480,10 +531,13 @@ mod tests {
         let text = flat(&text);
         assert!(text.contains(&script.display().to_string()), "{text}");
         assert!(text.contains("every tool call is blocked"), "{text}");
-        assert!(text.contains("re-run `keyless setup`"), "{text}");
+        assert!(
+            text.contains("keyless setup replaces the entry with the binary's pointer"),
+            "{text}"
+        );
         assert!(
             text.contains(&format!(
-                "restore the checkout at {}",
+                "Restoring the checkout at {}",
                 dir.join("moved").display()
             )),
             "{text}"
@@ -547,7 +601,7 @@ mod tests {
         let (text, problems) = render(&file, &env);
         // Two keyless entries, two rows; the third hook in the file is not ours.
         assert_eq!(hook_rows(&text), 2, "{text}");
-        assert_eq!(problems, 1, "{text}");
+        assert_eq!(problems, 2, "{text}");
         assert!(!text.contains("other_hook.py"), "{text}");
         let _ = std::fs::remove_dir_all(&dir);
     }
@@ -599,6 +653,7 @@ mod tests {
             path: Some(dir.join("empty-bin").into_os_string()),
             home: None,
             checkout: None,
+            ..HookEnv::default()
         };
 
         let (text, problems) = render(&file, &env);
@@ -632,7 +687,10 @@ mod tests {
         assert!(text.contains("another checkout"), "{text}");
         assert!(text.contains(&ours.display().to_string()), "{text}");
         assert!(text.contains(&theirs.display().to_string()), "{text}");
-        assert_eq!(problems, 0, "a working entry is not a problem: {text}");
+        assert_eq!(
+            problems, 1,
+            "an entry running the Python pack is one problem: {text}"
+        );
 
         let same = settings(
             &dir,
@@ -664,7 +722,7 @@ mod tests {
     }
 
     #[test]
-    fn a_shell_program_entry_is_unproven_and_never_a_missing_interpreter() {
+    fn a_shell_program_entry_is_broken_and_never_a_missing_interpreter() {
         let dir = scratch("shell-row");
         let env = env_with_python(&dir);
         let script = checkout(&dir, "repo").join("hooks/keyless_hook.py");
@@ -676,9 +734,12 @@ mod tests {
             )],
         );
         let (text, problems) = render(&file, &env);
-        assert_eq!(state_of(&text, "hook"), "unproven", "{text}");
-        assert_eq!(problems, 0, "{text}");
-        assert!(flat(&text).contains("is a shell program"), "{text}");
+        assert_eq!(state_of(&text, "hook"), "broken", "{text}");
+        assert_eq!(problems, 1, "{text}");
+        assert!(
+            flat(&text).contains("a shell program runs the Python pack"),
+            "{text}"
+        );
         // Nothing was looked up, so the PATH caveat would describe nothing.
         assert!(!flat(&text).contains("PATH doctor runs with"), "{text}");
         let _ = std::fs::remove_dir_all(&dir);
@@ -702,14 +763,15 @@ mod tests {
     }
 
     #[test]
-    fn the_entry_setup_writes_has_no_limit_row() {
+    fn a_python_entry_at_setups_limit_has_no_limit_row() {
         let dir = scratch("limit-current");
         let env = env_with_python(&dir);
         let script = checkout(&dir, "repo").join("hooks/keyless_hook.py");
         let file = settings(&dir, &[format!("python3 {}", script.display())]);
         let (text, problems) = render(&file, &env);
         assert_eq!(limit_rows(&text), 0, "{text}");
-        assert_eq!(problems, 0, "{text}");
+        // The entry's own row, and nothing for its limit.
+        assert_eq!(problems, 1, "{text}");
         let _ = std::fs::remove_dir_all(&dir);
     }
 
@@ -725,7 +787,7 @@ mod tests {
         );
         let (text, problems) = render(&file, &env);
         assert_eq!(state_of(&text, "limit"), "stale", "{text}");
-        assert_eq!(problems, 1, "{text}");
+        assert_eq!(problems, 2, "{text}");
         let text = flat(&text);
         assert!(
             text.contains("names no limit, which is the old 10 s one"),
@@ -753,7 +815,7 @@ mod tests {
         );
         let (text, problems) = render(&file, &env);
         assert_eq!(state_of(&text, "limit"), "broken", "{text}");
-        assert_eq!(problems, 1, "{text}");
+        assert_eq!(problems, 2, "{text}");
         let text = flat(&text);
         assert!(text.contains("stops waiting after 10 s"), "{text}");
         assert!(text.contains("at 48 s"), "{text}");
@@ -775,8 +837,10 @@ mod tests {
         let script = checkout(&dir, "my repo").join("hooks/keyless_hook.py");
         let file = settings(&dir, &[format!("python3 '{}'", script.display())]);
         let (text, problems) = render(&file, &env);
-        assert_eq!(state_of(&text, "hook"), "unproven", "{text}");
-        assert_eq!(problems, 0, "{text}");
+        // Found as one word: the row names the script, not a missing one.
+        assert_eq!(state_of(&text, "hook"), "broken", "{text}");
+        assert!(flat(&text).contains("runs the Python pack at"), "{text}");
+        assert_eq!(problems, 1, "{text}");
         let _ = std::fs::remove_dir_all(&dir);
     }
 }

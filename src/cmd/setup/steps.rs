@@ -7,7 +7,8 @@ use std::path::{Path, PathBuf};
 use crate::cmd::receipt::{FileRecord, Receipt, digest_of};
 
 use super::super::status::{Mark, action, heading, note, row, verbatim};
-use super::{SUBJECT, SetupRequest, hooks_installer, packaged};
+use super::register::{Outcome, Registration, pointer_binary};
+use super::{SUBJECT, SetupRequest, packaged};
 
 /// Where the binaries are, and whether the one on `PATH` is the one running.
 ///
@@ -101,18 +102,18 @@ pub(super) fn step_config(
     Ok(u32::from(code != 0))
 }
 
-/// Register the guards, or say exactly why that was skipped.
+/// Register the pointers, migrating what came before them, or say exactly
+/// why that was skipped.
 pub(super) fn step_guards(
     request: &SetupRequest<'_>,
     out: &mut dyn Write,
-    err: &mut dyn Write,
     receipt: &mut Receipt,
 ) -> io::Result<u32> {
     let style = request.style;
     heading(out, style, "GUARDS")?;
 
-    let settings = request.setup.settings();
-    if !request.setup.claude_dir.is_dir() {
+    let registration = request.registration();
+    let Some(found) = registration.detect(request.setup) else {
         // Requirement, not a fallback: `keyless` is a general tool and most
         // machines running it have no agent harness at all. Creating another
         // program's configuration directory on the chance it might one day want
@@ -126,7 +127,7 @@ pub(super) fn step_guards(
             "off",
             &format!(
                 "no agent harness here — {} does not exist, so there is nothing to \
-                 register the pack in. Everything else is installed.",
+                 register the guards in. Everything else is installed.",
                 request.setup.claude_dir.display()
             ),
         )?;
@@ -139,78 +140,10 @@ pub(super) fn step_guards(
             ),
         )?;
         return Ok(0);
-    }
-
-    let installer = match hooks_installer() {
-        Ok(path) => path,
-        Err(reason) => {
-            row(
-                out,
-                style,
-                Mark::NotSetUp,
-                "guards",
-                SUBJECT,
-                "absent",
-                &reason,
-            )?;
-            return Ok(1);
-        }
     };
 
-    let mut arguments = vec![
-        installer.as_os_str().to_owned(),
-        "--claude-dir".into(),
-        request.setup.claude_dir.as_os_str().to_owned(),
-        "--receipt".into(),
-        request.setup.receipt.as_os_str().to_owned(),
-        "--report".into(),
-    ];
-    if request.restore {
-        arguments.push("--restore".into());
-    }
-
-    let done = match std::process::Command::new("python3")
-        .args(&arguments)
-        .output()
-    {
-        Ok(done) => done,
-        Err(problem) => {
-            row(
-                out,
-                style,
-                Mark::Broken,
-                "guards",
-                SUBJECT,
-                "broken",
-                &format!(
-                    "cannot run python3: {problem}. The pack is a Python program \
-                     and the harness runs it with python3 too."
-                ),
-            )?;
-            return Ok(1);
-        }
-    };
-    // The installer wrote the receipt's `claude` key itself, so re-read it here
-    // rather than reconstructing what it did. One writer per key.
-    if let Ok(Some(fresh)) = Receipt::load(&request.setup.receipt) {
-        receipt.claude = fresh.claude;
-    }
-
-    if done.status.success() {
-        row(
-            out,
-            style,
-            Mark::Proven,
-            "guards",
-            SUBJECT,
-            "proven",
-            &settings.display().to_string(),
-        )?;
-        for line in String::from_utf8_lossy(&done.stdout).lines() {
-            verbatim(out, style, line)?;
-        }
-        Ok(0)
-    } else {
+    let path = std::env::var_os("PATH");
+    let Some(bin) = pointer_binary(path.as_deref(), std::env::current_exe().ok()) else {
         row(
             out,
             style,
@@ -218,11 +151,63 @@ pub(super) fn step_guards(
             "guards",
             SUBJECT,
             "broken",
-            &format!("{} exited {}", installer.display(), done.status),
+            "neither PATH nor this process says where the keyless binary is, so \
+             there is no path for the pointers to name",
         )?;
-        write!(err, "{}", String::from_utf8_lossy(&done.stderr))?;
-        Ok(1)
+        return Ok(1);
+    };
+
+    match registration.register(&found, &bin, receipt) {
+        Outcome::Changed {
+            file,
+            changes,
+            notes,
+        } => {
+            row(
+                out,
+                style,
+                Mark::Proven,
+                "guards",
+                SUBJECT,
+                "proven",
+                &file.display().to_string(),
+            )?;
+            for change in changes {
+                verbatim(out, style, &change)?;
+            }
+            for found_note in notes {
+                note(out, style, &found_note)?;
+            }
+        }
+        Outcome::Unchanged { file, notes } => {
+            row(
+                out,
+                style,
+                Mark::Proven,
+                "guards",
+                SUBJECT,
+                "proven",
+                &format!("{}: nothing to do (already installed)", file.display()),
+            )?;
+            for found_note in notes {
+                note(out, style, &found_note)?;
+            }
+        }
+        Outcome::Refused { file, reason } => {
+            row(
+                out,
+                style,
+                Mark::Broken,
+                "guards",
+                SUBJECT,
+                "broken",
+                &format!("{}: {reason}", file.display()),
+            )?;
+            return Ok(1);
+        }
     }
+    verbatim(out, style, &format!("the pointers name {}", bin.display()))?;
+    Ok(0)
 }
 
 /// Report the daemon, and stand it up when that was asked for.
@@ -346,7 +331,3 @@ pub(super) fn step_daemon(
         }
     }
 }
-
-// ---------------------------------------------------------------------------
-// uninstall
-// ---------------------------------------------------------------------------
