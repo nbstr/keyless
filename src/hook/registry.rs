@@ -8,6 +8,7 @@
 
 use super::call::Call;
 use super::checks::vault::{vault_cli, vendor_runner};
+use super::checks::writes::{assign, heredoc, literal, seen};
 use super::checks::{self, env_dump};
 use super::config::Config;
 use super::event::Event;
@@ -101,13 +102,39 @@ pub const CHECKS: &[Check] = &[
         tier: Tier::Warn,
         run: env_dump::named_var::run,
     },
-    // After KL-WRITE in the Python order, whose rewrite of a protected file's
-    // creation a deny here would discard.
+    Check {
+        id: assign::CHECK,
+        event: Event::PreToolUse,
+        tier: Tier::Block,
+        run: assign::run,
+    },
+    Check {
+        id: heredoc::CHECK,
+        event: Event::PreToolUse,
+        tier: Tier::Block,
+        run: heredoc::run,
+    },
+    // BLOCK rather than REWRITE: where the reader does not resolve `${NAME}`
+    // the check must refuse, and a REWRITE-tier deny is degraded to advice.
+    Check {
+        id: literal::CHECK,
+        event: Event::PreToolUse,
+        tier: Tier::Block,
+        run: literal::run,
+    },
+    // After KL-WRITE, whose rewrite of a protected file's creation a deny here
+    // would discard.
     Check {
         id: checks::dest_write::CHECK,
         event: Event::PreToolUse,
         tier: Tier::Block,
         run: checks::dest_write::run,
+    },
+    Check {
+        id: seen::CHECK,
+        event: Event::PostToolUse,
+        tier: Tier::Warn,
+        run: seen::run,
     },
 ];
 

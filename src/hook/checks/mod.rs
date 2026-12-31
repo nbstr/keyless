@@ -15,6 +15,7 @@ pub mod file_read;
 #[allow(clippy::unwrap_used)]
 mod test_support;
 pub mod vault;
+pub mod writes;
 
 use std::path::PathBuf;
 

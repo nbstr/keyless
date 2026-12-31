@@ -39,7 +39,8 @@
 //!       Upgrade trigger: the engine holds the budget on them in release, and
 //!       this test measures a release build. #185
 //!
-//! The 100 KB `Write` scan's budget arrives with the check that scans.
+//! A 100 KB `Write` that KL-WRITE scans for literals has a budget of its own:
+//! at most 20 ms of CPU over `--version` at the median.
 
 mod hook_support;
 
@@ -52,6 +53,7 @@ use serde_json::json;
 
 const ROUNDS: usize = 41;
 const BUDGET: Duration = Duration::from_millis(2);
+const SCAN_BUDGET: Duration = Duration::from_millis(20);
 
 /// One run: its wall time, the CPU the kernel charged it, and its stdout.
 struct Run {
@@ -186,4 +188,28 @@ fn a_call_no_check_fires_on_costs_at_most_two_ms_of_cpu_over_version() {
     ] {
         over_version(&sandbox, shape, &stdin);
     }
+}
+
+/// A 100 KB `Write` is scanned whole by KL-WRITE's fingerprint: every vendor
+/// prefix, every positional rule and every credential keyword. The text is
+/// ordinary source that names credentials and holds none, so every rule runs
+/// and none fires.
+#[test]
+fn a_100_kb_write_scan_costs_at_most_twenty_ms_of_cpu_over_version() {
+    let sandbox = Sandbox::new("latency-scan");
+    let line = "    let token_count = parse(config.secret, \"short\"); // Authorization: see docs --token\n";
+    let content: String = line.repeat(100 * 1024 / line.len() + 1);
+    assert!(content.len() >= 100 * 1024);
+    let write = payload(
+        "PreToolUse",
+        "Write",
+        json!({"file_path": "/tmp/keyless-latency-probe/src/scan.rs", "content": content}),
+        "/",
+    );
+    let over = over_version(&sandbox, "Write 100 KB scan", &write);
+    assert!(
+        over <= SCAN_BUDGET,
+        "Write 100 KB scan: keyless hook spent {over:?} of CPU over --version at the median, \
+         past the {SCAN_BUDGET:?} budget"
+    );
 }
