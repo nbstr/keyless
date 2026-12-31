@@ -241,11 +241,11 @@ def run():
     s.check("a handler the user already had is not recorded as ours",
             "PreToolUse" in record_h["events"], False)
     s.check("nothing claims to have added it",
-            [c for c in changes_h if "PreToolUse" in c], [])
+            [c for c in changes_h if "PreToolUse" in c and "added" in c], [])
     back_h, _ = install.unmerge(merged_h, record_h)
-    s.check("and it is still registered after an uninstall",
+    s.check("and it is still registered after an uninstall, moved to the limit",
             _handlers(back_h, "PreToolUse"),
-            ["python3 /theirs/keyless_hook.py"])
+            ["python3 /theirs/keyless_hook.py --registered-timeout 60"])
 
     # THE CONTROL, exactly as for the rules: the event we DID install on that
     # same run is still removed, so the three checks above cannot pass on an
@@ -274,8 +274,85 @@ def run():
 
     _no_litter(s)
     _write_survives_a_failure(s)
+    _the_limit(s, fragment)
 
     return s
+
+
+# ── THE LIMIT: 60 SECONDS, AND THE ENGINE TOLD SO IN THE SAME ENTRY ───────────
+# Claude Code lets a call through when the guard outlives its entry's `timeout`,
+# so the engine refuses first, at four fifths of the limit its command names
+# (`keyless_hooks/deadline.py`). An entry with no `--registered-timeout` is the
+# old 10-second registration and refuses at 8 s. A re-run moves it.
+
+
+def _entry(command, timeout=10):
+    handler = {"type": "command", "command": command, "statusMessage": "keyless"}
+    if timeout is not None:
+        handler["timeout"] = timeout
+    return {"hooks": {"PreToolUse": [{"hooks": [handler]}]}}
+
+
+def _pre(settings):
+    return [(h.get("command"), h.get("timeout"))
+            for g in settings["hooks"]["PreToolUse"] for h in g["hooks"]]
+
+
+def _the_limit(s, fragment):
+    for event in ("PreToolUse", "PostToolUse"):
+        handler = fragment["hooks"][event][0]["hooks"][0]
+        s.check("the fragment registers %s with 60 seconds" % event, handler["timeout"], 60)
+        s.check("and its command names the same limit",
+                handler["command"].endswith(" --registered-timeout 60"), True)
+
+    fresh, changes, _ = install.merge({}, fragment)
+    s.check("a fresh install writes the 60-second entry",
+            _pre(fresh), [("python3 %s/keyless_hook.py --registered-timeout 60"
+                           % install.HERE, 60)])
+
+    old = _entry("python3 ${HOME}/k/hooks/keyless_hook.py")
+    moved, changes, record = install.merge(old, fragment)
+    s.check("an old 10-second entry is moved to 60, its script path kept",
+            _pre(moved), [("python3 ${HOME}/k/hooks/keyless_hook.py --registered-timeout 60", 60)])
+    s.check("and the move is reported", "moved the PreToolUse handler to a 60-second limit"
+            in changes, True)
+    s.check("and moving it does not claim it as installed by this run",
+            "PreToolUse" in record["events"], False)
+    s.check("and the input is not mutated", _pre(old),
+            [("python3 ${HOME}/k/hooks/keyless_hook.py", 10)])
+    again, changes_again, _ = install.merge(moved, fragment, record)
+    s.check("a second run moves nothing",
+            [c for c in changes_again if "PreToolUse" in c], [])
+    s.check("and leaves the entry as it was", _pre(again), _pre(moved))
+
+    longer, _, _ = install.merge(_entry("python3 /k/keyless_hook.py", 120), fragment)
+    s.check("a longer timeout set on purpose is kept, and the flag follows it",
+            _pre(longer), [("python3 /k/keyless_hook.py --registered-timeout 120", 120)])
+    stale, _, _ = install.merge(
+        _entry("python3 /k/keyless_hook.py --registered-timeout=90", 60), fragment)
+    s.check("a flag above the timeout is brought back to it",
+            _pre(stale), [("python3 /k/keyless_hook.py --registered-timeout 60", 60)])
+    none, _, _ = install.merge(_entry("python3 /k/keyless_hook.py", None), fragment)
+    s.check("an entry with no timeout gets the 60-second one",
+            _pre(none), [("python3 /k/keyless_hook.py --registered-timeout 60", 60)])
+
+    program = 'w=/x; [ -x "$w" ] || w=python3; exec "$w" /k/keyless_hook.py'
+    shell, changes_shell, _ = install.merge(_entry(program), fragment)
+    s.check("a shell-program entry has its timeout raised and its command kept",
+            _pre(shell), [(program, 60)])
+    s.check("and the report says it was not given the flag",
+            any("was not given --registered-timeout" in c for c in changes_shell), True)
+
+    expanded = 'python3 "$KEYLESS_DIR/keyless_hook.py"'
+    kept, _, _ = install.merge(_entry(expanded), fragment)
+    s.check("a script named through an expansion other than $HOME keeps its words",
+            _pre(kept), [(expanded, 60)])
+
+    folded = _settings_with(FOLDED, event="PreToolUse")
+    folded["hooks"]["PreToolUse"][0]["hooks"][0]["timeout"] = 10
+    folded_out, _, _ = install.merge(folded, fragment)
+    s.check("a forwarder's own entry is not touched",
+            _pre(folded_out), [(FOLDED, 10)])
 
 
 # ── THE SETTINGS DIRECTORY BELONGS TO ANOTHER PROGRAM ──────────────────────────
@@ -401,8 +478,10 @@ def _a_preexisting_handler_survives_the_whole_verb(s):
     s.check("the uninstall succeeds", _run("--uninstall", *arguments).returncode, 0)
     with open(settings) as fh:
         after = json.load(fh)
+    # Still registered, and moved to the 60-second limit like any other entry
+    # that runs the pack (`_the_limit`).
     s.check("the hand-registered handler is still registered",
-            _handlers(after, "PreToolUse"), [theirs])
+            _handlers(after, "PreToolUse"), [theirs + " --registered-timeout 60"])
     s.check("and the handler the install DID add is gone",
             _handlers(after, "PostToolUse"), [])
 

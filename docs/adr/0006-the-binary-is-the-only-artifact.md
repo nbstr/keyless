@@ -8,13 +8,15 @@ Two copies sat outside the binary, and each failed in its own way. The skill fil
 
 ## The pointers
 
-Setup registers three entries in Claude Code's settings, each with no matcher, a 10-second timeout and `statusMessage: "keyless"`:
+Setup registers three entries in Claude Code's settings, each with no matcher and `statusMessage: "keyless"`:
 
-| Event | Command |
-| --- | --- |
-| `SessionStart` | `<bin> guide --session-start --agent claude-code` |
-| `PreToolUse` | `<bin> hook pre-tool-use --agent claude-code` |
-| `PostToolUse` | `<bin> hook post-tool-use --agent claude-code` |
+| Event | Command | Timeout |
+| --- | --- | --- |
+| `SessionStart` | `<bin> guide --session-start --agent claude-code` | 10 s |
+| `PreToolUse` | `<bin> hook pre-tool-use --agent claude-code --registered-timeout 60` | 60 s |
+| `PostToolUse` | `<bin> hook post-tool-use --agent claude-code --registered-timeout 60` | 60 s |
+
+The guards get 60 seconds and the command says so; the section on the limit, under the contract, says why.
 
 `<bin>` is the absolute path at which `PATH` finds `keyless` when setup runs, not that path's resolved target, so the unversioned link a package manager keeps (`/opt/homebrew/bin/keyless`, `~/.cargo/bin/keyless`) survives an upgrade. An absolute path reaches the binary from a harness started outside a login shell, whose `PATH` often reaches neither directory. A pointer whose path no longer reaches a binary makes the shell exit 127, which the harness treats as a hook error and lets the call through, and `keyless doctor` reports it.
 
@@ -32,7 +34,7 @@ The guide teaches only commands the binary answers. `tests/guide.rs` reads every
 
 ## The `keyless hook` contract
 
-`keyless hook <event> --agent <agent>` reads one JSON object, the agent's own hook payload, from stdin, decides, writes at most one JSON object to stdout, and exits 0. `<event>` is `pre-tool-use` or `post-tool-use`; a payload whose own event name disagrees gets no opinion. `--agent` is required, and an agent the binary has no adapter for gets no opinion and one line on stderr naming it.
+`keyless hook <event> --agent <agent> [--registered-timeout <seconds>]` reads one JSON object, the agent's own hook payload, from stdin, decides, writes at most one JSON object to stdout, and exits 0. `<event>` is `pre-tool-use` or `post-tool-use`; a payload whose own event name disagrees gets no opinion. `--agent` is required, and an agent the binary has no adapter for gets no opinion and one line on stderr naming it. `--registered-timeout` is the entry's `timeout`, below.
 
 For Claude Code the answer is:
 
@@ -49,6 +51,16 @@ The engine never emits `allow`. `allow` suppresses the harness's own permission 
 Every check for the event runs in one process, in the registry's order, and the first deny returns at once, above every check not yet run, so nothing with a side effect runs on a call that is being refused. A check's tier bounds what it may do: a `block` check may deny, rewrite or warn; a `rewrite` check may rewrite or warn; a `warn` check that returns deny is degraded to advice; an `observe` check, or any check while `KEYLESS_HOOKS_OBSERVE=1` or `"observe": true` in `hooks.json` is set, records what it would have done and adds it as context. `KEYLESS_HOOKS_DISABLE=1` or `"enabled": false` in `hooks.json` turns the engine off. The project file `.keyless-hooks.json` can extend the lists but can set neither switch.
 
 **Failure fails open.** Exit 0 with JSON is the only way the engine signals, and it never exits 2. stdout is written once, after the decision, so a failure leaves nothing partial on it. A payload that does not parse, a config that does not parse and a daemon that does not answer each leave the call with no opinion from whatever needed them, and a config that does not parse leaves the defaults standing rather than turning anything off.
+
+**A call it cannot judge in time is refused, and that is not a failure.** Claude Code kills a hook that outlives its entry's `timeout` and lets the call through, so an engine that is slow on one input would wave through exactly the input it could not judge. Realistic inputs reach that: at 256 KB a `cd nN; cp a d; bash d/a;` chain costs 14.2 s of CPU, and at 64 KB 3.5 s (#185, #197). So the guard entries register 60 seconds where they registered 10, and the engine watches its own clock: at four fifths of the limit its command names, it answers with the deny `Too long to judge: …`, which tells the session to split the call, and appends one `KL-DEADLINE` row carrying `deadline_ms`. Session-wide observe mode records it and adds it as context instead, as it does a check's deny. The answer is built before the first check runs, so at the deadline nothing is decided, only written: the Python engine writes it from a `SIGALRM` handler, which runs between bytecodes and inside a long `re` match where a thread would wait on the lock, and leaves through `os._exit(0)`, which no `except` in a check can catch; the Rust engine writes it from a watchdog thread, and a one-shot flag decides which of the two writers answers, so stdout never holds two objects.
+
+The clock is the wall's, because the agent's is. On a starved host a call needing one second of CPU passed thirty of wall, and the parity harness measured a 953 ms case at 13.5 s of wall under load, so a CPU budget would let the harness's timer fire first. The fifth left over covers the process start before the clock is read and the write after it.
+
+The limit travels in the command. Setup writes `timeout` and `--registered-timeout` into the same entry, in one write, and the engine reads its own argv; nothing is read at run time. The engine cannot know which entry started it: the user, project, local and managed settings layers can each register one, a forwarder's limit is in its own entry, and a settings file that does not parse would leave it no limit at all. Cost does not decide it: reading and parsing a 26 KB settings file and probing three more layers costs 0.16 ms at the median, the argv 0.05 ms. An entry without the flag was written when every entry registered 10 seconds, so the engine's default is 10 and its deadline 8 s, and an install not yet moved refuses before its 10 seconds, not before 60. A value that is not a decimal number of seconds from 1 ms to a day leaves the default standing, so a wrong flag never lifts the deadline.
+
+Re-running setup moves an existing entry that names the pack directly: a `timeout` below 60 is raised to 60, a longer one is kept, and on the `python3 <script>` form setup writes the flag is set to the timeout. A shell-program entry keeps its words, because a word appended to a program can change what runs; its timeout is raised and it keeps the 8 s deadline. A forwarder's entry is not touched. `keyless doctor` reports an entry whose limit is not setup's as `stale`, and one whose deadline falls at or after its timeout as `broken`.
+
+What fails open is still a guard that is missing or crashes. The deadline is the engine's own timer, so a binary that is not there, a pack that does not import or an engine that aborts leaves nothing behind to answer, and the harness lets the call through. Claude Code's `"onFailure": "block"` (2.1.295) would close the slow case as well and is rejected for that reason: it makes a crashed or missing guard block every tool call in every session.
 
 **A check that panics is skipped, and only that check.** The engine runs each check inside `std::panic::catch_unwind`. A panicking check gives no opinion and appends one `error` row naming the check and nothing from the payload; the checks after it still run, and the first deny among them still wins. This is the Python engine's per-check isolation, kept exactly, and the parity harness tests it as a property: with a test-only check that always panics registered first, every corpus case must still get the verdict it gets without it.
 
@@ -135,7 +147,7 @@ Claude Code is the first adapter and the only one this decision ships. Adding an
 
 ## What stays true, and the gap that closes
 
-The Rust engine keeps every property the Python one held: it never emits `allow`; no value from a payload, a credential file or a store reaches its stdout, stderr, decision log or view files; it fails open on every failure, and a check that panics costs that check alone; one engine gives one verdict, so a deny and an advisory from two guards cannot be merged into a call that runs; refusals never name a way to turn the guards off; `disable` and `uninstall` ask a person at a terminal; and `KL-SWITCH` refuses a tool call that would turn the pack off or rewrite `hooks.json`, `.keyless-hooks.json` or anything in `config.json` other than a new name under `secrets`.
+The Rust engine keeps every property the Python one held: it never emits `allow`; no value from a payload, a credential file or a store reaches its stdout, stderr, decision log or view files; it fails open on every failure, and a check that panics costs that check alone; it refuses a call it cannot judge before the agent's timeout would let it through; one engine gives one verdict, so a deny and an advisory from two guards cannot be merged into a call that runs; refusals never name a way to turn the guards off; `disable` and `uninstall` ask a person at a terminal; and `KL-SWITCH` refuses a tool call that would turn the pack off or rewrite `hooks.json`, `.keyless-hooks.json` or anything in `config.json` other than a new name under `secrets`.
 
 `KL-SWITCH` does not protect the entries that register the pack. A session can edit `~/.claude/settings.json` to drop the `PreToolUse` entry, or set `disableAllHooks: true` in any settings layer, and every later session runs unguarded. That is the same shortcut as rewriting `hooks.json`, taken one file over, and it closes now: in the Python engine, ahead of the port, so the port carries it like every other rule and the gap does not stay open for the length of the port.
 

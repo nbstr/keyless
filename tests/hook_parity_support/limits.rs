@@ -30,3 +30,10 @@ pub const CPU_BUDGET_SECS: u64 = 10;
 /// Wall time after which a case that is still running is ended: more than ten
 /// times the longest case measured in a full pass.
 pub const BACKSTOP: Duration = Duration::from_secs(900);
+
+/// The limit every engine is told its entry registered, in seconds: its
+/// deadline, four fifths of this, falls after [`BACKSTOP`]. The deadline reads
+/// the wall clock, which load stretches (above), so a production limit would
+/// answer a slow case with "too long to judge" on one engine and not the other.
+/// The deadline is driven in `tests/hook_deadline.rs`, not here.
+pub const REGISTERED_TIMEOUT: &str = "1200";

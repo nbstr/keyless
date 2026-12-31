@@ -3876,5 +3876,61 @@
   "file": "keyless_hooks/filetexts.py",
   "find": "                for inner, ran in ([(t.text, t.cwds) for t in texts] if printed\n",
   "replace": "                for inner, ran in ([(t.text, [script.cwd]) for t in texts] if printed\n"
+ },
+ {
+  "id": "MD1-deadline-never-armed",
+  "why": "The deadline is the only thing between a call too slow to judge and Claude Code letting it through. Never arming it turns every slow call back into an unjudged one. `test_deadline`'s slow arms see the check's silence instead of the refusal.",
+  "file": "keyless_hooks/engine.py",
+  "find": "    deadline.arm(started, limit, payload, observe, _HSO_EVENTS)\n",
+  "replace": "    pass\n"
+ },
+ {
+  "id": "MD2-old-entry-gets-sixty",
+  "why": "An entry without `--registered-timeout` is the old 10-second registration. Defaulting to 60 makes it refuse at 48 s, after Claude Code has already let the call through at 10.",
+  "file": "keyless_hooks/deadline.py",
+  "find": "DEFAULT_REGISTERED_MS = 10000\n",
+  "replace": "DEFAULT_REGISTERED_MS = 60000\n"
+ },
+ {
+  "id": "MD3-deadline-is-the-limit",
+  "why": "The deadline sits a fifth short of the limit so the process start and the write fit before the harness gives up. At the limit itself the harness wins the race.",
+  "file": "keyless_hooks/deadline.py",
+  "find": "    return registered * 4 // 5\n",
+  "replace": "    return registered\n"
+ },
+ {
+  "id": "MD4-crash-leaves-the-timer",
+  "why": "A crash must fail open. Without the `finally`, an engine that dies past the checks leaves its timer armed through interpreter shutdown, and the timer then answers with a refusal for a guard that was not there.",
+  "file": "keyless_hooks/engine.py",
+  "find": "    try:\n        reason, updated, advisories = evaluate(payload, cfg, observe=observe)\n    finally:\n        # Also on the way out of a crash, so a broken engine leaves no timer\n        # behind to answer for it: a crash fails open.\n        deadline.disarm()\n",
+  "replace": "    reason, updated, advisories = evaluate(payload, cfg, observe=observe)\n    deadline.disarm()\n"
+ },
+ {
+  "id": "MD5-a-bad-limit-lifts-the-deadline",
+  "why": "Only a plain decimal is read as the limit. Accepting anything `float` takes lets `1e3` lift an old entry's deadline to 800 s.",
+  "file": "keyless_hooks/deadline.py",
+  "find": "    if value is None or not _SECONDS.match(value):\n",
+  "replace": "    if value is None:\n"
+ },
+ {
+  "id": "MD6-observe-still-refuses",
+  "why": "Session-wide observe mode records what the guard would do and blocks nothing; the deadline must keep to it like every check does.",
+  "file": "keyless_hooks/deadline.py",
+  "find": "    if observe:\n        body = {",
+  "replace": "    if False:\n        body = {"
+ },
+ {
+  "id": "MD7-setup-leaves-old-entries",
+  "why": "Moving an existing install to the 60-second limit is half of the decision on #173. Skipping it leaves every machine installed before it on 10 seconds with no change reported.",
+  "file": "install.py",
+  "find": "    wanted = _fragment_handler(groups)\n",
+  "replace": "    return\n    wanted = _fragment_handler(groups)\n"
+ },
+ {
+  "id": "MD8-setup-appends-to-a-shell-program",
+  "why": "A word appended to a shell program can change what runs. Only the `python3 <script>` form setup writes may be given the flag.",
+  "file": "install.py",
+  "find": "    if any(c in plain for c in \";&|<>`$(){}\\n\"):\n        return None\n",
+  "replace": ""
  }
 ]

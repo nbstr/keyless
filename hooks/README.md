@@ -310,6 +310,12 @@ crashes, so the discipline is layered:
 - **No blanket `try/except` around the checks.** That converts a crash into a
   silent skip — the same absence wearing a disguise — and you cannot write an
   assertion about a swallowed exception.
+- **Slowness is not failure.** Claude Code lets a call through once the entry's
+  `timeout` passes, so the engine refuses first: at four fifths of the limit its
+  command names with `--registered-timeout` (48 s of the 60 setup registers; 8 s
+  on an entry without the flag, which registered 10) it answers "Too long to
+  judge" and asks the session to split the call. A crash leaves no timer behind,
+  so it still fails open. `keyless_hooks/deadline.py` holds the mechanism.
 - **The battery drives it.** Hostile stdin shapes, wrong-typed fields, a
   raising check, five broken environments, an unwritable state directory, three
   corrupt configs, and a physically truncated module. Every one exits 0.

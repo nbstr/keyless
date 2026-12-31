@@ -69,6 +69,7 @@ deletes a script this pack does not own. See `_is_folded_in`.
 import argparse
 import json
 import os
+import re
 import shlex
 import sys
 
@@ -314,6 +315,7 @@ def merge(settings, fragment, record=None, restore=False):
         # The two halves of the record now agree: it holds ACTS, not findings.
         if any(isinstance(g, dict) and (_has_our_handler(g) or _is_folded_in(g))
                for g in existing):
+            _move_to_limit(existing, groups, event, changes)
             continue
         if event in known_events and not restore:
             skipped.append("a %s handler you removed" % event)
@@ -339,6 +341,109 @@ def merge(settings, fragment, record=None, restore=False):
     if skipped:
         changes.append("left alone: %s" % "; ".join(skipped))
     return out, changes, record
+
+
+LIMIT_FLAG = "--registered-timeout"
+
+
+def _move_to_limit(existing, groups, event, changes):
+    """Move this pack's own handlers for `event` to the limit the fragment registers.
+
+    The engine refuses a call it cannot judge before the limit its command names
+    (`keyless_hooks/deadline.py`), and an entry written before the flag existed
+    names none, so it refuses at 8 s whatever its `timeout`. Moving it is two
+    edits made together: a `timeout` below the fragment's is raised to it, and
+    the command is given `--registered-timeout` equal to the `timeout` it now
+    has, so the two numbers the deadline depends on are written in one place by
+    one write.
+
+    Only a handler registered DIRECTLY is touched, as `unmerge` touches only
+    those: a forwarder is somebody else's script, and its own entry's timeout is
+    theirs. A `timeout` above the fragment's is kept, because it was set on
+    purpose, and the flag follows it. The flag goes only on the command form this
+    installer writes, an interpreter and the script; on any other form (a shell
+    program, a wrapper) appending a word could change what runs, so only the
+    `timeout` is raised and the engine keeps its old deadline, which is still
+    below it.
+    """
+    wanted = _fragment_handler(groups)
+    limit = wanted.get("timeout") if wanted else None
+    if not _is_seconds(limit):
+        return
+    for group in existing:
+        if not (isinstance(group, dict) and isinstance(group.get("hooks"), list)):
+            continue
+        for handler in group["hooks"]:
+            if not (isinstance(handler, dict) and MARKER in str(handler.get("command", ""))):
+                continue
+            moved = False
+            if not _is_seconds(handler.get("timeout")) or handler["timeout"] < limit:
+                handler["timeout"] = limit
+                moved = True
+            command = _with_limit(str(handler["command"]), handler["timeout"])
+            if command is None:
+                if moved:
+                    changes.append(
+                        "raised the %s handler's timeout to %s seconds; its command "
+                        "is not the form this installer writes, so it was not given "
+                        "%s, and `keyless doctor` says what it still refuses at"
+                        % (event, _seconds(handler["timeout"]), LIMIT_FLAG))
+                continue
+            if command != handler["command"]:
+                handler["command"] = command
+                moved = True
+            if moved:
+                changes.append("moved the %s handler to a %s-second limit"
+                               % (event, _seconds(handler["timeout"])))
+
+
+def _fragment_handler(groups):
+    for group in groups:
+        for handler in group.get("hooks", []) if isinstance(group, dict) else []:
+            if isinstance(handler, dict) and MARKER in str(handler.get("command", "")):
+                return handler
+    return None
+
+
+def _is_seconds(value):
+    return (isinstance(value, (int, float)) and not isinstance(value, bool)
+            and value > 0)
+
+
+def _seconds(value):
+    """`60` for 60 and 60.0, `90.5` for 90.5: what the engine reads back."""
+    return "%d" % value if float(value).is_integer() else repr(float(value))
+
+
+def _with_limit(command, timeout):
+    """`command` naming `timeout` through the flag, or None for another form.
+
+    The form is an interpreter and the script, optionally already carrying the
+    flag. The flag is rewritten in place at the end of the text, so the quoting
+    of everything before it is kept as the person or an older install wrote it.
+    """
+    try:
+        words = shlex.split(command)
+    except ValueError:
+        return None
+    if words and words[-1].startswith(LIMIT_FLAG + "="):
+        words = words[:-1]
+    elif len(words) >= 2 and words[-2] == LIMIT_FLAG:
+        words = words[:-2]
+    if len(words) != 2 or not words[1].endswith(MARKER):
+        return None
+    # `$HOME` and `${HOME}` are how real registrations name the script; every
+    # other expansion or operator makes the text a shell program.
+    plain = re.sub(r"\$\{HOME\}|\$HOME\b", "", command)
+    if any(c in plain for c in ";&|<>`$(){}\n"):
+        return None
+    head = command.rstrip()
+    for suffix in (" %s=" % LIMIT_FLAG, " %s " % LIMIT_FLAG):
+        at = head.rfind(suffix)
+        if at != -1 and LIMIT_FLAG not in head[at + len(suffix):]:
+            head = head[:at].rstrip()
+            break
+    return "%s %s %s" % (head, LIMIT_FLAG, _seconds(timeout))
 
 
 # The permission lists this pack owns, in both directions. One tuple rather than

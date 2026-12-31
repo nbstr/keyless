@@ -30,8 +30,9 @@ crash into a silent skip.
 import json
 import os
 import sys
+import time
 
-from . import decisions
+from . import deadline, decisions
 from .config import load as load_config
 from .payload import parse
 from .registry import BLOCK, OBSERVE, REWRITE, WARN, for_event
@@ -129,7 +130,11 @@ def _deny_payload(event, reason):
     return {"decision": "block", "reason": reason}
 
 
-def main(argv=None):
+def main(argv=None, started=None):
+    """`argv` is the words after the script; `started` is `time.monotonic()`
+    at the first line of `keyless_hook.py`, where the deadline is measured from."""
+    if started is None:
+        started = time.monotonic()
     if os.environ.get(DISABLE_ENV) == "1":
         return 0
 
@@ -142,7 +147,17 @@ def main(argv=None):
         return 0
 
     observe = os.environ.get(OBSERVE_ENV) == "1" or cfg.observe
-    reason, updated, advisories = evaluate(payload, cfg, observe=observe)
+    # Armed only once there is a call to refuse: before the payload parses there
+    # is nothing to judge, and no opinion is what that path already gives.
+    limit = deadline.deadline_ms(deadline.registered_ms(
+        sys.argv[1:] if argv is None else argv))
+    deadline.arm(started, limit, payload, observe, _HSO_EVENTS)
+    try:
+        reason, updated, advisories = evaluate(payload, cfg, observe=observe)
+    finally:
+        # Also on the way out of a crash, so a broken engine leaves no timer
+        # behind to answer for it: a crash fails open.
+        deadline.disarm()
 
     if reason is not None:
         _emit(_deny_payload(payload.event, reason))
@@ -160,11 +175,11 @@ def main(argv=None):
     return 0
 
 
-def cli():
+def cli(started=None):
     """Entry point. Any escape from `main` exits 0 — a hook that crashes must
     still let the tool call through, and stdout must carry nothing partial."""
     try:
-        sys.exit(main())
+        sys.exit(main(started=started))
     except SystemExit:
         raise
     except BaseException:  # noqa: BLE001 - the fail-open boundary itself

@@ -40,9 +40,11 @@ use crate::cmd::status::{Mark, Style, action, note, row};
 
 use self::entries::entries;
 use self::judge::{Verdict, checkout_of, is_this_checkout, judge};
+use self::limit::{Limit, limit};
 
 mod entries;
 mod judge;
+mod limit;
 
 /// The file name every Python registration of the pack runs.
 const MARKER: &str = "keyless_hook.py";
@@ -99,6 +101,83 @@ fn remedy(script: &Path, env: &HookEnv) -> String {
          or restore the checkout at {restore}",
         crate::NAME
     )
+}
+
+/// Seconds, as a person reads them: `8`, `0.5`.
+fn seconds(ms: u64) -> String {
+    if ms.is_multiple_of(1000) {
+        (ms / 1000).to_string()
+    } else {
+        format!("{}.{:03}", ms / 1000, ms % 1000)
+            .trim_end_matches('0')
+            .to_owned()
+    }
+}
+
+/// The `limit` row for one entry, when its limit is not the one setup
+/// registers. Returns 1 when it is a problem.
+fn report_limit(entry: &entries::Entry, style: Style, out: &mut dyn Write) -> io::Result<i32> {
+    let event = &entry.event;
+    let (mark, state, detail, next) = match limit(entry) {
+        Limit::Current => return Ok(0),
+        Limit::Outrun {
+            deadline_ms,
+            timeout_ms,
+        } => (
+            Mark::Broken,
+            "broken",
+            format!(
+                "{event}: Claude Code stops waiting after {} s and lets the call through, \
+                 before the guard refuses what it has not judged at {} s, so a slow call \
+                 runs unjudged",
+                seconds(timeout_ms),
+                seconds(deadline_ms)
+            ),
+            format!(
+                "re-run `{} setup`, which registers {} s and tells the guard the same",
+                crate::NAME,
+                seconds(crate::hook::deadline::SETUP_REGISTERED_MS)
+            ),
+        ),
+        Limit::Old {
+            registered_ms,
+            deadline_ms,
+            timeout_ms,
+            flagged,
+        } => {
+            let named = if flagged {
+                format!("its command names a {} s limit", seconds(registered_ms))
+            } else {
+                format!(
+                    "its command names no limit, which is the old {} s one",
+                    seconds(registered_ms)
+                )
+            };
+            let waits = timeout_ms.map_or_else(String::new, |t| {
+                format!(" (the entry's timeout is {} s)", seconds(t))
+            });
+            (
+                Mark::NotSetUp,
+                "stale",
+                format!(
+                    "{event}: {named}{waits}, so the guard refuses any call it cannot \
+                     judge in {} s",
+                    seconds(deadline_ms)
+                ),
+                format!(
+                    "re-run `{} setup` to move it to {} s. A command that is not \
+                     `python3 <script>` keeps its own words, so add `{} {}` to it by hand",
+                    crate::NAME,
+                    seconds(crate::hook::deadline::SETUP_REGISTERED_MS),
+                    crate::hook::deadline::FLAG,
+                    seconds(crate::hook::deadline::SETUP_REGISTERED_MS)
+                ),
+            )
+        }
+    };
+    row(out, style, mark, "limit", SUBJECT_WIDTH, state, &detail)?;
+    action(out, style, &next)?;
+    Ok(i32::from(mark.is_problem()))
 }
 
 /// The `hook` rows for the settings file at `settings`. Returns how many are
@@ -254,6 +333,7 @@ pub(super) fn report_hooks(
             action(out, style, &text)?;
         }
         problems += i32::from(mark.is_problem());
+        problems += report_limit(entry, style, out)?;
 
         let script = match &verdict {
             Verdict::Missing { script }
@@ -338,11 +418,15 @@ mod tests {
     }
 
     /// A settings file registering `commands` under PreToolUse, one group each,
-    /// plus one hook that is somebody else's.
+    /// as setup registers them now (a 60-second timeout, and the command naming
+    /// it), plus one hook that is somebody else's.
     fn settings(dir: &Path, commands: &[String]) -> PathBuf {
         let groups: Vec<serde_json::Value> = commands
             .iter()
-            .map(|command| serde_json::json!({"hooks": [{"type": "command", "command": command}]}))
+            .map(|command| {
+                serde_json::json!({"hooks": [{"type": "command",
+                    "command": format!("{command} --registered-timeout 60"), "timeout": 60}]})
+            })
             .chain(std::iter::once(serde_json::json!({
                 "hooks": [{"type": "command", "command": "python3 /nowhere/other_hook.py"}]
             })))
@@ -598,6 +682,90 @@ mod tests {
         // Nothing was looked up, so the PATH caveat would describe nothing.
         assert!(!flat(&text).contains("PATH doctor runs with"), "{text}");
         let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    /// A settings file holding one PreToolUse handler exactly as given.
+    fn raw(dir: &Path, handler: serde_json::Value) -> PathBuf {
+        let path = dir.join("settings.json");
+        std::fs::write(
+            &path,
+            serde_json::json!({"hooks": {"PreToolUse": [{"hooks": [handler]}]}}).to_string(),
+        )
+        .expect("settings");
+        path
+    }
+
+    fn limit_rows(text: &str) -> usize {
+        text.lines()
+            .filter(|line| line.split_whitespace().nth(1) == Some("limit"))
+            .count()
+    }
+
+    #[test]
+    fn the_entry_setup_writes_has_no_limit_row() {
+        let dir = scratch("limit-current");
+        let env = env_with_python(&dir);
+        let script = checkout(&dir, "repo").join("hooks/keyless_hook.py");
+        let file = settings(&dir, &[format!("python3 {}", script.display())]);
+        let (text, problems) = render(&file, &env);
+        assert_eq!(limit_rows(&text), 0, "{text}");
+        assert_eq!(problems, 0, "{text}");
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn an_old_ten_second_entry_needs_setup_and_says_when_it_refuses() {
+        let dir = scratch("limit-old");
+        let env = env_with_python(&dir);
+        let script = checkout(&dir, "repo").join("hooks/keyless_hook.py");
+        let file = raw(
+            &dir,
+            serde_json::json!({"type": "command",
+                "command": format!("python3 {}", script.display()), "timeout": 10}),
+        );
+        let (text, problems) = render(&file, &env);
+        assert_eq!(state_of(&text, "limit"), "stale", "{text}");
+        assert_eq!(problems, 1, "{text}");
+        let text = flat(&text);
+        assert!(
+            text.contains("names no limit, which is the old 10 s one"),
+            "{text}"
+        );
+        assert!(text.contains("the entry's timeout is 10 s"), "{text}");
+        assert!(text.contains("cannot judge in 8 s"), "{text}");
+        assert!(
+            text.contains("re-run `keyless setup` to move it to 60 s"),
+            "{text}"
+        );
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn a_guard_that_would_refuse_after_the_timeout_is_broken() {
+        let dir = scratch("limit-outrun");
+        let env = env_with_python(&dir);
+        let script = checkout(&dir, "repo").join("hooks/keyless_hook.py");
+        let file = raw(
+            &dir,
+            serde_json::json!({"type": "command",
+                "command": format!("python3 {} --registered-timeout 60", script.display()),
+                "timeout": 10}),
+        );
+        let (text, problems) = render(&file, &env);
+        assert_eq!(state_of(&text, "limit"), "broken", "{text}");
+        assert_eq!(problems, 1, "{text}");
+        let text = flat(&text);
+        assert!(text.contains("stops waiting after 10 s"), "{text}");
+        assert!(text.contains("at 48 s"), "{text}");
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn seconds_read_as_a_person_writes_them() {
+        assert_eq!(super::seconds(8_000), "8");
+        assert_eq!(super::seconds(48_000), "48");
+        assert_eq!(super::seconds(400), "0.4");
+        assert_eq!(super::seconds(2_250), "2.25");
     }
 
     #[test]
