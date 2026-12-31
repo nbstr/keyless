@@ -109,3 +109,52 @@ fn many_harmless_payloads_do_not_hide_the_one_after_them() {
     assert_eq!(texts.len(), 72);
     assert_eq!(texts.last().map(String::as_str), Some("zz rd"));
 }
+
+#[test]
+fn a_nested_text_runs_where_its_statement_does() {
+    let mut walk = |text: &str, start: &usize| -> Result<Starts<usize>, ()> {
+        // A toy walk: each `cd` adds one to where the rest of the text runs.
+        Ok(statement_spans_for_test(text)
+            .into_iter()
+            .scan(*start, |here, (a, stmt)| {
+                let at = *here;
+                if stmt.starts_with("cd ") {
+                    *here += 1;
+                }
+                Some((a, at))
+            })
+            .collect())
+    };
+    let found = command_texts_in(
+        "bash -c 'env'; cd x; bash -c 'env'; echo \"$(pwd)\"",
+        &interps(),
+        0usize,
+        &mut walk,
+    )
+    .unwrap();
+    assert_eq!(
+        found,
+        vec![
+            (
+                "bash -c 'env'; cd x; bash -c 'env'; echo \"$(pwd)\"".to_owned(),
+                0
+            ),
+            ("pwd".to_owned(), 1),
+            ("env".to_owned(), 0),
+            ("env".to_owned(), 1),
+        ],
+        "one text from two places is two texts"
+    );
+    assert_eq!(
+        command_texts("bash -c 'env'; cd x; bash -c 'env'", &interps()),
+        vec!["bash -c 'env'; cd x; bash -c 'env'", "env"],
+        "with no places, once"
+    );
+}
+
+fn statement_spans_for_test(text: &str) -> Vec<(usize, &str)> {
+    crate::hook::shell::statement_spans(text)
+        .into_iter()
+        .map(|(a, b)| (a, &text[a..b]))
+        .collect()
+}

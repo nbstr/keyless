@@ -146,3 +146,23 @@ fn an_interpreter_dump_wins_over_a_shell_dump_in_the_same_command() {
     let (_, detail) = denied("env; python3 -c 'import os; print(os.environ)'");
     assert_eq!(detail, json!({"verb": "python3", "expr": "os.environ"}));
 }
+
+#[test]
+fn a_dump_find_runs_is_refused_never_rewritten() {
+    for cmd in [
+        r"find . -exec env \;",
+        r"find . -exec ls {} \; -exec env \;",
+        r"find . -okdir printenv ';'",
+        r"sudo find . -type f -exec env \;",
+    ] {
+        let (message, detail) = denied(cmd);
+        assert!(message.starts_with("[KL-ENV] `"), "{cmd}: {message}");
+        assert!(message.contains("inside this command"), "{cmd}: {message}");
+        assert_eq!(detail["shape"], "delegated", "{cmd}");
+    }
+    assert_eq!(
+        rewritten("env"),
+        format!("env | {MASK}"),
+        "the plain control"
+    );
+}

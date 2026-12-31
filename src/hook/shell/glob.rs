@@ -18,7 +18,9 @@
 
 use super::dollar_quotes::quoted_text;
 use super::head::{head_of, rest_after_head};
+use super::payloads::code_words;
 use super::quoting::{tokens, unquote, words};
+use super::shellword::shell_value;
 use super::statement::statements;
 use super::text::{Chars, py_strip, sub};
 
@@ -138,6 +140,14 @@ pub fn text_or_unquoted(word: &str) -> String {
         .unwrap_or_else(|| unquote(word).to_owned())
 }
 
+/// Python's `shell_value(word) or word`: the word as the shell passes it, else
+/// as written.
+fn value_or_raw(word: &str) -> String {
+    shell_value(word)
+        .filter(|v| !v.is_empty())
+        .unwrap_or_else(|| word.to_owned())
+}
+
 /// The code a LOCAL shell is handed, as command text to scan on its own,
 /// nested shells followed to `depth` levels.
 ///
@@ -145,6 +155,9 @@ pub fn text_or_unquoted(word: &str) -> String {
 /// string, `$'…'` decoded. `eval <words>` contributes its words with one level
 /// of quoting removed, which is what `eval` does before it runs them: `eval
 /// 'cat .e*'` runs `cat .e*`.
+/// A word the shell joins from quoted pieces is read joined as well
+/// ([`code_words`]), and `eval`'s words joined the same way: `eval 'e''nv'`
+/// runs `env`.
 pub fn local_shell_payloads(cmd: &str, depth: usize) -> Vec<String> {
     let mut out = Vec::new();
     if cmd.is_empty() || depth == 0 {
@@ -157,22 +170,28 @@ pub fn local_shell_payloads(cmd: &str, depth: usize) -> Vec<String> {
         }
         let found: Vec<String> = if head == "eval" {
             let rest = rest_after_head(stmt);
-            let inner = words(rest)
-                .into_iter()
-                .map(|(a, b)| text_or_unquoted(sub(rest, a, b)))
+            let spans = words(rest);
+            let inner = spans
+                .iter()
+                .map(|&(a, b)| text_or_unquoted(sub(rest, a, b)))
                 .collect::<Vec<_>>()
                 .join(" ");
-            if py_strip(&inner).is_empty() {
-                Vec::new()
-            } else {
-                vec![inner]
+            // `eval 'e''nv'` runs `env`: the words joined as the shell joins
+            // them.
+            let joined = spans
+                .iter()
+                .map(|&(a, b)| value_or_raw(sub(rest, a, b)))
+                .collect::<Vec<_>>()
+                .join(" ");
+            let mut found = Vec::new();
+            for text in [inner, joined] {
+                if !py_strip(&text).is_empty() && !found.contains(&text) {
+                    found.push(text);
+                }
             }
+            found
         } else {
-            words(stmt)
-                .into_iter()
-                .filter_map(|(a, b)| quoted_text(sub(stmt, a, b)))
-                .filter(|inner| !py_strip(inner).is_empty())
-                .collect()
+            code_words(stmt, &words(stmt))
         };
         for inner in found {
             let nested = local_shell_payloads(&inner, depth - 1);

@@ -183,3 +183,42 @@ mod sealed_tests;
 
 #[path = "bounds_tests.rs"]
 mod bounds_tests;
+
+/// A lab holding `k.sh`, which runs `op read op://a/b`, beside an empty `sub`.
+fn lab_beside_sub(tag: &str) -> std::path::PathBuf {
+    let dir = std::env::temp_dir().join(format!("kl-vaultscan-{tag}-{}", std::process::id()));
+    std::fs::create_dir_all(dir.join("sub")).unwrap();
+    std::fs::write(dir.join("k.sh"), "op read op://a/b\n").unwrap();
+    dir
+}
+
+fn reads_k(cmd: &str, cwd: &str) -> bool {
+    scan(&bash_in(cmd, cwd), &Config::default())
+        .unwrap()
+        .acts
+        .iter()
+        .any(|a| a.head == "op" && a.path == "read op://a/b" && a.origin.is_some())
+}
+
+#[test]
+fn a_text_nested_after_a_cd_is_read_where_it_runs() {
+    let dir = lab_beside_sub("cd");
+    let cwd = dir.to_str().unwrap();
+    for cmd in [
+        "cd sub && bash -c 'bash ../k.sh'",
+        "cd sub; sh -c 'sh ../k.sh'",
+        "cd sub && echo \"$(bash ../k.sh)\"",
+        "bash -c 'bash ../k.sh'; cd sub && bash -c 'bash ../k.sh'",
+        "cd sub && keyless run -s A -- bash ../k.sh",
+        "cd sub && alias k='bash ../k.sh'",
+        "cd sub && echo 'bash ../k.sh' | sh",
+        "cd sub && eval \"$(echo 'bash ../k.sh')\"",
+    ] {
+        assert!(reads_k(cmd, cwd), "{cmd}");
+    }
+    // `&&` runs the string only in `sub`, and `k.sh` is beside it.
+    assert!(!reads_k("cd sub && bash -c 'bash k.sh'", cwd));
+    assert!(!reads_k("cd sub && echo 'bash k.sh' | sh", cwd));
+    assert!(!reads_k("cd sub && keyless run -s A -- bash k.sh", cwd));
+    std::fs::remove_dir_all(&dir).unwrap();
+}
