@@ -85,6 +85,10 @@ def _lifts(s, root):
             ("through cq run", "cq run -- keyless run --sealed -- " + PASS),
             ("an unsealed keyless run inside the seal",
              "keyless run --sealed -- keyless run -s A -- " + OP),
+            # The nested run sits in a shell string the seal runs, so its own
+            # statement carries no seal: the seal is inherited from the text.
+            ("an unsealed keyless run in a shell string inside the seal",
+             "keyless run --sealed -- sh -c 'keyless run -s A -- %s'" % OP),
             ("a script the seal runs by path", "keyless run --sealed -- " + reads),
             ("a script the seal hands to a shell",
              "keyless run --sealed -- sh -c 'bash %s'" % reads),
