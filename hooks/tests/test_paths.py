@@ -49,7 +49,7 @@ def _table(suite):
             suite.check("%s: %s" % (case["name"], key), list(got.get(key, ())), want)
             compared += 1
     suite.check("the table compared every path of every case",
-                compared >= 18 * 9 and compared == len(cases) * 9, True)
+                compared >= 18 * 13 and compared == len(cases) * 13, True)
 
 
 def _switch_under_xdg(suite):

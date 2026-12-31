@@ -40,7 +40,18 @@
       "Read(**/.infisical/.token)",
       "Read(**/.config/gh/hosts.yml)",
       "Read(**/.docker/config.json)",
-      "Read(**/.gnupg/*.key)"
+      "Read(**/.gnupg/*.key)",
+      "Read(**/.codex/auth.json)",
+      "Read(**/.gemini/oauth_creds.json)",
+      "Read(**/.gemini/gemini-credentials.json)",
+      "Read(**/.gemini/mcp-oauth-tokens.json)",
+      "Read(**/.gemini/a2a-oauth-tokens.json)",
+      "Read(**/.copilot/config.json)",
+      "Read(**/.copilot/providers.json)",
+      "Read(**/.copilot/mcp-oauth-config/**)",
+      "Read(**/.copilot/mcp-secrets/**)",
+      "Read(**/.grok/auth.json)",
+      "Read(**/.grok/mcp_credentials.json)"
     ]
   },
   "_keylessComment": [

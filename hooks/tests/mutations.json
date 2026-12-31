@@ -2271,7 +2271,7 @@
   "id": "M263-config-reads-home-config-only",
   "why": "Puts back the engine's own resolution of hooks.json, which read only ~/.config: the switch `keyless disable` writes under XDG_CONFIG_HOME is ignored.",
   "file": "keyless_hooks/config.py",
-  "find": "    patch = _read(paths.path(\"hooks_config\"), errors)\n",
+  "find": "    patch = _read(resolved[\"hooks_config\"][0], errors)\n",
   "replace": "    patch = _read(os.environ.get(\"KEYLESS_HOOKS_CONFIG\") or os.path.join(\n        os.path.expanduser(\"~\"), \".config\", \"keyless\", \"hooks.json\"), errors)\n"
  },
  {
@@ -3932,5 +3932,75 @@
   "file": "install.py",
   "find": "    if any(c in plain for c in \";&|<>`$(){}\\n\"):\n        return None\n",
   "replace": ""
+ },
+ {
+  "id": "C208-1-codex-store-unprotected",
+  "why": "Drops the Codex CLI's login store from the defaults, so a session reads ~/.codex/auth.json by path (#208).",
+  "file": "keyless_hooks/config.py",
+  "find": "    \"~/.codex/auth.json\",\n",
+  "replace": ""
+ },
+ {
+  "id": "C208-2-gemini-login-unprotected",
+  "why": "Drops the Gemini CLI's plaintext login file from the defaults.",
+  "file": "keyless_hooks/config.py",
+  "find": "    \"~/.gemini/oauth_creds.json\",\n",
+  "replace": ""
+ },
+ {
+  "id": "C208-3-copilot-mcp-fallback-unprotected",
+  "why": "Drops the Copilot CLI's MCP OAuth token fallback directory from the defaults.",
+  "file": "keyless_hooks/config.py",
+  "find": "    \"~/.copilot/mcp-oauth-config/*\",\n",
+  "replace": ""
+ },
+ {
+  "id": "C208-4-grok-login-unprotected",
+  "why": "Drops Grok Build's login store from the defaults.",
+  "file": "keyless_hooks/config.py",
+  "find": "    \"~/.grok/auth.json\",\n",
+  "replace": ""
+ },
+ {
+  "id": "C208-5-store-as-a-basename",
+  "why": "Protects Copilot's store by its basename, which refuses every project's own config.json and keyless's own config.",
+  "file": "keyless_hooks/config.py",
+  "find": "    \"~/.copilot/config.json\",\n",
+  "replace": "    \"config.json\",\n"
+ },
+ {
+  "id": "C208-6-a-moved-home-is-ignored",
+  "why": "Forgets that an agent's own variable moves its home, so $CODEX_HOME/auth.json and its siblings are read by path.",
+  "file": "keyless_hooks/agent_stores.py",
+  "find": "        if source != _AGENT_VARIABLES[name]:\n",
+  "replace": "        if True:\n"
+ },
+ {
+  "id": "C208-7-a-moved-home-replaces-the-default",
+  "why": "Protects only the moved home, so a store left at the default home is read once the variable is set.",
+  "file": "keyless_hooks/config.py",
+  "find": "DEFAULT_PROTECTED + agent_stores.moved(resolved)",
+  "replace": "(agent_stores.moved(resolved) or DEFAULT_PROTECTED)"
+ },
+ {
+  "id": "C208-8-a-moved-home-is-a-glob",
+  "why": "Writes a moved home into a pattern unescaped, so a home named like a glob protects every directory it matches.",
+  "file": "keyless_hooks/agent_stores.py",
+  "find": "    return \"\".join(\"[%s]\" % c if c in \"*?[\" else c for c in text)\n",
+  "replace": "    return text\n"
+ },
+ {
+  "id": "C208-9-gemini-home-is-the-dot-dir",
+  "why": "Reads GEMINI_CLI_HOME as the .gemini directory itself, when Gemini CLI creates .gemini inside it.",
+  "file": "keyless_hooks/paths.py",
+  "find": "        \"gemini_dir\": agent(\"GEMINI_CLI_HOME\", \".gemini\", \".gemini\"),\n",
+  "replace": "        \"gemini_dir\": agent(\"GEMINI_CLI_HOME\", \"\", \".gemini\"),\n"
+ },
+ {
+  "id": "C208-10-an-empty-agent-variable-moves-the-home",
+  "why": "Takes an empty agent variable as set, against the rule every variable in paths.py is read by.",
+  "file": "keyless_hooks/paths.py",
+  "find": "        value = var(name)\n        if value is not None:\n            return (os.path.join(value, inside) if inside else value, name)\n",
+  "replace": "        value = env.get(name)\n        if value is not None:\n            return (os.path.join(value, inside) if inside else value, name)\n"
  }
 ]

@@ -52,6 +52,17 @@ pub const PROTECTED: &[&str] = &[
     "*.pem",
     "~/.gnupg/*.key",
     "~/.config/op/*.sqlite",
+    "~/.codex/auth.json",
+    "~/.gemini/oauth_creds.json",
+    "~/.gemini/gemini-credentials.json",
+    "~/.gemini/mcp-oauth-tokens.json",
+    "~/.gemini/a2a-oauth-tokens.json",
+    "~/.copilot/config.json",
+    "~/.copilot/providers.json",
+    "~/.copilot/mcp-oauth-config/*",
+    "~/.copilot/mcp-secrets/*",
+    "~/.grok/auth.json",
+    "~/.grok/mcp_credentials.json",
 ];
 
 pub const ALLOWED: &[&str] = &[

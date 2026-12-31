@@ -123,6 +123,10 @@ def drive(payload, env=None, raw_stdin=None, state=None):
     # picture says so explicitly through `env`.
     e["KEYLESS_CONFIG"] = os.path.join(e["KEYLESS_HOOKS_STATE"], "no-such-keyless-config.json")
     e.pop("KEYLESS_SOCKET", None)
+    # Another agent's home moved on this machine moves what `KL-FILE` protects;
+    # a test that wants one moved says so through `env`.
+    for name in ("CODEX_HOME", "GEMINI_CLI_HOME", "COPILOT_HOME", "GROK_HOME"):
+        e.pop(name, None)
     if env:
         e.update(env)
     data = raw_stdin if raw_stdin is not None else json.dumps(payload)

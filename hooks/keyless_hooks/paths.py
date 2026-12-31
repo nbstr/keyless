@@ -20,6 +20,14 @@ Every variable is read the same way: set and non-empty, or as good as unset.
     hooks_state      KEYLESS_HOOKS_STATE; <state home>/keyless
     claude_dir       --claude-dir; KEYLESS_CLAUDE_DIR; CLAUDE_CONFIG_DIR;
                      <home>/.claude
+    codex_home       CODEX_HOME; <home>/.codex
+    gemini_dir       GEMINI_CLI_HOME/.gemini; <home>/.gemini
+    copilot_home     COPILOT_HOME; <home>/.copilot
+    grok_home        GROK_HOME; <home>/.grok
+
+The last four are other coding agents' homes, each moved by that agent's own
+variable. They are not keyless's files: `config.py` protects the credential
+files inside them, and it needs a moved home to know where those files went.
 
 A relative XDG value is ignored, as the XDG Base Directory specification
 requires. An explicit override is taken as written. Each answer is a
@@ -34,6 +42,7 @@ VARIABLES = (
     "HOME", "XDG_CONFIG_HOME", "XDG_STATE_HOME", "KEYLESS_CONFIG",
     "KEYLESS_AUDIT", "KEYLESS_RECEIPT", "KEYLESS_HOOKS_CONFIG",
     "KEYLESS_HOOKS_STATE", "KEYLESS_CLAUDE_DIR", "CLAUDE_CONFIG_DIR",
+    "CODEX_HOME", "GEMINI_CLI_HOME", "COPILOT_HOME", "GROK_HOME",
 )
 
 CLAUDE_DIR_FLAG = "--claude-dir"
@@ -98,6 +107,13 @@ def resolve(environ=None, passwd=passwd_home, claude_dir_flag=None):
     else:
         claude_dir = (os.path.join(home[0], ".claude"), home[1])
 
+    def agent(name, inside, default):
+        """`<$name>/<inside>` when the variable is set, else `<home>/<default>`."""
+        value = var(name)
+        if value is not None:
+            return (os.path.join(value, inside) if inside else value, name)
+        return (os.path.join(home[0], default), home[1])
+
     return {
         "home": home,
         "config_home": config_home,
@@ -108,6 +124,10 @@ def resolve(environ=None, passwd=passwd_home, claude_dir_flag=None):
         "hooks_config": file("KEYLESS_HOOKS_CONFIG", config_home, "hooks.json"),
         "hooks_state": file("KEYLESS_HOOKS_STATE", state_home),
         "claude_dir": claude_dir,
+        "codex_home": agent("CODEX_HOME", "", ".codex"),
+        "gemini_dir": agent("GEMINI_CLI_HOME", ".gemini", ".gemini"),
+        "copilot_home": agent("COPILOT_HOME", "", ".copilot"),
+        "grok_home": agent("GROK_HOME", "", ".grok"),
     }
 
 

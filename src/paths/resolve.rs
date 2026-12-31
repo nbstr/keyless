@@ -27,6 +27,15 @@
 //! | hooks config | `KEYLESS_HOOKS_CONFIG`; `<config home>/keyless/hooks.json` |
 //! | hooks state | `KEYLESS_HOOKS_STATE`; `<state home>/keyless` |
 //! | agent directory | `--claude-dir`; `KEYLESS_CLAUDE_DIR`; `CLAUDE_CONFIG_DIR`; `<home>/.claude` |
+//! | Codex home | `CODEX_HOME`; `<home>/.codex` |
+//! | Gemini directory | `GEMINI_CLI_HOME/.gemini`; `<home>/.gemini` |
+//! | Copilot home | `COPILOT_HOME`; `<home>/.copilot` |
+//! | Grok home | `GROK_HOME`; `<home>/.grok` |
+//!
+//! The last four are other coding agents' homes, each moved by that agent's
+//! own variable. They are not this tool's files: the hook protects the
+//! credential files inside them (`crate::hook::agent_stores`), and it needs a
+//! moved home to know where those files went.
 //!
 //! A relative `XDG_*` value is ignored, as the XDG Base Directory
 //! specification requires: a relative base resolves against whatever directory
@@ -78,10 +87,14 @@ pub struct Resolution {
     pub hooks_config: Located,
     pub hooks_state: Located,
     pub claude_dir: Located,
+    pub codex_home: Located,
+    pub gemini_dir: Located,
+    pub copilot_home: Located,
+    pub grok_home: Located,
 }
 
 /// The variables the rule reads, in the order the table above names them.
-pub const VARIABLES: [&str; 10] = [
+pub const VARIABLES: [&str; 14] = [
     "HOME",
     "XDG_CONFIG_HOME",
     "XDG_STATE_HOME",
@@ -92,6 +105,10 @@ pub const VARIABLES: [&str; 10] = [
     "KEYLESS_HOOKS_STATE",
     "KEYLESS_CLAUDE_DIR",
     "CLAUDE_CONFIG_DIR",
+    "CODEX_HOME",
+    "GEMINI_CLI_HOME",
+    "COPILOT_HOME",
+    "GROK_HOME",
 ];
 
 /// The flag that names the agent directory, as a source.
@@ -174,7 +191,17 @@ impl Resolution {
                 (None, None) => Located::new(home.path.join(".claude"), &home.source),
             },
         };
+        // `<$name>/<inside>` when the agent's variable is set, else `<home>/<default>`.
+        let agent = |name: &str, inside: &str, default: &str| match var(name) {
+            Some(dir) if inside.is_empty() => Located::new(PathBuf::from(dir), name),
+            Some(dir) => Located::new(PathBuf::from(dir).join(inside), name),
+            None => Located::new(home.path.join(default), &home.source),
+        };
         Resolution {
+            codex_home: agent("CODEX_HOME", "", ".codex"),
+            gemini_dir: agent("GEMINI_CLI_HOME", ".gemini", ".gemini"),
+            copilot_home: agent("COPILOT_HOME", "", ".copilot"),
+            grok_home: agent("GROK_HOME", "", ".grok"),
             config: file("KEYLESS_CONFIG", &config_home, &["config.json"]),
             audit: file("KEYLESS_AUDIT", &state_home, &["audit.jsonl"]),
             receipt: file("KEYLESS_RECEIPT", &state_home, &["setup-receipt.json"]),
@@ -189,7 +216,7 @@ impl Resolution {
 
     /// Every resolved path by the name `hooks/tests/paths_resolver.json` uses.
     #[must_use]
-    pub fn named(&self) -> [(&'static str, &Located); 9] {
+    pub fn named(&self) -> [(&'static str, &Located); 13] {
         [
             ("home", &self.home),
             ("config_home", &self.config_home),
@@ -200,6 +227,10 @@ impl Resolution {
             ("hooks_config", &self.hooks_config),
             ("hooks_state", &self.hooks_state),
             ("claude_dir", &self.claude_dir),
+            ("codex_home", &self.codex_home),
+            ("gemini_dir", &self.gemini_dir),
+            ("copilot_home", &self.copilot_home),
+            ("grok_home", &self.grok_home),
         ]
     }
 }

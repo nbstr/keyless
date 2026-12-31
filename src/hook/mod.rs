@@ -57,6 +57,7 @@
 )]
 
 pub mod adapter;
+pub mod agent_stores;
 pub mod call;
 pub mod checks;
 pub mod config;
