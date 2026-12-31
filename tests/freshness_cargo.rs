@@ -126,16 +126,35 @@ fn a_binary_is_stale_for_what_cargo_built_it_from_and_not_for_its_tests() {
         check_at(&program.dir, &program.binary()),
         Freshness::Current
     );
-    for name in [
-        "src/main.rs",
-        "src/lib.rs",
-        "src/part.rs",
-        "src/text.md",
-        "Cargo.toml",
-        "Cargo.lock",
-    ] {
+    for name in ["src/main.rs", "src/lib.rs", "src/part.rs", "src/text.md"] {
         program.is_stale_for(name);
     }
+    for name in ["Cargo.toml", "Cargo.lock"] {
+        let newest = program.dir.join(name);
+        assert_eq!(
+            program.after_a_change_to(name),
+            Freshness::ManifestChanged { newest }
+        );
+    }
+
+    // #188: cargo does not link again for a manifest that was only touched,
+    // so a `stale` there would be one the build it recommends never clears.
+    stamp(
+        &program.dir.join("Cargo.toml"),
+        linked + Duration::from_secs(1),
+    );
+    program.cargo(&["build"]);
+    assert_eq!(
+        program.linked_at(),
+        linked,
+        "cargo linked for a touched manifest"
+    );
+    assert_eq!(
+        check_at(&program.dir, &program.binary()),
+        Freshness::ManifestChanged {
+            newest: program.dir.join("Cargo.toml")
+        }
+    );
 
     // `cargo test` links a new module in and leaves the record as it was.
     program.write("src/part.rs", "pub mod joined;\n");
