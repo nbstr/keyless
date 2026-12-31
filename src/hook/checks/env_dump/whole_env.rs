@@ -18,10 +18,11 @@ use serde_json::{Map, Value};
 
 use super::code::{copy_name, has_sink, names, segments};
 use super::expression::expressions;
+use super::nested::where_clause;
 use super::{CHECK, MASK};
 use crate::hook::config::Config;
 use crate::hook::shell::text::sub;
-use crate::hook::shell::{head_or_wrapper, interpreter_payloads, statements};
+use crate::hook::shell::{command_texts, head_or_wrapper, statements};
 use crate::hook::verdict::Opinion;
 
 /// The heads whose inline code is read for a whole-environment dump.
@@ -38,9 +39,6 @@ const INTERPRETER_HEADS: [&str; 11] = [
     "irb",
     "osascript",
 ];
-
-/// How deep a payload nested in a payload is followed: Python's default.
-const PAYLOAD_DEPTH: usize = 2;
 
 /// The whole-environment expression that is actually DUMPED, or `None`.
 ///
@@ -91,22 +89,22 @@ fn dump_position(code: &str, lang: &str) -> Option<String> {
     None
 }
 
-/// A deny when an interpreter in the command, or in a payload nested in it,
+/// A deny when an interpreter in any text the command runs (`command_texts`:
+/// a substitution, a payload, a fed here-document, nested in each other)
 /// dumps its whole environment.
 ///
 /// Every view of the command, because an interpreter can be nested in a shell:
 /// `bash -c 'python3 -c "import os; print(os.environ)"'` has the outer head
-/// `bash`, which this gate does not read.
-pub fn interpreter_dump(cmd: &str, cfg: &Config) -> Option<Opinion> {
+/// `bash`, which this gate does not read. `path` names the script file `cmd`
+/// was read out of, for the refusal.
+pub fn interpreter_dump(cmd: &str, cfg: &Config, path: Option<&str>) -> Option<Opinion> {
     let interpreters: Vec<&str> = cfg.interpreters.iter().filter_map(Value::as_str).collect();
-    let payloads = interpreter_payloads(cmd, &interpreters, PAYLOAD_DEPTH);
-    let texts = std::iter::once(cmd).chain(payloads.iter().map(String::as_str));
     let mut seen = HashSet::new();
-    for text in texts {
-        if text.is_empty() || !seen.insert(text) {
+    for text in command_texts(cmd, &interpreters) {
+        if text.is_empty() || !seen.insert(text.clone()) {
             continue;
         }
-        for stmt in statements(text) {
+        for stmt in statements(&text) {
             let Some(head) = head_or_wrapper(stmt) else {
                 continue;
             };
@@ -120,7 +118,7 @@ pub fn interpreter_dump(cmd: &str, cfg: &Config) -> Option<Opinion> {
             detail.insert("verb".into(), Value::String(head.name.clone()));
             detail.insert("expr".into(), Value::String(expr.clone()));
             return Some(Opinion::Deny {
-                message: message(&head.name, &expr),
+                message: message(&head.name, &expr, path),
                 detail,
             });
         }
@@ -128,9 +126,10 @@ pub fn interpreter_dump(cmd: &str, cfg: &Config) -> Option<Opinion> {
     None
 }
 
-fn message(binary: &str, expr: &str) -> String {
+fn message(binary: &str, expr: &str, path: Option<&str>) -> String {
+    let place = where_clause(path);
     format!(
-        "[{CHECK}] `{binary}` is being asked to print the whole environment object (`{expr}`), \
+        "[{CHECK}] `{binary}` {place}is being asked to print the whole environment object (`{expr}`), \
          which serialises every value including credentials. Refused.\n\n\
          For the names only:\n    \
          env | {MASK}\n\

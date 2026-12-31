@@ -5,12 +5,6 @@
 //! ./F`). Each is right for the genuine tool only, so each asks here, and an
 //! answer that is not certain is no. This is `genuine_heads.py`.
 //!
-//! The Python module reads the statement's head READINGS and refuses any
-//! statement with more than one, or one behind a wrapper. The Rust grammar
-//! reads one head per statement until the shell lane's head-reading port
-//! (#177) lands, so the single reading here is the walk's head, and a wrapper
-//! is the walk's last wrapper.
-//!
 //! debt: the name is trusted when an EARLIER call replaced it, in a shell that
 //!       keeps its functions, or put another program in a system directory. So
 //!       is one a sourced file replaced, when a nested string sources it.
@@ -21,7 +15,7 @@ use std::cell::RefCell;
 use std::collections::{HashMap, HashSet};
 
 use crate::hook::shell::text::{py_space, sub};
-use crate::hook::shell::{rest_after_head, tokens, unquote, walk_head, words};
+use crate::hook::shell::{head_readings, rest_after_head, tokens, unquote};
 
 const SYSTEM: &[&str] = &[
     "/bin",
@@ -241,20 +235,18 @@ impl<'a> Heads<'a> {
     /// `genuine`: the name of the tool this statement runs, or `""` when it
     /// may be another.
     pub fn genuine(&self, stmt: &str) -> String {
-        let walk = walk_head(stmt);
-        let Some(head) = walk.head else {
+        // More than one reading, or one behind a wrapper, may be another tool.
+        let readings = head_readings(stmt);
+        let [reading] = readings.as_slice() else {
             return String::new();
         };
-        if walk.last_wrapper.is_some() {
+        if reading.wrapped_at.is_some() {
             return String::new();
         }
-        let Some(word) = words(stmt)
-            .into_iter()
-            .find(|&(_, b)| b == head.end)
-            .map(|(a, b)| unquote(sub(stmt, a, b)))
-        else {
+        let Some(head) = &reading.head else {
             return String::new();
         };
+        let word = unquote(sub(stmt, head.start, head.end));
         let (folder, name) = match word.rfind('/') {
             Some(at) => (Some(sub(word, 0, at)), sub(word, at + 1, word.len())),
             None => (None, word),

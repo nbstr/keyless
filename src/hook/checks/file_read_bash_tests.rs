@@ -110,10 +110,19 @@ fn a_heredoc_body_is_text_and_not_a_command() {
         bash("git commit -F - <<'EOF'\ngrep TOKEN .env\nEOF", &dir.path()),
         None
     );
-    // Read raw, the body's `$( … )` would be scanned as a command of its own.
+    // A quoted delimiter keeps the body's `$( … )` text; an unquoted one runs
+    // it, and the shell then reads the file.
     assert_eq!(
-        bash("git commit -F - <<EOF\nsee $(cat .env)\nEOF", &dir.path()),
+        bash("git commit -F - <<'EOF'\nsee $(cat .env)\nEOF", &dir.path()),
         None
+    );
+    let (_, detail) = denied(bash(
+        "git commit -F - <<EOF\nsee $(cat .env)\nEOF",
+        &dir.path(),
+    ));
+    assert_eq!(
+        detail["view"],
+        "the body of a `$( … )` command substitution"
     );
 }
 
