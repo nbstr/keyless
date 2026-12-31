@@ -156,31 +156,31 @@ pub fn is_protected(
     Ok(None)
 }
 
-/// [`is_protected`] for one call: the working directory, both lists and the
-/// host are the call's, and each candidate is judged once.
+/// [`is_protected`] for one call: both lists and the host are the call's, and
+/// each candidate is judged once from each directory it is asked about.
 ///
 /// A command is read in several views (as written, with its assignments
 /// expanded, with its substitutions flattened, …) and most views repeat most
 /// statements, so the same candidate reaches [`is_protected`] several times in
-/// one call, and each time pays its filesystem reads and its pattern matches
-/// again (#185). Within one call the answer is the same every time, unless a
-/// file changes in the call's own milliseconds, a race any two reads already
-/// have. A `Judge` lives as long as the check's reading of one call and is
-/// dropped with it, so nothing is kept across calls, or across two calls made
-/// in one process. An answer that raises is not kept.
+/// one call, from the same directories, and each time pays its filesystem
+/// reads and its pattern matches again (#185). Within one call the answer is
+/// the same every time, unless a file changes in the call's own milliseconds,
+/// a race any two reads already have. The directory is part of the question,
+/// because a statement may run in several. A `Judge` lives as long as the
+/// check's reading of one call and is dropped with it, so nothing is kept
+/// across calls, or across two calls made in one process. An answer that
+/// raises is not kept.
 pub struct Judge<'a> {
-    cwd: &'a str,
     protected: &'a [Value],
     allowed: &'a [Value],
     host: &'a Host,
-    seen: HashMap<(String, bool), Option<Protection>>,
+    seen: HashMap<(String, String, bool), Option<Protection>>,
 }
 
 impl<'a> Judge<'a> {
     #[must_use]
-    pub fn new(cwd: &'a str, protected: &'a [Value], allowed: &'a [Value], host: &'a Host) -> Self {
+    pub fn new(protected: &'a [Value], allowed: &'a [Value], host: &'a Host) -> Self {
         Judge {
-            cwd,
             protected,
             allowed,
             host,
@@ -188,7 +188,7 @@ impl<'a> Judge<'a> {
         }
     }
 
-    /// [`is_protected`] with this call's directory, lists and host.
+    /// [`is_protected`] from `cwd`, with this call's lists and host.
     ///
     /// # Errors
     ///
@@ -196,15 +196,16 @@ impl<'a> Judge<'a> {
     pub fn is_protected(
         &mut self,
         candidate: &str,
+        cwd: &str,
         expand_globs: bool,
     ) -> Result<Option<Protection>, Raised> {
-        let key = (candidate.to_owned(), expand_globs);
+        let key = (candidate.to_owned(), cwd.to_owned(), expand_globs);
         if let Some(found) = self.seen.get(&key) {
             return Ok(found.clone());
         }
         let found = is_protected(
             candidate,
-            self.cwd,
+            cwd,
             self.protected,
             self.allowed,
             expand_globs,

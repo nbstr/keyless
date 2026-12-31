@@ -137,7 +137,7 @@ fn a_judge_answers_each_candidate_on_every_ask() {
     std::fs::write(dir.0.join("app.env"), "A=1\n").unwrap();
     let cfg = Config::default();
     let h = host();
-    let mut judge = Judge::new(dir.path(), &cfg.protected, &cfg.allowed, &h);
+    let mut judge = Judge::new(&cfg.protected, &cfg.allowed, &h);
     let literal = Some((".env", Origin::Literal));
     let home = Some(("~/.aws/credentials", Origin::Home));
     // (candidate, with glob expansion, without it)
@@ -151,7 +151,7 @@ fn a_judge_answers_each_candidate_on_every_ask() {
     for _ in 0..2 {
         for (cand, with_globs, without) in expected {
             for (globs, want) in [(true, with_globs), (false, without), (true, with_globs)] {
-                let got = judge.is_protected(cand, globs).unwrap();
+                let got = judge.is_protected(cand, dir.path(), globs).unwrap();
                 let got = got.as_ref().map(|p| (p.pattern.as_str(), p.origin));
                 assert_eq!(got, want, "{cand} {globs}");
             }
@@ -167,13 +167,16 @@ fn a_judge_keeps_the_glob_setting_apart() {
     std::fs::write(dir.0.join("app.env"), "A=1\n").unwrap();
     let cfg = Config::default();
     let h = host();
-    let mut judge = Judge::new(dir.path(), &cfg.protected, &cfg.allowed, &h);
-    assert_eq!(judge.is_protected("a*", false).unwrap(), None);
+    let mut judge = Judge::new(&cfg.protected, &cfg.allowed, &h);
+    assert_eq!(judge.is_protected("a*", dir.path(), false).unwrap(), None);
     assert_eq!(
-        judge.is_protected("a*", true).unwrap().map(|p| p.origin),
+        judge
+            .is_protected("a*", dir.path(), true)
+            .unwrap()
+            .map(|p| p.origin),
         Some(Origin::Glob)
     );
-    assert_eq!(judge.is_protected("a*", false).unwrap(), None);
+    assert_eq!(judge.is_protected("a*", dir.path(), false).unwrap(), None);
 }
 
 /// A judge is one call's: a later call, in the same process, judges the
@@ -185,22 +188,28 @@ fn a_judge_keeps_nothing_for_the_next_call() {
     let cfg = Config::default();
     let h = host();
     {
-        let mut first = Judge::new(dir.path(), &cfg.protected, &cfg.allowed, &h);
-        assert_eq!(first.is_protected("notes.txt", true).unwrap(), None);
+        let mut first = Judge::new(&cfg.protected, &cfg.allowed, &h);
+        assert_eq!(
+            first.is_protected("notes.txt", dir.path(), true).unwrap(),
+            None
+        );
     }
     std::fs::write(dir.0.join("real.env"), "A=1\n").unwrap();
     std::os::unix::fs::symlink(dir.0.join("real.env"), dir.0.join("notes.txt")).unwrap();
-    let mut second = Judge::new(dir.path(), &cfg.protected, &cfg.allowed, &h);
+    let mut second = Judge::new(&cfg.protected, &cfg.allowed, &h);
     assert_eq!(
         second
-            .is_protected("notes.txt", true)
+            .is_protected("notes.txt", dir.path(), true)
             .unwrap()
             .map(|p| p.origin),
         Some(Origin::Symlink)
     );
     let pem_only = vec![json!("*.pem")];
-    let mut third = Judge::new(dir.path(), &pem_only, &cfg.allowed, &h);
-    assert_eq!(third.is_protected("notes.txt", true).unwrap(), None);
+    let mut third = Judge::new(&pem_only, &cfg.allowed, &h);
+    assert_eq!(
+        third.is_protected("notes.txt", dir.path(), true).unwrap(),
+        None
+    );
 }
 
 /// A process handed more `~` patterns than the expansion cache keeps does not
@@ -220,4 +229,30 @@ fn a_full_expansion_cache_starts_again_and_still_answers() {
     }
     let kept = super::HOMED.with(|cell| cell.borrow().len());
     assert!(kept <= super::HOMED_KEPT, "{kept} expansions kept");
+}
+
+/// The directory is part of the question: one candidate asked from two
+/// directories gets each one's answer, in either order.
+#[test]
+fn a_judge_keeps_directories_apart() {
+    let holds = Scratch::new("holds");
+    let empty = Scratch::new("empty");
+    std::fs::write(holds.0.join("real.env"), "A=1\n").unwrap();
+    std::os::unix::fs::symlink(holds.0.join("real.env"), holds.0.join("notes.txt")).unwrap();
+    let cfg = Config::default();
+    let h = host();
+    let mut judge = Judge::new(&cfg.protected, &cfg.allowed, &h);
+    for _ in 0..2 {
+        assert_eq!(
+            judge
+                .is_protected("notes.txt", holds.path(), true)
+                .unwrap()
+                .map(|p| p.origin),
+            Some(Origin::Symlink)
+        );
+        assert_eq!(
+            judge.is_protected("notes.txt", empty.path(), true).unwrap(),
+            None
+        );
+    }
 }

@@ -48,7 +48,7 @@ fn a_runner_in_a_script_names_the_script_and_a_written_script_is_refused() {
 }
 
 #[test]
-fn kl_runner_reads_the_scan_kl_vault_kept_for_the_same_call() {
+fn kl_runner_reads_the_scan_kept_for_the_same_call() {
     let cfg = Config::default();
     let call = bash("doppler run -- env");
     assert!(vault_cli::run(&call, &cfg).unwrap().is_none());
@@ -58,7 +58,7 @@ fn kl_runner_reads_the_scan_kl_vault_kept_for_the_same_call() {
 }
 
 #[test]
-fn kl_runner_judges_the_files_kl_vault_read_not_a_later_edit() {
+fn kl_runner_judges_the_files_already_read_not_a_later_edit() {
     let dir = std::env::temp_dir().join(format!("kl-kept-{}", std::process::id()));
     std::fs::create_dir_all(&dir).unwrap();
     let x = dir.join("x.sh");
@@ -71,9 +71,11 @@ fn kl_runner_judges_the_files_kl_vault_read_not_a_later_edit() {
         vendor_runner::run(&call, &cfg).unwrap().is_none(),
         "KL-RUNNER re-read a file KL-VAULT had already judged"
     );
+    // KL-ENV, the last reader, takes the scan: the next evaluation reads anew.
+    crate::hook::checks::env_dump::run(&call, &cfg).unwrap();
     assert!(
         vendor_runner::run(&call, &cfg).unwrap().is_some(),
-        "a kept scan serves one call"
+        "a kept scan serves one evaluation"
     );
     std::fs::remove_dir_all(&dir).unwrap();
 }
@@ -180,4 +182,25 @@ fn a_runner_under_a_breached_seal_is_refused_with_the_reason() {
         message.contains("Refused.\n\nThe command is inside `keyless run --sealed`"),
         "{message}"
     );
+}
+
+#[test]
+fn kl_vault_judges_the_files_kl_file_scanned_for_the_same_call() {
+    let dir = std::env::temp_dir().join(format!("kl-kept-file-{}", std::process::id()));
+    std::fs::create_dir_all(&dir).unwrap();
+    let x = dir.join("x.sh");
+    std::fs::write(&x, "true\n").unwrap();
+    let call = bash_in("bash x.sh", dir.to_str().unwrap());
+    let cfg = Config::default();
+    assert!(
+        crate::hook::checks::file_read::run(&call, &cfg)
+            .unwrap()
+            .is_none()
+    );
+    std::fs::write(&x, "op read op://v/i/f\n").unwrap();
+    assert!(
+        vault_cli::run(&call, &cfg).unwrap().is_none(),
+        "KL-VAULT scanned again what KL-FILE had scanned"
+    );
+    std::fs::remove_dir_all(&dir).unwrap();
 }

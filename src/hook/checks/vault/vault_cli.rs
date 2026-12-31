@@ -32,7 +32,7 @@ pub const CHECK: &str = "KL-VAULT";
 /// [`super::scan_for`].
 pub fn run(call: &Call, cfg: &Config) -> Result<Option<Opinion>, Raised> {
     let table = Table::vault(&cfg.vault_verbs)?;
-    let scan = super::scan_for(call, cfg, true)?;
+    let scan = super::scan_for(call, cfg)?;
     for act in &scan.acts {
         for row in table.rows_for(&act.head) {
             if !row.matches(&act.path, Some(&act.rest))? {
