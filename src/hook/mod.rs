@@ -20,6 +20,8 @@
 //! - [`registry`]: every check, its event and its tier;
 //! - [`checks`]: the check families, each a port of one Python check module;
 //! - [`engine`]: the pipeline, with each check isolated;
+//! - [`deadline`]: the refusal written when the checks outrun the agent's
+//!   timeout for the hook;
 //! - [`verdict`]: what a check says and what the engine says;
 //! - [`decisions`]: the decision log;
 //! - [`secretpaths`], [`targets`], [`scriptpaths`] and [`served`]: what a path
@@ -59,6 +61,7 @@ pub mod call;
 pub mod checks;
 pub mod config;
 pub mod cwdwalk;
+pub mod deadline;
 pub mod decisions;
 pub mod defaults;
 pub mod engine;
@@ -79,6 +82,7 @@ pub mod verdict;
 
 use std::ffi::OsString;
 use std::io::{self, Read, Write};
+use std::time::Instant;
 
 use adapter::Adapter;
 use decisions::LogFile;
@@ -92,6 +96,9 @@ use registry::Check;
 pub struct Request {
     pub event: Event,
     pub adapter: &'static dyn Adapter,
+    /// The limit the entry registered, from `--registered-timeout`, in
+    /// milliseconds. See [`deadline`].
+    pub registered_ms: u64,
 }
 
 impl std::fmt::Debug for Request {
@@ -99,6 +106,7 @@ impl std::fmt::Debug for Request {
         f.debug_struct("Request")
             .field("event", &self.event)
             .field("agent", &self.adapter.name())
+            .field("registered_ms", &self.registered_ms)
             .finish()
     }
 }
@@ -111,7 +119,11 @@ fn agents() -> String {
         .join(", ")
 }
 
-/// Read `<event> --agent <agent>` (or `--agent=<agent>`, in either order).
+/// Read `<event> --agent <agent>` (or `--agent=<agent>`, in either order),
+/// and `--registered-timeout <seconds>` (or `=<seconds>`) when the entry
+/// carries it. A value that is not a number of seconds leaves the default
+/// limit standing, as in the Python engine, rather than costing the call its
+/// guard.
 ///
 /// # Errors
 ///
@@ -119,9 +131,17 @@ fn agents() -> String {
 pub fn parse_args(args: &[OsString]) -> Result<Request, String> {
     let mut event: Option<String> = None;
     let mut agent: Option<String> = None;
+    let mut registered: Option<String> = None;
     let mut words = args.iter().map(|a| a.to_string_lossy().into_owned());
     while let Some(word) = words.next() {
-        if word == "--agent" {
+        if word == deadline::FLAG {
+            registered = words.next();
+        } else if let Some(value) = word
+            .strip_prefix(deadline::FLAG)
+            .and_then(|rest| rest.strip_prefix('='))
+        {
+            registered = Some(value.to_owned());
+        } else if word == "--agent" {
             agent = Some(words.next().unwrap_or_default());
         } else if let Some(value) = word.strip_prefix("--agent=") {
             agent = Some(value.to_owned());
@@ -149,6 +169,7 @@ pub fn parse_args(args: &[OsString]) -> Result<Request, String> {
         Some(adapter) => Ok(Request {
             event: parsed,
             adapter,
+            registered_ms: deadline::registered_ms(registered.as_deref()),
         }),
         None => Err(format!(
             "no adapter for the agent `{agent}`; this binary has one for {}",
@@ -160,6 +181,18 @@ pub fn parse_args(args: &[OsString]) -> Result<Request, String> {
 /// The bytes for stdout for one payload, or `None` for no opinion.
 #[must_use]
 pub fn respond(request: Request, stdin: &[u8], env: &Env, checks: &[Check]) -> Option<Vec<u8>> {
+    respond_armed(request, stdin, env, checks, |_, _| {})
+}
+
+/// [`respond`], handing `arm` the deadline's refusal and the decision log once
+/// there is a call to refuse and before any check runs.
+fn respond_armed(
+    request: Request,
+    stdin: &[u8],
+    env: &Env,
+    checks: &[Check],
+    arm: impl FnOnce(deadline::Refusal, LogFile),
+) -> Option<Vec<u8>> {
     if env.disable {
         return None;
     }
@@ -169,11 +202,16 @@ pub fn respond(request: Request, stdin: &[u8], env: &Env, checks: &[Check]) -> O
         return None;
     }
     let log = LogFile::at(env.log_path());
+    let observe = env.observe || cfg.observe;
+    let limit = deadline::deadline_ms(request.registered_ms);
+    if let Some(refusal) = deadline::refusal(request.adapter, &call, observe, limit) {
+        arm(refusal, LogFile::at(env.log_path()));
+    }
     let verdict = engine::evaluate(
         &call,
         &cfg,
         &Context {
-            observe: env.observe || cfg.observe,
+            observe,
             capabilities: request.adapter.capabilities(),
             checks,
             log: &log,
@@ -185,6 +223,7 @@ pub fn respond(request: Request, stdin: &[u8], env: &Env, checks: &[Check]) -> O
 /// `keyless hook`, given the arguments after `hook`. Always returns 0.
 #[must_use]
 pub fn main(args: &[OsString]) -> i32 {
+    let started = Instant::now();
     let request = match parse_args(args) {
         Ok(request) => request,
         Err(reason) => {
@@ -200,8 +239,24 @@ pub fn main(args: &[OsString]) -> i32 {
     if io::stdin().read_to_end(&mut stdin).is_err() {
         return 0;
     }
-    let checks = registry::for_process();
-    if let Some(bytes) = respond(request, &stdin, &Env::from_process(), &checks) {
+    let checks = deadline::with_test_slow_check(registry::for_process());
+    let gate = deadline::Gate::default();
+    let at = deadline::at(started, request.registered_ms);
+    let answer = respond_armed(
+        request,
+        &stdin,
+        &Env::from_process(),
+        &checks,
+        |refusal, log| deadline::arm(&gate, at, refusal, log),
+    );
+    if !gate.claim() {
+        // The watchdog answered first and is ending the process; returning
+        // here could end it before the refusal is written.
+        loop {
+            std::thread::park();
+        }
+    }
+    if let Some(bytes) = answer {
         let mut out = io::stdout().lock();
         let _ = out.write_all(&bytes);
         let _ = out.flush();

@@ -74,7 +74,7 @@ impl Engine {
             c.args(["hook", event, "--agent", "claude-code"]);
             c
         };
-        match self {
+        let mut c = match self {
             Engine::Python => {
                 let mut c = Command::new(python3());
                 c.arg(python_hook());
@@ -86,7 +86,9 @@ impl Engine {
                 c
             }
             Engine::Keyless(bin) | Engine::KeylessWith(bin, _) => hook_argv(bin),
-        }
+        };
+        c.args(["--registered-timeout", super::limits::REGISTERED_TIMEOUT]);
+        c
     }
 
     /// Environment the engine itself adds. Applied after the case's isolated

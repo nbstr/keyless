@@ -25,9 +25,12 @@ any destination: that rule cannot tell `PGPASSWORD=<a literal>` from
 `password`: `e2eLoginPassword`, and a file edited on evidence that weak is
 handed back broken and called repaired.
 
-Same two rules as the binary. Every hook fails open — a crash, a timeout, an
-unparseable payload or a missing interpreter allows the call — and no hook
-prints a secret value into its own output, log or message.
+Same two rules as the binary. Every hook fails open — a crash, an unparseable
+payload or a missing interpreter allows the call — and no hook prints a secret
+value into its own output, log or message. Slowness is not a failure: a call the
+engine cannot judge before its deadline is refused as "too long to judge",
+because Claude Code would otherwise let it through once the entry's timeout
+passed.
 
 **A deny rule on a binary name is not a substitute.** Measured against the
 harness: five of ten bypass spellings walk straight past a `Bash(cat:*)` rule.

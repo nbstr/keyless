@@ -6,16 +6,22 @@ scopes the WHOLE handler and every branch for a tool outside it becomes dead cod
 that never errors and never runs.
 
 Deliberately tiny: everything it does is `keyless_hooks.engine`, and the only
-work at module scope is one `sys.path` insert. Import cost is paid on every tool
+work at module scope is reading the clock and one `sys.path` insert. Import cost is paid on every tool
 call in every session, so nothing heavier belongs here.
 """
 
-import os
-import sys
+import time
+
+# The deadline is measured from here, the earliest line the pack controls; see
+# `keyless_hooks/deadline.py`.
+STARTED = time.monotonic()
+
+import os  # noqa: E402
+import sys  # noqa: E402
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 
 from keyless_hooks.engine import cli  # noqa: E402
 
 if __name__ == "__main__":
-    cli()
+    cli(started=STARTED)
