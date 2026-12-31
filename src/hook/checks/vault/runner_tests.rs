@@ -47,6 +47,43 @@ fn a_runner_in_a_script_names_the_script_and_a_written_script_is_refused() {
     std::fs::remove_dir_all(&dir).unwrap();
 }
 
+/// nbstr/keyless#143: a statement naming the script that writes it only
+/// through an operator it lacks (`sed -n`, a copy FROM it, `sort` without
+/// `-o`) reads it, so the script is read and judged, not refused unread.
+#[test]
+fn a_script_the_call_only_reads_is_judged_not_refused_as_written() {
+    let dir = std::env::temp_dir().join(format!("kl-runner-143-{}", std::process::id()));
+    std::fs::create_dir_all(&dir).unwrap();
+    let dir = dir.canonicalize().unwrap();
+    std::fs::write(dir.join("x.sh"), "true\n").unwrap();
+    let cwd = dir.to_str().unwrap();
+    for cmd in [
+        "sed -n p x.sh; bash x.sh",
+        "cp x.sh /tmp/kl-copy; bash x.sh",
+        "sort x.sh; bash x.sh",
+    ] {
+        let call = bash_in(cmd, cwd);
+        assert_eq!(
+            vendor_runner::run(&call, &Config::default()).unwrap(),
+            None,
+            "{cmd}"
+        );
+    }
+    for cmd in [
+        "sed -i 's/a/b/' x.sh; bash x.sh",
+        "sort -o x.sh x.sh; bash x.sh",
+    ] {
+        let call = bash_in(cmd, cwd);
+        assert!(
+            vendor_runner::run(&call, &Config::default())
+                .unwrap()
+                .is_some(),
+            "{cmd}"
+        );
+    }
+    std::fs::remove_dir_all(&dir).unwrap();
+}
+
 #[test]
 fn kl_runner_reads_the_scan_kept_for_the_same_call() {
     let cfg = Config::default();
@@ -71,8 +108,10 @@ fn kl_runner_judges_the_files_already_read_not_a_later_edit() {
         vendor_runner::run(&call, &cfg).unwrap().is_none(),
         "KL-RUNNER re-read a file KL-VAULT had already judged"
     );
-    // KL-ENV, the last reader, takes the scan: the next evaluation reads anew.
+    // KL-ENV reuses the scan; KL-SWITCH, the last reader, takes it, so the
+    // next evaluation reads anew.
     crate::hook::checks::env_dump::run(&call, &cfg).unwrap();
+    crate::hook::checks::switch::run(&call, &cfg).unwrap();
     assert!(
         vendor_runner::run(&call, &cfg).unwrap().is_some(),
         "a kept scan serves one evaluation"

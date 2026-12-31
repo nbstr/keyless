@@ -8,12 +8,15 @@
 //! here, through the same names. The reasoning behind each rule is written once,
 //! in the Python module, and stays there until that module is deleted.
 
+pub mod clobber;
 pub mod dest_write;
 pub mod env_dump;
 pub mod file_read;
+pub mod run_config;
+pub mod switch;
 #[cfg(test)]
 #[allow(clippy::unwrap_used)]
-mod test_support;
+pub(crate) mod test_support;
 pub mod vault;
 pub mod writes;
 

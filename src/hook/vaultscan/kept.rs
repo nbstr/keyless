@@ -4,8 +4,8 @@
 //! hold, and reading them is the expensive half of a Bash call. The Python
 //! engine scans once per payload; so does this. KL-FILE, the first of them in
 //! the registry, always scans and keeps the result; KL-VAULT and KL-RUNNER
-//! reuse it; KL-ENV, the last, takes it, so no evaluation hands its scan to
-//! the next. Every gate judges the SAME files: a script edited between two
+//! reuse it, as does KL-ENV; KL-SWITCH's script reader, the last, takes it,
+//! so no evaluation hands its scan to the next. Every gate judges the SAME files: a script edited between two
 //! reads must not clear one gate and not the other.
 
 use std::cell::RefCell;

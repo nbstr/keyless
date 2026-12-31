@@ -131,6 +131,24 @@ pub const CHECKS: &[Check] = &[
         run: checks::dest_write::run,
     },
     Check {
+        id: checks::clobber::CHECK,
+        event: Event::PreToolUse,
+        tier: Tier::Block,
+        run: checks::clobber::run,
+    },
+    Check {
+        id: checks::switch::CHECK,
+        event: Event::PreToolUse,
+        tier: Tier::Block,
+        run: checks::switch::run,
+    },
+    Check {
+        id: checks::run_config::CHECK,
+        event: Event::PreToolUse,
+        tier: Tier::Block,
+        run: checks::run_config::run,
+    },
+    Check {
         id: seen::CHECK,
         event: Event::PostToolUse,
         tier: Tier::Warn,
