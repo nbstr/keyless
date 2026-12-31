@@ -203,13 +203,9 @@ fn an_outer_seal_seals_an_unsealed_inner_run() {
 
 #[test]
 fn an_ansi_c_alias_body_is_decoded_before_it_is_read() {
-    use super::super::quoted::quoted_text;
-    assert_eq!(quoted_text("$'op\\tread\\nx'").unwrap(), "op\tread\nx");
-    assert_eq!(quoted_text("$'\\x41\\101\\cA\\q'").unwrap(), "AA\u{1}\\q");
-    assert_eq!(quoted_text("'plain'").unwrap(), "plain");
-    assert_eq!(quoted_text("$\"dq\"").unwrap(), "dq");
-    assert!(quoted_text("bare").is_none());
     assert!(has("alias s=$'op read x'; s", "op", "read x"));
+    // The escape spells the space: only a decoded body holds the verb.
+    assert!(has("alias s=$'op\\x20read x'; s", "op", "read x"));
 }
 
 #[test]

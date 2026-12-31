@@ -21,10 +21,6 @@
 //! `hooks/keyless_hooks/cwdwalk.py`; the vault family's script reader is its
 //! first Rust caller.
 //!
-//! The Python module reads `time ! cd X`'s negation behind the first head
-//! READING; the Rust grammar has one reading per statement until the shell
-//! lane's head-reading port (#177) lands, and that reading is the walk's head.
-//!
 //! debt: past `MAX_DIRS`, a directory is not judged when only a mix of
 //!       failures leads there AND the disk does not show it yet. A `cd` inside
 //!       a function body is followed where the body is WRITTEN, `CDPATH` is not
@@ -38,7 +34,7 @@ use moves::{Shell, bounded, moved};
 
 use super::pyos::{Host, Raised};
 use super::shell::text::{py_strip, sub};
-use super::shell::{head_of, statement_spans, stripped, walk_head, words};
+use super::shell::{head_of, head_readings, statement_spans, stripped};
 
 /// The statements that move the shell.
 pub const MOVERS: &[&str] = &["cd", "pushd", "popd"];
@@ -124,13 +120,9 @@ fn follow(
     Ok(out)
 }
 
-/// The byte offset of the statement's head word.
+/// The byte offset of the statement's first head reading's command word.
 fn head_start(stmt: &str) -> Option<usize> {
-    let end = walk_head(stmt).head?.end;
-    words(stmt)
-        .into_iter()
-        .find(|&(_, b)| b == end)
-        .map(|(a, _)| a)
+    head_readings(stmt).first()?.head.as_ref().map(|w| w.start)
 }
 
 /// `_joined`: the operator between the statement at `idx` and the next one,

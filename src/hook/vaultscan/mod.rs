@@ -20,10 +20,8 @@
 //! This is `hooks/keyless_hooks/vaultscan.py`, held to it by
 //! `tests/hook_parity.rs`.
 
-mod expansion;
 mod functions;
 mod piped;
-mod quoted;
 mod seal;
 mod texts;
 mod verbs;
