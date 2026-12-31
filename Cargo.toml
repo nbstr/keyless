@@ -75,6 +75,13 @@ fancy-regex = { version = "0.21", default-features = false, features = [
 # differences (ADR 0006). Parsing only; nothing in the shipped binaries links it.
 toml = { version = "1", default-features = false, features = ["parse", "serde"] }
 
+# The hook engine's cost per command shape and size (#185), run by hand with
+# `cargo bench --bench hook_perf`: it prints its own table, so it needs no
+# harness, and the bench profile inherits `release`, the build ADR 0006 budgets.
+[[bench]]
+name = "hook_perf"
+harness = false
+
 # ---------------------------------------------------------------------------
 # `keyless_force_xnu` — the cfg that keeps the platform boundary provable
 # ---------------------------------------------------------------------------
