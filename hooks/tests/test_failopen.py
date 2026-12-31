@@ -306,12 +306,16 @@ def _broken_tree():
         shutil.copytree(HOOKS_ROOT, dst)
         with open(os.path.join(dst, "keyless_hooks", "checks", "vault_cli.py"), "w") as fh:
             fh.write("this is not python (")
-        # The engine's own entry, and the file a registration names, which
-        # forwards to it: both must fail open, or a live registration does not.
+        # The engine's own entry, and the file a registration names, which runs
+        # the binary: both must fail open, or a live registration does not. The
+        # binary it finds is a stand-in that dies, so the case does not depend
+        # on which `keyless` this machine has installed.
+        from test_entry_preload import stand_in
+        env = dict(os.environ, PATH=stand_in(tmp, 3, "partial output"), HOME=tmp)
         quiet = True
         for entry in ("keyless_engine.py", "keyless_hook.py"):
             proc = subprocess.run([sys.executable, os.path.join(dst, entry)],
-                                  input=json.dumps(bash("cat .env")).encode(),
+                                  input=json.dumps(bash("cat .env")).encode(), env=env,
                                   stdout=subprocess.PIPE, stderr=subprocess.PIPE, timeout=30)
             quiet = quiet and proc.returncode == 0 and not proc.stdout.strip()
         return quiet, True

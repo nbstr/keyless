@@ -1,10 +1,9 @@
 #!/usr/bin/env python3
 """The Python engine. Reads a hook payload on stdin, decides, exits 0.
 
-`keyless_hook.py` beside this file is what a registration names, and it
-forwards here in the same process. The parity harness and the battery run THIS
-file, so they keep comparing the Python engine itself whatever the registered
-entry later becomes.
+`keyless_hook.py` beside this file is what older registrations name, and it
+runs the `keyless` binary. The parity harness and the battery run THIS file,
+so they compare the Python engine itself.
 
 Deliberately tiny: everything it does is `keyless_hooks.engine`, and the only
 work at module scope is reading the clock and one `sys.path` insert. Import cost
