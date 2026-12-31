@@ -119,7 +119,7 @@ def _shim(trace_dir):
         # trace rides on; put them back for a hook, and only for a hook.
         env = kw.get("env")
         if env is not None and isinstance(argv, (list, tuple)) and len(argv) >= 2 \
-                and str(argv[1]).endswith("keyless_hook.py"):
+                and str(argv[1]).endswith(("keyless_engine.py", "keyless_hook.py")):
             env = dict(env)
             env["KEYLESS_GRAMMAR_TRACE"] = trace_dir
             env["PYTHONPATH"] = os.environ["PYTHONPATH"]

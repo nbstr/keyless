@@ -1,7 +1,7 @@
 """The Python side of the differential harness for the ported path modules.
 
     python3 pyside.py [record] run the hook engine on stdin, exactly as
-                               keyless_hook.py does, with every function of
+                               keyless_engine.py does, with every function of
                                secretpaths, targets, scriptpaths and served
                                wrapped; each call it makes is appended to
                                $KEYLESS_PATHS_RECORD as one JSON line

@@ -1,6 +1,6 @@
 //! The differential parity harness of ADR 0006.
 //!
-//! `python3 hooks/keyless_hook.py` and `keyless hook <event> --agent
+//! `python3 hooks/keyless_engine.py` and `keyless hook <event> --agent
 //! claude-code` run on every case of every corpus, in the same isolated home,
 //! state directory and config paths, with no daemon socket, and must agree on
 //! the exit class, stdout as JSON, the decision-log rows and the names-only
