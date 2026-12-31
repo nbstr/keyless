@@ -73,17 +73,17 @@ pub struct Cell {
     pub rounds: usize,
 }
 
-/// The median CPU of the hook on `stdin`, a command of `bytes` bytes, over
-/// `--version`, interleaved.
+/// The median CPU of `bin hook_args…` on `stdin`, a command of `bytes`
+/// bytes, over `--version`, interleaved.
 pub fn measure(
     sandbox: &Sandbox,
     bin: &str,
+    hook_args: &[&str],
     stdin: &[u8],
     bytes: usize,
     rounds: usize,
     label: &str,
 ) -> Cell {
-    let hook_args = ["hook", "pre-tool-use", "--agent", "claude-code"];
     let (mut version, mut hook) = (Vec::new(), Vec::new());
     // The first round pays the page cache for both; it is not a sample, but
     // its cost decides how many rounds this cell can afford.
@@ -91,12 +91,14 @@ pub fn measure(
     let mut round = 0;
     loop {
         let v = charged(sandbox.command(bin, &["--version"]), b"");
-        let h = charged(sandbox.command(bin, &hook_args), stdin);
+        let h = charged(sandbox.command(bin, hook_args), stdin);
         assert!(v.success, "{label}: keyless --version failed");
         assert!(h.success, "{label}: keyless hook exited non-zero");
         assert!(
             h.stdout.is_empty(),
-            "{label}: a check fired, so this times a refusal and not the no-fire path: {}",
+            "{label}: a check fired, so this times a refusal and not the no-fire path \
+             (a \"Too long to judge\" refusal is the engine's wall-clock deadline: raise it \
+             with KEYLESS_PERF_TIMEOUT): {}",
             String::from_utf8_lossy(&h.stdout)
         );
         if round == 0 {

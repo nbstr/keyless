@@ -32,6 +32,11 @@
 //! - `KEYLESS_PERF_CAP_MS`: a cell whose median is over this many ms of CPU
 //!   ends its shape (the larger sizes are reported as skipped), default 8000,
 //!   under Claude Code's 10-second hook timeout.
+//! - `KEYLESS_PERF_TIMEOUT`: seconds, passed to `keyless hook` as
+//!   `--registered-timeout`. The engine refuses a call it has not judged by
+//!   four fifths of that limit, measured in WALL time, so on a loaded host a
+//!   large cell is refused rather than timed; a large value (`7200`) times the
+//!   engine whatever the load. Unset, the engine's own default applies.
 //! - `KEYLESS_PERF_OUT`: a path to write the table to as tab-separated values,
 //!   one line appended per cell as it is measured, so a run the queue ends
 //!   early keeps every cell it finished.
@@ -114,6 +119,11 @@ fn main() {
     let rounds = usize::try_from(env_number("KEYLESS_PERF_ROUNDS", 9)).unwrap_or(9);
     let cap = Duration::from_millis(env_number("KEYLESS_PERF_CAP_MS", 8000));
     let sandbox = Sandbox::new("perf");
+    let timeout = std::env::var("KEYLESS_PERF_TIMEOUT").ok();
+    let mut hook_args = vec!["hook", "pre-tool-use", "--agent", "claude-code"];
+    if let Some(seconds) = timeout.as_deref() {
+        hook_args.extend(["--registered-timeout", seconds]);
+    }
 
     eprintln!("binary: {bin}");
     eprintln!("CPU over `keyless --version`, median; k = growth exponent from the previous size");
@@ -141,7 +151,15 @@ fn main() {
             let command = (shape.build)(size);
             let stdin = payload("PreToolUse", "Bash", json!({"command": command}), "/");
             let label = format!("{} at {size} B", shape.label);
-            let cell = measure(&sandbox, &bin, &stdin, command.len(), rounds, &label);
+            let cell = measure(
+                &sandbox,
+                &bin,
+                &hook_args,
+                &stdin,
+                command.len(),
+                rounds,
+                &label,
+            );
             let k = previous.as_ref().and_then(|p| exponent(p, &cell));
             let ms = cell.over.as_secs_f64() * 1000.0;
             let shown_k = k.map_or_else(String::new, |k| format!(" (k={k:.2})"));
