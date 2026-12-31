@@ -29,6 +29,8 @@
 //!   keyless serves, ported from the Python modules of the same names on
 //!   [`pyos`], Python's own path and glob semantics;
 //! - [`shell`]: the shell grammar every command-shaped check reads through;
+//! - [`fingerprint`]: credential-shaped literals in text, which the
+//!   credential-literal family decides on;
 //! - [`scripts`], [`kubectl`] and [`vaultscan`]: which script files a command
 //!   runs, what a `kubectl` call renders, and which vault verbs a call invokes,
 //!   which the vault family reads.
@@ -65,6 +67,7 @@ pub mod defaults;
 pub mod engine;
 pub mod env;
 pub mod event;
+pub mod fingerprint;
 pub mod kubectl;
 pub mod pyos;
 pub mod registry;

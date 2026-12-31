@@ -336,3 +336,31 @@ cases = [
     "battery/test_shell_string_spellings._after_a_cd#bdef7b31f46b",
 ]
 why = """nbstr/keyless#117: Python's KL-ENV and KL-FILE read the script files a call runs (`filetexts.py`, `printed.py`); the Rust checks do not yet. These are the typed-script controls of the #190 layer. Remove this entry with that port: the harness fails on it the moment both engines agree."""
+
+[[difference]]
+facets = ["rows", "stdout"]
+cases = [
+    "battery/test_delegated_commands._fires_per_gate#05984f053ebd",
+    "battery/test_delegated_commands._fires_per_gate#14b13f255510",
+    "battery/test_delegated_commands._fires_per_gate#1805f22d7048",
+    "battery/test_delegated_commands._fires_per_gate#5418e8e90be6",
+    "battery/test_delegated_commands._fires_per_gate#5f214f66b658",
+    "battery/test_delegated_commands._fires_per_gate#60c69da23c1c",
+    "battery/test_delegated_commands._fires_per_gate#c429c455f616",
+    "battery/test_delegated_commands._fires_per_gate#dde9d11bb027",
+    "battery/test_delegated_commands._fires_per_gate#ecb4c1481323",
+    "battery/test_delegated_commands._fires_per_gate#f51d075206e9",
+    "battery/test_delegated_commands._fires_per_gate#fa296afa7126",
+    "battery/test_delegated_commands._fires_per_gate#fffe42b6b222",
+]
+why = """nbstr/keyless#194: Python reads the command after find's `-exec`, `-execdir`, `-ok` or `-okdir` as a statement of its own (`delegation.py`), so KL-ASSIGN refuses a credential literal assigned there (`find . -exec export GITHUB_TOKEN=<literal> \\;`). The Rust shell grammar does not split the delegated command out yet, so the ported KL-ASSIGN stays silent. Remove this entry with that port: the harness fails on it the moment both engines agree."""
+
+[[difference]]
+facets = ["rows", "stdout"]
+cases = [
+    "battery/test_shell_string_spellings._joined_pieces#9a12082b22ce",
+    "battery/test_shell_string_spellings._joined_pieces#a81d22c6d44c",
+    "battery/test_shell_string_spellings._joined_pieces#b765b264992d",
+    "battery/test_shell_string_spellings._joined_pieces#f67e2aefbe61",
+]
+why = """nbstr/keyless#190: Python reads a shell string joined from quoted pieces as the shell joins it (`shellview.code_words`), so KL-ASSIGN reads `bash -c 'e''xport GITHUB_TOKEN=<literal>'` and the same string under `eval` as the assignment it spells. The Rust grammar does not join the pieces yet, so the ported KL-ASSIGN stays silent. Remove this entry with that port: the harness fails on it the moment both engines agree."""
