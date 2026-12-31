@@ -22,6 +22,9 @@ pub use forms::{Form, Origin, expansions, expansions_spanned, resolve};
 pub use names::names_in;
 pub use sentence::match_sentence;
 
+use std::cell::RefCell;
+use std::collections::HashMap;
+
 use serde_json::Value;
 
 use super::pyos::{self, Host, Raised};
@@ -46,7 +49,7 @@ fn path_matches(path: &str, pattern: &Value, host: &Host) -> Result<bool, Raised
         _ => return Err(Raised("AttributeError: a list entry is not a pattern")),
     };
     let pattern = if pattern.starts_with('~') {
-        pyos::expanduser(pattern, host)?
+        homed(pattern, host)?
     } else {
         pattern.clone()
     };
@@ -56,6 +59,39 @@ fn path_matches(path: &str, pattern: &Value, host: &Host) -> Result<bool, Raised
         pyos::fnmatch(pyos::basename(path), &pattern)
     })
 }
+
+thread_local! {
+    static HOMED: RefCell<HashMap<(String, Option<String>), String>> = RefCell::new(HashMap::new());
+}
+
+/// `os.path.expanduser(pattern)`, worked out once per pattern and `HOME`.
+///
+/// A protected pattern is expanded for every form of every candidate it is
+/// matched against (#185). The answer depends on the pattern, on `HOME`, and
+/// for `~user` on the password database, which does not change under a
+/// running process; so `HOME` is part of the key and a process that is handed
+/// two `HOME`s gets each one's answer. An expansion that raises is not kept:
+/// it raises again, as Python's does.
+fn homed(pattern: &str, host: &Host) -> Result<String, Raised> {
+    let key = (pattern.to_owned(), host.home_var.clone());
+    if let Some(done) = HOMED.with(|cell| cell.borrow().get(&key).cloned()) {
+        return Ok(done);
+    }
+    let done = pyos::expanduser(pattern, host)?;
+    HOMED.with(|cell| {
+        let mut kept = cell.borrow_mut();
+        // Bounded like the compiled patterns: a config holds a few dozen,
+        // and only a process handed patterns without end reaches this.
+        if kept.len() >= HOMED_KEPT {
+            kept.clear();
+        }
+        kept.insert(key, done.clone());
+    });
+    Ok(done)
+}
+
+/// How many expansions [`homed`] keeps before it starts again.
+const HOMED_KEPT: usize = 1024;
 
 fn pattern_text(pattern: &Value) -> String {
     match pattern {
@@ -118,6 +154,65 @@ pub fn is_protected(
         }
     }
     Ok(None)
+}
+
+/// [`is_protected`] for one call: the working directory, both lists and the
+/// host are the call's, and each candidate is judged once.
+///
+/// A command is read in several views (as written, with its assignments
+/// expanded, with its substitutions flattened, …) and most views repeat most
+/// statements, so the same candidate reaches [`is_protected`] several times in
+/// one call, and each time pays its filesystem reads and its pattern matches
+/// again (#185). Within one call the answer is the same every time, unless a
+/// file changes in the call's own milliseconds, a race any two reads already
+/// have. A `Judge` lives as long as the check's reading of one call and is
+/// dropped with it, so nothing is kept across calls, or across two calls made
+/// in one process. An answer that raises is not kept.
+pub struct Judge<'a> {
+    cwd: &'a str,
+    protected: &'a [Value],
+    allowed: &'a [Value],
+    host: &'a Host,
+    seen: HashMap<(String, bool), Option<Protection>>,
+}
+
+impl<'a> Judge<'a> {
+    #[must_use]
+    pub fn new(cwd: &'a str, protected: &'a [Value], allowed: &'a [Value], host: &'a Host) -> Self {
+        Judge {
+            cwd,
+            protected,
+            allowed,
+            host,
+            seen: HashMap::new(),
+        }
+    }
+
+    /// [`is_protected`] with this call's directory, lists and host.
+    ///
+    /// # Errors
+    ///
+    /// Where [`is_protected`] raises.
+    pub fn is_protected(
+        &mut self,
+        candidate: &str,
+        expand_globs: bool,
+    ) -> Result<Option<Protection>, Raised> {
+        let key = (candidate.to_owned(), expand_globs);
+        if let Some(found) = self.seen.get(&key) {
+            return Ok(found.clone());
+        }
+        let found = is_protected(
+            candidate,
+            self.cwd,
+            self.protected,
+            self.allowed,
+            expand_globs,
+            self.host,
+        )?;
+        self.seen.insert(key, found.clone());
+        Ok(found)
+    }
 }
 
 #[cfg(test)]

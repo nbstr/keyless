@@ -12,7 +12,7 @@ use super::message::{deny_text, provenance, statement_sentence};
 use crate::hook::call::Call;
 use crate::hook::config::Config;
 use crate::hook::pyos::{self, Host, Raised};
-use crate::hook::secretpaths::{is_protected, resolve};
+use crate::hook::secretpaths::{Judge, resolve};
 use crate::hook::shell::{
     EXPAND_LIMIT, Lists, REMOTE_FS, delegated_heads, expand_local_assignments,
     file_operands_spanned, flatten_substitutions, head_of, is_unmistakable_regex, keeps_glob,
@@ -65,12 +65,15 @@ pub fn bash_deny(call: &Call, cfg: &Config, host: &Host) -> Result<Option<Opinio
             .into_iter()
             .map(|text| ("the code handed to a shell (`-c` or `eval`)", text)),
     );
+    // One judge for every view: they repeat each other's statements, and a
+    // candidate's answer does not change between them.
+    let mut judge = Judge::new(&call.cwd, &cfg.protected, &cfg.allowed, host);
     let mut seen: HashSet<&str> = HashSet::new();
     for (label, text) in &views {
         if !seen.insert(text.as_str()) {
             continue;
         }
-        if let Some(hit) = scan_statements(text, call, cfg, label, host)? {
+        if let Some(hit) = scan_statements(text, call, cfg, label, &mut judge, host)? {
             return Ok(Some(hit));
         }
     }
@@ -83,6 +86,7 @@ fn scan_statements(
     call: &Call,
     cfg: &Config,
     view: &str,
+    judge: &mut Judge<'_>,
     host: &Host,
 ) -> Result<Option<Opinion>, Raised> {
     let non_readers = strings(&cfg.non_readers);
@@ -132,14 +136,8 @@ fn scan_statements(
                 .and_then(|end| body.get(tok_start..*end))
                 .unwrap_or("");
             let globbed = keeps_glob(word, &[own_head.as_str(), head.as_str()]);
-            let Some(protection) = is_protected(
-                &cand,
-                &call.cwd,
-                &cfg.protected,
-                &cfg.allowed,
-                !remote_fs && !from_pattern && globbed,
-                host,
-            )?
+            let Some(protection) =
+                judge.is_protected(&cand, !remote_fs && !from_pattern && globbed)?
             else {
                 continue;
             };
