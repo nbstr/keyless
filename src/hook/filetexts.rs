@@ -1,5 +1,6 @@
 //! The script files a Bash call runs, read for the checks that judge a call's
-//! own statements: KL-FILE and KL-ENV.
+//! own statements: KL-FILE and KL-ENV through [`printed_scripts`], KL-SWITCH
+//! through [`run_scripts`].
 //!
 //! The vault scan already follows a call into its scripts, and its reading
 //! says which files it read. That list decides whether there is anything here
@@ -10,8 +11,9 @@
 //! the statements whose output reaches the transcript, and only the scripts
 //! those statements run ([`crate::hook::printed`]). A credential file is itself
 //! read as a script by `source .env`. Its text is never returned: a refusal
-//! quotes the statement it refuses. This is `hooks/keyless_hooks/filetexts.py`'s
-//! `printed_scripts` and `bind_names`.
+//! quotes the statement it refuses. [`run_scripts`] reads every statement
+//! instead, for an act that needs no output. This is
+//! `hooks/keyless_hooks/filetexts.py`.
 //!
 //! debt: [`DEPTH`] files deep, the vault scan's bound, and what `scriptpaths`
 //!       leaves unread is unread here. A `make` target or an npm script is
@@ -34,14 +36,15 @@ use super::call::Call;
 use super::config::Config;
 use super::cwdwalk::Dirs;
 use super::cwdwalk::Walk;
+use super::cwdwalk::starts;
 use super::localtexts::Text;
 use super::printed::printed_texts;
 use super::pyos::{Host, Raised};
 use super::scriptpaths::{MAX_SCRIPT_BYTES, read};
 use super::scripts::{Reading, scripts_in};
 use super::secretpaths::is_protected;
-use super::shell::expansion;
 use super::shell::text::sub;
+use super::shell::{Names, command_texts_in, expansion};
 use super::vaultscan::{Use, innermost_child, kept_scan, keyless_run_tail};
 
 /// How many files deep a call is followed.
@@ -215,6 +218,123 @@ fn call_texts(cmd: &str, start: &str, host: &Host) -> Result<Vec<(String, Dirs)>
                     }
                 }
                 out.push((view, text.cwds.clone()));
+            }
+        }
+    }
+    Ok(out)
+}
+
+/// `run_scripts`: each script the call runs, whatever becomes of its output.
+/// `needle` is the caller's test of a script's text; `how` is how the caller
+/// shares the call's scan ([`kept_scan`]).
+///
+/// # Errors
+///
+/// Where reading a script or walking its directories raises.
+pub fn run_scripts(
+    call: &Call,
+    cfg: &Config,
+    interpreters: &dyn Names,
+    needle: &dyn Fn(&str) -> bool,
+    start: &str,
+    how: Use,
+    host: &Host,
+) -> Result<Vec<Script>, Raised> {
+    let cmd = call.command.as_str();
+    let mut wanted = holding(call, cfg, needle, how)?;
+    let manifest = MANIFEST_HEADS.iter().any(|h| cmd.contains(h))
+        && MANIFEST.as_ref().is_some_and(|r| r.is_match(cmd));
+    if wanted.is_empty() && !manifest {
+        return Ok(Vec::new());
+    }
+    let mut reading = Reading {
+        call: cmd.to_owned(),
+        ..Reading::default()
+    };
+    let mut walk_places = |t: &str, d: &Dirs| starts(t, d, host);
+    let mut out = Vec::new();
+    let mut level: Vec<(String, Dirs, Option<String>)> =
+        run_call_texts(cmd, interpreters, start, host)?
+            .into_iter()
+            .map(|(text, cwds)| (text, cwds, None))
+            .collect();
+    for _ in 0..DEPTH {
+        let mut nested = Vec::new();
+        for (text, cwds, origin) in &level {
+            let found = scripts_in(
+                text,
+                cwds,
+                &mut reading,
+                origin.is_none(),
+                origin.as_deref(),
+                host,
+            )?;
+            for f in found {
+                if !f.origin.is_empty()
+                    && is_protected(&f.origin, &f.cwd, &cfg.protected, &cfg.allowed, true, host)?
+                        .is_some()
+                {
+                    continue;
+                }
+                wanted.remove(&f.origin);
+                let script = Script {
+                    cwd: if f.cwd.is_empty() {
+                        start.to_owned()
+                    } else {
+                        f.cwd
+                    },
+                    path: f.origin,
+                    text: f.text,
+                };
+                let inner = command_texts_in(
+                    &script.text,
+                    interpreters,
+                    vec![script.cwd.clone()],
+                    &mut walk_places,
+                )?;
+                for (text, ran) in inner {
+                    nested.push((text, ran, Some(script.path.clone())));
+                }
+                out.push(script);
+            }
+        }
+        level = nested;
+        if wanted.is_empty() && !manifest {
+            break;
+        }
+    }
+    Ok(out)
+}
+
+/// `_call_texts` for [`run_scripts`]: every command line of the call, and the
+/// child of each `keyless run`, sealed or not, each with the directories it
+/// runs in.
+fn run_call_texts(
+    cmd: &str,
+    interpreters: &dyn Names,
+    start: &str,
+    host: &Host,
+) -> Result<Vec<(String, Dirs)>, Raised> {
+    let mut out: Vec<(String, Dirs)> = Vec::new();
+    let mut known: HashSet<(String, Dirs)> = HashSet::new();
+    let mut pending: Vec<(String, Dirs)> = vec![(cmd.to_owned(), vec![start.to_owned()])];
+    let mut walk_places = |t: &str, d: &Dirs| starts(t, d, host);
+    while let Some((top, place)) = pending.pop() {
+        for (text, cwds) in command_texts_in(&top, interpreters, place, &mut walk_places)? {
+            let expanded = expansion(&text);
+            for view in [Some(text), expanded].into_iter().flatten() {
+                if !known.insert((view.clone(), cwds.clone())) {
+                    continue;
+                }
+                let walk = Walk::new(&view, &cwds, host)?;
+                for (&(a, b), ran) in walk.spans.iter().zip(&walk.cwds) {
+                    let (tail, seals) = keyless_run_tail(sub(&view, a, b));
+                    let (child, _sealed) = innermost_child(tail, seals);
+                    if !child.is_empty() {
+                        pending.push((child, ran.clone()));
+                    }
+                }
+                out.push((view, cwds.clone()));
             }
         }
     }
