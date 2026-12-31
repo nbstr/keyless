@@ -65,6 +65,7 @@ TABLE = (
     ("shellview", "wrapper_command_strings", "wrapper_command_strings"),
     ("shellview", "rest_after_head", "rest_after_head"),
     ("shellview", "expand_local_assignments", "expand_local_assignments"),
+    ("shellview", "expansion", "expansion"),
     ("shellglob", "runs_local_shell_code", "runs_local_shell_code"),
     ("shellglob", "shell_globs", "shell_globs"),
     ("shellglob", "keeps_glob", "keeps_glob"),

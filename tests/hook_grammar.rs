@@ -77,6 +77,7 @@ const FUNCTIONS: &[&str] = &[
     "wrapper_command_strings",
     "rest_after_head",
     "expand_local_assignments",
+    "expansion",
     "runs_local_shell_code",
     "shell_globs",
     "keeps_glob",

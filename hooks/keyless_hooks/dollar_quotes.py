@@ -3,11 +3,14 @@
 `bash -c $'op read x'` runs what `bash -c 'op read x'` runs, and `$'a\\nb'` holds
 the newline that makes two commands of it. A reader that knows only the plain
 quotes takes the word for text that no shell opens.
+
+`shell_value` is the whole word as the shell passes it, quoted pieces joined:
+`'op '"read x"` is the one argument `op read x`.
 """
 
 import re
 
-__all__ = ["quoted_text"]
+__all__ = ["quoted_text", "shell_value"]
 
 _NAMED = {"n": "\n", "t": "\t", "r": "\r", "a": "\a", "b": "\b", "e": "\x1b", "E": "\x1b",
           "f": "\f", "v": "\v"}
@@ -39,3 +42,54 @@ def quoted_text(word):
         if word[1] == '"':
             return word[2:-1]
     return None
+
+
+_ANSI_C = re.compile(r"\$'(?:[^'\\]|\\.)*'\Z", re.S)
+
+
+def shell_value(tok):
+    """The string the shell passes for one word, or None when it cannot be
+    decoded here. Quoting is removed as the shell removes it; a parameter or a
+    substitution is left as written, which a program analysis reads as a value
+    it cannot know. A word that is one `$'…'` string is decoded, and `$"…"` is a
+    double-quoted one; `$'…'` beside other text returns None."""
+    if _ANSI_C.match(tok):
+        return quoted_text(tok)
+    if tok.startswith('$"'):
+        tok = tok[1:]
+    out = []
+    i = 0
+    n = len(tok)
+    while i < n:
+        c = tok[i]
+        if c == "$" and i + 1 < n and tok[i + 1] in ("'", '"'):
+            return None
+        if c == "'":
+            j = tok.find("'", i + 1)
+            if j < 0:
+                return None
+            out.append(tok[i + 1:j])
+            i = j + 1
+        elif c == '"':
+            i += 1
+            while i < n and tok[i] != '"':
+                if tok[i] == "\\" and i + 1 < n and tok[i + 1] in '\\"$`\n':
+                    if tok[i + 1] != "\n":
+                        out.append(tok[i + 1])
+                    i += 2
+                    continue
+                out.append(tok[i])
+                i += 1
+            if i >= n:
+                return None
+            i += 1
+        elif c == "\\":
+            if i + 1 >= n:
+                return None
+            if tok[i + 1] != "\n":
+                out.append(tok[i + 1])
+            i += 2
+        else:
+            out.append(c)
+            i += 1
+    return "".join(out)

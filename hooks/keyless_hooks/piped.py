@@ -32,7 +32,7 @@ from .shellview import (head_of, heredocs, rest_after_head,
                         statements_before, statement_spans, statements,
                         stripped, substitution_spans, unquote, words)
 
-__all__ = ["piped_programs"]
+__all__ = ["piped_programs", "piped_programs_at"]
 
 LITERAL = "literal"
 UNDECIDABLE = "undecidable"
@@ -48,9 +48,15 @@ def piped_programs(text):
     `payload` the producer statement as written. `sealed` is True when the
     shell is the child of a sealed `keyless run`.
     """
+    return [found[1:] for found in piped_programs_at(text)]
+
+
+def piped_programs_at(text):
+    """[(offset, kind, payload, sealed)] — `piped_programs`, each with the offset
+    in `text` of the shell that runs it, which is where it runs."""
     if not text:
         return []
-    out = [(LITERAL, program, False) for program in _substituted_programs(text)]
+    out = [(at, LITERAL, program, False) for at, program in _substituted_programs(text)]
     if "|" not in text:
         return out
     view = stripped(text)
@@ -73,10 +79,11 @@ def piped_programs(text):
         if head == "cat" and _has_operand(producer):
             continue
         programs = _literal_programs(producer, head)
+        at = spans[idx][0]
         if programs is None:
-            out.append((UNDECIDABLE, producer.strip(), sealed))
+            out.append((at, UNDECIDABLE, producer.strip(), sealed))
         else:
-            out.extend((LITERAL, program, sealed) for program in programs)
+            out.extend((at, LITERAL, program, sealed) for program in programs)
     return out
 
 
@@ -86,7 +93,8 @@ _RUNS_ITS_ARGUMENT = frozenset(["eval", "source", "."]) | SHELLS
 
 
 def _substituted_programs(text):
-    """The programs a literal printer hands a shell through a substitution:
+    """[(offset, program)] — the programs a literal printer hands a shell through
+    a substitution, each with the offset of the substitution:
     `$(echo '<cmd>')` as a command, `eval "$(echo …)"`, `bash -c "$(printf …)"`,
     and `sh <(echo …)`, `bash < <(echo …)`, `source <(echo …)`.
 
@@ -98,7 +106,8 @@ def _substituted_programs(text):
     out = []
     for a, b, backquoted in substitution_spans(view):
         if _runs_output(view, a - (1 if backquoted else 2), command_word=True):
-            out.extend(_literal_programs(text[a:b].strip(), head_of(text[a:b].strip())) or [])
+            out.extend((a, program) for program in
+                       _literal_programs(text[a:b].strip(), head_of(text[a:b].strip())) or [])
     for m in re.finditer(r"<\(", view):
         depth, j = 1, m.end()
         while j < len(view) and depth:
@@ -106,7 +115,8 @@ def _substituted_programs(text):
             j += 1
         body = text[m.end():j - 1 if depth == 0 else len(view)].strip()
         if _runs_output(view, m.start(), command_word=False):
-            out.extend(_literal_programs(body, head_of(body)) or [])
+            out.extend((m.start(), program)
+                       for program in _literal_programs(body, head_of(body)) or [])
     return out
 
 

@@ -287,8 +287,8 @@ def matrix(text):
         "flatten_substitutions", "substitution_spans", "first_positional",
         "delegated_head", "delegated_heads", "head_readings", "option_values",
         "wrapper_command_strings", "rest_after_head", "expand_local_assignments",
-        "shell_globs", "local_shell_payloads", "executed_view", "literal_bindings",
-        "received")]
+        "expansion", "shell_globs", "local_shell_payloads", "executed_view",
+        "literal_bindings", "received")]
     calls += [
         ("separator_positions", [view]),
         ("assignment_split", [text, False]),
