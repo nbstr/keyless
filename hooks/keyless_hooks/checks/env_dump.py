@@ -25,8 +25,8 @@ from ..cwdwalk import start_of
 from ..executed import command_texts
 from ..filetexts import printed_scripts
 from ..printed import printed_texts
-from ..shellview import (head_or_wrapper, option_values, statement_spans,
-                         statements, words)
+from ..shellview import (delegated_spans, head_or_wrapper, option_values,
+                         statement_spans, statements, words)
 
 CHECK = "KL-ENV"
 CHECK_VAR = "KL-ENVVAR"
@@ -179,7 +179,8 @@ def run(payload, cfg):
     if nested:
         return nested
 
-    for start, end in statement_spans(cmd):
+    spans = statement_spans(cmd)
+    for idx, (start, end) in enumerate(spans):
         stmt = cmd[start:end]
         verb, bare, redirect = _classify(stmt)
         if verb is None:
@@ -190,15 +191,29 @@ def run(payload, cfg):
         if redirect:
             return ("deny", _capture_message(verb, stmt),
                     {"verb": verb, "shape": "redirect"})
+        if _delegated(cmd, spans, idx):
+            # `find . -exec env \;`: the mask spliced after `env` would land
+            # inside `find`'s own expression, ahead of its `\;`.
+            return ("deny", _nested_message(verb, None),
+                    {"verb": verb, "shape": "delegated"})
         rewritten = cmd[:start] + stmt.rstrip() + " | " + _MASK + cmd[end:]
         return ("rewrite", _rewrite_message(verb, rewritten),
                 {"command": rewritten})
     return None
 
 
+def _delegated(cmd, spans, idx):
+    """Is statement `idx` a command another program of the call runs, the one
+    after a `find -exec`, rather than a statement of the shell's own?"""
+    start, end = spans[idx]
+    return any(a < start and end <= b and (start, end) in delegated_spans(cmd, a, b)
+               for a, b in spans[:idx])
+
+
 # What a text holding a dump must contain. It only ever skips work.
 _DUMP_NEEDLE = re.compile(r"\b(?:env|printenv|export|set|declare|typeset|environ|"
                           r"ENV|getenv)\b")
+_QUOTES = re.compile(r"[\"']")
 
 
 def _nested_dump(payload, cfg):
@@ -211,8 +226,10 @@ def _nested_dump(payload, cfg):
     grep X)" ]` and `X="$(env | …)"` show nothing.
     """
     if not (_DUMP_NEEDLE.search(payload.command)
+            or _DUMP_NEEDLE.search(_QUOTES.sub("", payload.command))
             or "$'" in payload.command and "\\" in payload.command):
-        # `$'\x65nv'` spells the word in escapes, so nothing here can skip it.
+        # `$'\x65nv'` spells the word in escapes, so nothing here can skip it,
+        # and `'e''nv'` spells it in quoted pieces the shell joins.
         texts = []
     else:
         texts = [(None, t) for t in

@@ -326,7 +326,9 @@ GENUINE_SEPARATOR_TRUE_POSITIVES = [
 # defect in one word.
 SPLIT_CONTROL = [
     ('find . -maxdepth 2 \\( -name ".netrc" -o -name ".pgpass" \\)', 1, "find"),
-    ('find . -name "*.log" -exec rm {} \\; -o -name ".netrc" -print', 1, "find"),
+    # Two: the command `-exec` runs is a statement of its own, `rm {}`, and the
+    # cut lands at the operand, never at the escaped `;` after it.
+    ('find . -name "*.log" -exec rm {} \\; -o -name ".netrc" -print', 2, "find"),
     ("ls -la \\\n  .netrc", 1, "ls"),
     # ...and the control on the control: a real separator still yields two.
     ("cat foo && cat .env", 2, "cat"),
