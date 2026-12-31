@@ -1227,7 +1227,8 @@ mod tests {
         std::fs::write(
             setup.settings(),
             format!(
-                r#"{{"hooks":{{"PreToolUse":[{{"hooks":[{{"type":"command","command":"python3 {}"}}]}}]}}}}"#,
+                // The form setup registers, so the one problem is the script.
+                r#"{{"hooks":{{"PreToolUse":[{{"hooks":[{{"type":"command","command":"python3 {} --registered-timeout 60","timeout":60}}]}}]}}}}"#,
                 script.display()
             ),
         )

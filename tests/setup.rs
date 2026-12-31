@@ -733,9 +733,11 @@ fn a_guard_registered_by_hand_survives_setup_and_uninstall() {
 
     let (_code, removed) = machine.uninstall();
     let after = machine.settings_json();
+    // Still registered, and moved to the limit setup registers, as every
+    // entry that runs the pack is.
     assert_eq!(
         after["hooks"]["PreToolUse"][0]["hooks"][0]["command"],
-        serde_json::json!(theirs),
+        serde_json::json!(format!("{theirs} --registered-timeout 60")),
         "uninstall deleted a registration setup never created\n{removed}"
     );
     // THE CONTROL. Without it this passes on an uninstall that has quietly

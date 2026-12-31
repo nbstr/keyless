@@ -78,17 +78,17 @@ def measure():
         "baseline (python3 -c pass)": ([sys.executable, "-c", "pass"], b""),
         # The SECOND baseline, and the one the assertions read. See `run`.
         "baseline + json + re": ([sys.executable, "-c", "import json, re"], b""),
-        "floor: unmatched Bash": ([sys.executable, HOOK],
+        "floor: unmatched Bash": ([sys.executable, HOOK] + harness.REGISTERED,
                                   json.dumps(bash("git status --short", cwd=root)).encode()),
-        "floor: unmatched Write": ([sys.executable, HOOK], json.dumps({
+        "floor: unmatched Write": ([sys.executable, HOOK] + harness.REGISTERED, json.dumps({
             "hook_event_name": "PreToolUse", "tool_name": "Write",
             "tool_input": {"file_path": "/tmp/a.ts", "content": "export const x = 1;\n" * 200},
             "cwd": root}).encode()),
-        "worked: Bash deny": ([sys.executable, HOOK],
+        "worked: Bash deny": ([sys.executable, HOOK] + harness.REGISTERED,
                               json.dumps(bash("cat .env", cwd=root)).encode()),
-        "worked: Read rewrite": ([sys.executable, HOOK],
+        "worked: Read rewrite": ([sys.executable, HOOK] + harness.REGISTERED,
                                  json.dumps(read(os.path.join(root, ".env"))).encode()),
-        "worked: 100KB Write scan": ([sys.executable, HOOK], json.dumps({
+        "worked: 100KB Write scan": ([sys.executable, HOOK] + harness.REGISTERED, json.dumps({
             "hook_event_name": "PreToolUse", "tool_name": "Write",
             "tool_input": {"file_path": "/tmp/big.md",
                            "content": ("lorem ipsum dolor sit amet " * 3800)},

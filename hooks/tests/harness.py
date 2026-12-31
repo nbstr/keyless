@@ -20,6 +20,22 @@ import tempfile
 HOOK = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))),
                     "keyless_hook.py")
 
+def _registered_timeout():
+    """The limit `keyless setup` registers, read off the fragment it installs.
+
+    Every spawn of the engine passes it, as the registered command does, so the
+    battery runs with the production deadline (48 s) and not the 8 s an entry
+    without the flag gets. That deadline is beyond `drive`'s own 30 s timeout,
+    so on a loaded host a slow case stays a slow case and is never answered by
+    the deadline instead of by its check. `test_deadline` is where the deadline
+    itself is driven."""
+    with open(os.path.join(os.path.dirname(HOOK), "settings-fragment.json")) as fh:
+        handler = json.load(fh)["hooks"]["PreToolUse"][0]["hooks"][0]
+    return str(handler["timeout"])
+
+
+REGISTERED = ["--registered-timeout", _registered_timeout()]
+
 # Decoys. Each is shaped like the real credential its name claims, at the real
 # LENGTH, invented for this file, and matching nothing that exists.
 #
@@ -112,7 +128,7 @@ def drive(payload, env=None, raw_stdin=None, state=None):
     data = raw_stdin if raw_stdin is not None else json.dumps(payload)
     if isinstance(data, str):
         data = data.encode("utf-8", "surrogatepass")
-    proc = subprocess.run([sys.executable, HOOK], input=data, env=e,
+    proc = subprocess.run([sys.executable, HOOK] + REGISTERED, input=data, env=e,
                           stdout=subprocess.PIPE, stderr=subprocess.PIPE, timeout=30)
     out = proc.stdout.decode("utf-8", "replace")
     err = proc.stderr.decode("utf-8", "replace")
@@ -137,7 +153,9 @@ class HookCpu(object):
         return False
 
 
-# What the hook's 10-second timeout leaves room for.
+# The deadline an entry registered before `--registered-timeout` existed
+# refuses at (`keyless_hooks/deadline.py`): what a call must fit to be judged
+# on every install, the old ones included.
 CPU_CEILING_S = 8.0
 
 

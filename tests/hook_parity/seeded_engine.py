@@ -84,7 +84,9 @@ def main():
     env.pop("KEYLESS_PARITY_SEED", None)
     stdin = sys.stdin.buffer.read()
     log_before, views_before = _log(), _views()
-    proc = subprocess.run([sys.executable, HOOK], input=stdin, env=env,
+    # The arguments the harness passed, `--registered-timeout` among them, go
+    # through to the engine as a registered command's would.
+    proc = subprocess.run([sys.executable, HOOK] + sys.argv[1:], input=stdin, env=env,
                           stdout=subprocess.PIPE, stderr=subprocess.PIPE)
     out = proc.stdout
     code = proc.returncode
