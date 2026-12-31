@@ -4,7 +4,7 @@
 //! while its command does either.
 
 use super::{redirect_ops, unquote, words};
-use crate::hook::shell::statement::arithmetic_end;
+use crate::hook::shell::arithmetic::arithmetic_end;
 use crate::hook::shell::stripped;
 use crate::hook::shell::text::{from, py_space, sub};
 

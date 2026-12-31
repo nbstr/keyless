@@ -9,7 +9,7 @@
 
 use std::collections::{BTreeMap, HashSet};
 
-use keyless::hook::shell::{self, Binding, Heredoc, Lists, Names};
+use keyless::hook::shell::{self, Binding, Heredoc, Lists, Names, Reading};
 use serde_json::{Value, json};
 
 use super::units::{byte_of, char_of, py_view};
@@ -121,6 +121,8 @@ fn docs_of(v: &Value, of: Option<&str>) -> Result<Vec<Heredoc>, String> {
                 opener: s("opener"),
                 body: s("body"),
                 spans,
+                start: None,
+                nested: false,
             })
         })
         .collect()
@@ -154,6 +156,23 @@ fn head_out(of: &str, head: Option<&shell::Head>) -> Answer {
         None => Ok(json!(["", -1])),
         Some(h) => Ok(json!([h.name, offset_out(of, Some(h.end))?])),
     }
+}
+
+/// A head walk's reading, in `grammar_trace.encode`'s shape.
+fn reading_out(of: &str, r: &Reading) -> Answer {
+    let (name, start, end) = match &r.head {
+        None => (String::new(), json!(-1), json!(-1)),
+        Some(w) => (
+            w.name.clone(),
+            offset_out(of, Some(w.start))?,
+            offset_out(of, Some(w.end))?,
+        ),
+    };
+    Ok(json!({"reading": {
+        "name": name, "start": start, "end": end,
+        "last_wrapper": head_out(of, r.last_wrapper.as_ref())?,
+        "wrapped_at": offset_out(of, r.wrapped_at)?,
+    }}))
 }
 
 fn heredocs_out(cmd: &str, docs: &[Heredoc]) -> Answer {
@@ -295,11 +314,30 @@ pub fn call(fn_name: &str, text: Option<&str>, rest: &[Value], defaults: &Defaul
             Some((word, b)) => json!([word, offset_out(t, Some(b))?]),
         },
         "delegated_head" => json!(shell::delegated_head(t)),
+        "delegated_heads" => json!(shell::delegated_heads(t)),
+        "head_readings" => Value::from(
+            shell::head_readings(t)
+                .iter()
+                .map(|r| reading_out(t, r))
+                .collect::<Result<Vec<_>, String>>()?,
+        ),
+        "option_values" => {
+            let offsets = shell::option_values(t)
+                .into_iter()
+                .map(|b| offset_out(t, Some(b)))
+                .collect::<Result<Vec<_>, String>>()?;
+            json!({ "set": offsets })
+        }
+        "wrapper_command_strings" => json!(shell::wrapper_command_strings(t)),
         "rest_after_head" => json!(shell::rest_after_head(t)),
         "expand_local_assignments" => json!(shell::expand_local_assignments(
             t,
             a.usize_at(0, shell::EXPAND_LIMIT)?
         )),
+        "expansion" => match shell::expansion(t) {
+            None => Value::Null,
+            Some(text) => json!(text),
+        },
         "runs_local_shell_code" => json!(shell::runs_local_shell_code(t, &a.strings(0)?)),
         "shell_globs" => json!(shell::shell_globs(t)),
         "keeps_glob" => json!(shell::keeps_glob(t, &a.strings(0)?)),

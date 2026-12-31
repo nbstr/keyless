@@ -3,7 +3,8 @@
 //! run, and which variables a command binds to a literal.
 //!
 //! This is the Python pack's `shellview`, `shellglob`, `languages`, `executed`,
-//! `bindings` and `pattern_token`, ported function for function and held to them
+//! `bindings`, `pattern_token`, `process_calls`, `call_arguments` and
+//! `programs.source`/`programs.shellword`, ported function for function and held to them
 //! call for call by `tests/hook_grammar.rs` on every input the battery and the
 //! generated corpora feed them (`hooks/tests/export_grammar.py`). It is
 //! infrastructure, not a check: nothing here decides a verdict.
@@ -48,44 +49,79 @@
 //! lookarounds and the one backreference the Python modules use are each
 //! rewritten in [`lookarounds`] as a match plus an explicit test, beside the
 //! reasoning that makes the rewrite exact. `tests/hook_grammar.rs` runs each
-//! rewrite against Python's own `re` on every input the corpora give it.
+//! rewrite against Python's own `re` on every input the corpora give it. The
+//! process-call patterns carry lookarounds of their own, rewritten the same way
+//! beside them in `process_patterns` and `program_tokens`, and held to Python
+//! through every `command_texts` call the corpora make.
 
+pub mod argv_exec;
+mod argv_patterns;
+pub mod arithmetic;
 pub mod assignment;
 pub mod bindings;
+mod call_arguments;
+mod call_piece;
+mod call_text;
 pub mod delegation;
+pub mod dollar_quotes;
 pub mod executed;
+pub mod expansion;
 pub mod glob;
 pub mod head;
+mod head_options;
+pub mod head_walk;
 pub mod heredoc;
+mod heredoc_context;
+pub mod heredoc_lex;
+mod heredoc_word;
 pub mod languages;
 pub mod lookarounds;
 pub mod operands;
 pub mod pattern_token;
 pub mod patterns;
 pub mod payloads;
+mod process_call_sites;
+pub mod process_calls;
+pub mod process_commands;
+mod process_patterns;
+mod program_options;
+pub mod program_source;
+mod program_tokens;
 pub mod quoting;
+pub mod shellword;
 pub mod statement;
 pub mod substitution;
 pub mod text;
+mod wrapper_table;
+pub mod wrappers;
 
+pub use arithmetic::arithmetic_end;
 pub use assignment::assignment_split;
 pub use bindings::{Binding, literal_bindings, only_reads_elsewhere, resolve};
-pub use delegation::{delegated_head, script_command};
-pub use executed::{command_texts, executed_view, executed_view_with, fed_bodies};
+pub use delegation::{delegated_head, delegated_heads};
+pub use executed::{command_texts, executed_view, executed_view_with, fed_bodies, work_bound};
+pub use expansion::{EXPAND_LIMIT, MAX_GROWTH, expand_local_assignments, expansion};
 pub use glob::{
     LOCAL_SHELLS, REMOTE_FS, SELF_GLOBBING, keeps_glob, local_shell_payloads,
     runs_local_shell_code, shell_globs,
 };
-pub use head::{Head, Walk, head_of, head_or_wrapper, is_wrapper, rest_after_head, walk_head};
+pub use head::{
+    CommandString, Head, HeadWalk, Reading, Walk, Word, head_of, head_or_wrapper, head_readings,
+    head_walk, is_wrapper, option_values, rest_after_head, walk_head, wrapper_command_strings,
+};
 pub use heredoc::{Heredoc, heredocs, strip_heredocs, stripped};
 pub use languages::{BACKTICK_RUNS_SHELL, FOREIGN, is_foreign, runs_inline_code};
 pub use operands::{
     candidate_operands, file_operands, file_operands_spanned, first_positional, positional_span,
 };
 pub use pattern_token::{Lists, is_unmistakable_regex, pattern_token_start, received};
-pub use payloads::{EXPAND_LIMIT, expand_local_assignments, interpreter_payloads};
+pub use payloads::interpreter_payloads;
+pub use process_calls::{may_start_a_process, shell_commands};
+pub use process_commands::process_commands;
+pub use program_source::{Language, Source, source_of};
 pub use quoting::{is_wholly_quoted, raw_words, strip_quoted, tokens, unquote, words};
-pub use statement::{arithmetic_end, separator_positions, statement_spans, statements};
+pub use shellword::{produced_program, shell_value};
+pub use statement::{separator_positions, statement_spans, statements, statements_before};
 pub use substitution::{flatten_substitutions, substitution_payloads, substitution_spans};
 
 use std::collections::{BTreeSet, HashSet};

@@ -12,6 +12,7 @@ use super::head::head_of;
 use super::heredoc::{Heredoc, heredocs};
 use super::languages::{BACKTICK_RUNS_SHELL, is_foreign};
 use super::payloads::interpreter_payloads;
+use super::process_commands::process_commands;
 use super::statement::statements;
 use super::substitution::substitution_spans;
 use super::text::{Chars, py_strip, sub};
@@ -67,6 +68,21 @@ pub fn executed_view_with(cmd: &str, docs: &[Heredoc]) -> String {
                 }
             }
             i += 2;
+            continue;
+        }
+        if t.is(i, '$') && !in_double && t.is(i + 1, '\'') {
+            // ANSI-C quoting, where a backslash escapes: `$'\''` is one quote
+            // character, so the string closes at the NEXT unescaped `'`.
+            let mut close = i + 2;
+            while close < n && !t.is(close, '\'') {
+                close += if t.is(close, '\\') { 2 } else { 1 };
+            }
+            for k in i..(close + 1).min(n) {
+                if let Some(b) = blank.get_mut(k) {
+                    *b = true;
+                }
+            }
+            i = close + 1;
             continue;
         }
         if t.is(i, '"') {
@@ -125,39 +141,65 @@ pub fn fed_bodies(docs: &[Heredoc], interpreters: &dyn Names) -> Vec<String> {
     out
 }
 
+/// True when a here-document inside a quoted string sits whole in a payload:
+/// the payload is a text of its own, and there the opener's real head decides
+/// what the body is. On the enclosing line the head is the shell the string was
+/// handed to, `bash -c 'cat <<EOF …'`, which reads data as commands.
+fn read_as_payload(doc: &Heredoc, text: &str, payloads: &[String]) -> bool {
+    let (Some(start), Some(&(_, end))) = (doc.start, doc.spans.last()) else {
+        return false;
+    };
+    // Only a doc inside a quoted string can sit inside a payload, which is the
+    // inside of one; the test spares the search for every other doc.
+    if !doc.nested {
+        return false;
+    }
+    let source = sub(text, start, end);
+    payloads.iter().any(|payload| payload.contains(source))
+}
+
 /// How many levels of nesting [`command_texts`] follows.
 ///
-/// debt: `command_texts` follows at most `TEXT_DEPTH` levels of nesting and
-///       returns at most `TEXT_LIMIT` texts, so a verb nested four interpreters
-///       or substitutions deep, or buried past sixty-four other payloads, is
-///       read as its outer layers only. The deepest real spelling in the
-///       checks' adversarial corpus is three levels.
+/// debt: `command_texts` follows at most `TEXT_DEPTH` levels of nesting, so a
+///       verb nested four interpreters or substitutions deep is read as its
+///       outer layers only. The deepest real spelling in the checks'
+///       adversarial corpus is three levels.
 ///       Upgrade trigger: an adversarial case or a replayed session reaches a
-///       verb at depth four, or a decision logs a call whose text count hit
-///       the limit.
+///       verb at depth four.
 pub const TEXT_DEPTH: usize = 3;
 
-/// How many texts [`command_texts`] returns at most.
-pub const TEXT_LIMIT: usize = 64;
+const WORK_FLOOR: usize = 1 << 18;
+
+/// How many characters of command text one call may unfold into before the
+/// scan stops. Never a count of texts: seventy harmless `sh -c` strings used
+/// one up and hid the string after them. It grows with the input, so no
+/// ordinary call comes near it, and a check REFUSES a call that passes it.
+pub fn work_bound(text: &str) -> usize {
+    WORK_FLOOR + 8 * text.chars().count()
+}
 
 /// Every text the shell will RUN as a command line, starting from `cmd`.
 ///
-/// Three extractors, applied to each other's output until nothing new
+/// Four extractors, applied to each other's output until nothing new
 /// appears: a substitution the shell executes, a string handed to an
-/// interpreter, and a here-document body fed to one. Once each was not enough:
+/// interpreter, a here-document body fed to one, and a command a program in
+/// another language hands to a process API. Once each was not enough:
 /// in `echo "$(sh -c 'op read x')"` the verb is inside the payload of the
 /// substitution's body, and in `sh -c 'echo "$(op read x)"'` inside the
-/// substitution of the payload.
+/// substitution of the payload. The texts stop once their characters pass
+/// [`work_bound`].
 pub fn command_texts(cmd: &str, interpreters: &dyn Names) -> Vec<String> {
     let mut out: Vec<String> = Vec::new();
     let mut seen: HashSet<String> = HashSet::new();
+    let mut left = i64::try_from(work_bound(cmd)).unwrap_or(i64::MAX);
     let mut frontier: Vec<String> = vec![cmd.to_owned()];
     for level in 0..=TEXT_DEPTH {
         let mut next: Vec<String> = Vec::new();
         for text in frontier {
-            if py_strip(&text).is_empty() || seen.contains(&text) || out.len() >= TEXT_LIMIT {
+            if left < 0 || seen.contains(&text) || py_strip(&text).is_empty() {
                 continue;
             }
+            left -= i64::try_from(text.chars().count()).unwrap_or(i64::MAX);
             seen.insert(text.clone());
             out.push(text.clone());
             if level == TEXT_DEPTH {
@@ -169,12 +211,18 @@ pub fn command_texts(cmd: &str, interpreters: &dyn Names) -> Vec<String> {
                     .into_iter()
                     .map(|(a, b, _)| sub(&text, a, b).to_owned()),
             );
-            next.extend(
-                interpreter_payloads(&text, interpreters, 1)
-                    .into_iter()
-                    .map(str::to_owned),
-            );
-            next.extend(fed_bodies(&docs, interpreters));
+            let payloads = interpreter_payloads(&text, interpreters, 1);
+            // At the last level a payload is returned and not opened, so there
+            // a body inside it is still read from here.
+            let opened = level + 1 < TEXT_DEPTH;
+            let fed: Vec<Heredoc> = docs
+                .iter()
+                .filter(|doc| !(opened && read_as_payload(doc, &text, &payloads)))
+                .cloned()
+                .collect();
+            next.extend(payloads);
+            next.extend(fed_bodies(&fed, interpreters));
+            next.extend(process_commands(&text, &docs, interpreters));
         }
         frontier = next;
     }

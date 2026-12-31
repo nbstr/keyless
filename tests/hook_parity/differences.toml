@@ -20,22 +20,6 @@ why = """Master's `env_dump.py` (#150, fix for nbstr/keyless#145) reads `env`'s 
 
 [[difference]]
 facets = ["rows", "stdout"]
-cases = ["battery/test_foreign_commands.run#92018e6e196a"]
-why = """`perl -e 'alarm 5; exec @ARGV' env` runs `env`, and Python reads the words after such a script as a statement of their own (nbstr/keyless#85), so KL-ENV rewrites the dump. The Rust shell grammar does not read a script's argv yet and stays silent. Remove this entry with that port: the harness fails on it the moment both engines agree."""
-
-[[difference]]
-facets = ["stdout", "rows"]
-cases = [
-    "battery/test_guard_grammar.run#8f35691d90d3",
-    "battery/test_guard_grammar.run#9c9073ae40f9",
-    "battery/test_guard_grammar.run#fed3cfde60e4",
-    "generated/generated.bash#8ef9cf22f857",
-    "generated/generated.bash#f5795214c720",
-]
-why = "KL-FILE reads a command through the shell grammar, and Python's grammar changed under nbstr/keyless#145 (PR #150): wrapper option values are no longer read as the command (`timeout -s KILL 5 cat`), a delegating `-exec` names every program it runs through the shared head walk (`delegated_heads`: `-exec sudo -u x cat`, `-exec ls … -exec cat`), and here-documents inside shell code are lexed anew. The Rust grammar's port of that change is the #145 lane's, and tests/hook_grammar/differences.json holds the same inputs at the grammar level; KL-FILE's own rules agree on every other case. Remove these when that port lands: an entry whose case stops differing fails this harness."
-
-[[difference]]
-facets = ["rows", "stdout"]
 cases = [
     "battery/test_cwd_walk._any_number_of_moves#24126e3004a6",
     "battery/test_cwd_walk._any_number_of_moves#435da1759a59",
@@ -197,17 +181,8 @@ why = """nbstr/keyless#117: Python reads the script files a call runs (`filetext
 facets = ["rows", "stdout"]
 cases = [
     "battery/test_guard_grammar.run#5fe957d285ea",
-    "battery/test_guard_grammar.run#6bd0d1cdc4e0",
 ]
 why = """nbstr/keyless#169: Python decodes a `$'...'` word a shell runs, escapes included, so `bash -c $'\\x65nv'` is the dump it spells and `eval $'cat \\x2eenv'` the read. The Rust shell grammar does not decode the escapes yet and stays silent. Remove this entry with that port: the harness fails on it the moment both engines agree."""
-
-[[difference]]
-facets = ["rows", "stdout"]
-cases = [
-    "battery/test_guard_grammar.run#04f94e5b1fb5",
-    "battery/test_guard_grammar.run#ad77bb11353a",
-]
-why = """nbstr/keyless#191: Python begins a statement behind the `!` that negates it, so `! env` is rewritten as the dump it is, and `! test -f .env` is a test and no longer a program nobody has read. The Rust shell grammar still takes `!` for the program. Remove this entry with that port: the harness fails on it the moment both engines agree."""
 
 [[difference]]
 facets = ["rows", "stdout"]
@@ -225,199 +200,6 @@ why = """A script the call also runs, named by a program that writes only throug
 [[difference]]
 facets = ["rows", "stdout"]
 cases = [
-    "battery/test_guard_grammar.run#132b6b413cbc",
-    "battery/test_guard_grammar.run#1af3dbaf9480",
-    "battery/test_guard_grammar.run#23d2b5af6688",
-    "battery/test_guard_grammar.run#24ca631ed17c",
-    "battery/test_guard_grammar.run#24cd999db58b",
-    "battery/test_guard_grammar.run#268fa46d9d06",
-    "battery/test_guard_grammar.run#269ccba23527",
-    "battery/test_guard_grammar.run#296c99a8d3d9",
-    "battery/test_guard_grammar.run#2a4e98c105ea",
-    "battery/test_guard_grammar.run#2bba380eb5d6",
-    "battery/test_guard_grammar.run#2c8f444a03c5",
-    "battery/test_guard_grammar.run#4a78370d6214",
-    "battery/test_guard_grammar.run#4bb7b37092ac",
-    "battery/test_guard_grammar.run#4ef6632085c0",
-    "battery/test_guard_grammar.run#535a3b403f16",
-    "battery/test_guard_grammar.run#555ccda8b5d6",
-    "battery/test_guard_grammar.run#595eeeb6322a",
-    "battery/test_guard_grammar.run#5d49dac36a4b",
-    "battery/test_guard_grammar.run#63a7ce3d65f1",
-    "battery/test_guard_grammar.run#654bcf5069ec",
-    "battery/test_guard_grammar.run#6cabd282c3d1",
-    "battery/test_guard_grammar.run#6e28fa5bad59",
-    "battery/test_guard_grammar.run#739b204dc801",
-    "battery/test_guard_grammar.run#770f49336239",
-    "battery/test_guard_grammar.run#787c803a95f9",
-    "battery/test_guard_grammar.run#7e25ad27732a",
-    "battery/test_guard_grammar.run#813311362d08",
-    "battery/test_guard_grammar.run#82fabc854ed4",
-    "battery/test_guard_grammar.run#84c250924c9c",
-    "battery/test_guard_grammar.run#8db5778753f0",
-    "battery/test_guard_grammar.run#9d8d6f7213b8",
-    "battery/test_guard_grammar.run#adcd715c0ef7",
-    "battery/test_guard_grammar.run#b3e771357db1",
-    "battery/test_guard_grammar.run#b5c693441903",
-    "battery/test_guard_grammar.run#bc2daba8015c",
-    "battery/test_guard_grammar.run#c156955a75bd",
-    "battery/test_guard_grammar.run#ca5dc0d40e7a",
-    "battery/test_guard_grammar.run#d65203eb82c3",
-    "battery/test_guard_grammar.run#dddd64ec3c86",
-    "battery/test_guard_grammar.run#e04153642497",
-    "battery/test_guard_grammar.run#e9c6a77a2bb8",
-    "battery/test_guard_grammar.run#ecd5d0b92920",
-    "battery/test_guard_grammar.run#ed9e8d218aee",
-    "battery/test_guard_grammar.run#f2b8d9fc7102",
-    "battery/test_guard_grammar.run#f2f4ea10451b",
-    "battery/test_guard_grammar.run#f2f916a96e11",
-]
-why = """Master's shell grammar changed under nbstr/keyless#145 (PR #150: the heredoc lexer, the wrapper option grammar, command-string options, `$'...'` quoting), and the Rust grammar in `src/hook/shell/` has not taken that change for these commands; each is listed under #145 in `tests/hook_grammar/differences.json`. The grammar lane is porting it. KL-VAULT and KL-RUNNER read every statement through the grammar, so the two engines answer differently on these calls while the checks themselves agree. Remove this entry when the port lands: the harness fails on it the moment both engines agree."""
-
-[[difference]]
-facets = ["stdout"]
-cases = [
-    "battery/test_guard_grammar.run#e63fddf1ab7b",
-]
-why = """Master's shell grammar changed under nbstr/keyless#145 (PR #150: the heredoc lexer, the wrapper option grammar, command-string options, `$'...'` quoting), and the Rust grammar in `src/hook/shell/` has not taken that change for these commands; each is listed under #145 in `tests/hook_grammar/differences.json`. The grammar lane is porting it. KL-VAULT and KL-RUNNER read every statement through the grammar, so the two engines answer differently on these calls while the checks themselves agree. Remove this entry when the port lands: the harness fails on it the moment both engines agree."""
-
-[[difference]]
-facets = ["rows", "stdout"]
-cases = [
-    "battery/test_guard_grammar.run#5a6c12801aa0",
-    "battery/test_guard_grammar.run#6789559547e4",
-    "battery/test_guard_grammar.run#753ffe6d93b9",
-    "battery/test_guard_grammar.run#91a4e9c2c6c5",
-]
-why = """Master's shell grammar changed under nbstr/keyless#145 (PR #150: the heredoc lexer, the wrapper option grammar, command-string options, `$'...'` quoting), and the Rust grammar in `src/hook/shell/` has not taken that change for these commands; each is listed under #145 in `tests/hook_grammar/differences.json`. A here-document inside `bash -c '...'` is judged in the string that holds it (nbstr/keyless#148, PR #181); the Rust grammar in `src/hook/shell/` does not do that yet, and the command is listed under #148 in `tests/hook_grammar/differences.json`. The grammar lane is porting it. KL-VAULT and KL-RUNNER read every statement through the grammar, so the two engines answer differently on these calls while the checks themselves agree. Remove this entry when the port lands: the harness fails on it the moment both engines agree."""
-
-[[difference]]
-facets = ["rows", "stdout"]
-cases = [
-    "battery/test_guard_grammar.run#2445fb213a9c",
-    "battery/test_guard_grammar.run#565d8e984f5f",
-    "battery/test_guard_grammar.run#78ca157ecc1b",
-    "battery/test_guard_grammar.run#858452094102",
-    "battery/test_guard_grammar.run#8ee9407ad8f2",
-    "battery/test_guard_grammar.run#a9c66e6b358a",
-    "battery/test_guard_grammar.run#c364b06d26e2",
-]
-why = """Master's shell grammar changed under nbstr/keyless#145 (PR #150: the heredoc lexer, the wrapper option grammar, command-string options, `$'...'` quoting), and the Rust grammar in `src/hook/shell/` has not taken that change for these commands; each is listed under #145 in `tests/hook_grammar/differences.json`. Python decodes a `$'...'` or `$"..."` word a shell runs (nbstr/keyless#169, PR #197); the Rust grammar in `src/hook/shell/` does not do that yet, and the command is listed under #169 in `tests/hook_grammar/differences.json`. The vault scan already decodes an alias body this way; the words a shell is handed come with the grammar. The grammar lane is porting it. KL-VAULT and KL-RUNNER read every statement through the grammar, so the two engines answer differently on these calls while the checks themselves agree. Remove this entry when the port lands: the harness fails on it the moment both engines agree."""
-
-[[difference]]
-facets = ["rows", "stdout"]
-cases = [
-    "battery/test_foreign_commands.run#ee925722a084",
-]
-why = """Master's shell grammar changed under nbstr/keyless#145 (PR #150: the heredoc lexer, the wrapper option grammar, command-string options, `$'...'` quoting), and the Rust grammar in `src/hook/shell/` has not taken that change for these commands; each is listed under #145 in `tests/hook_grammar/differences.json`. `perl -e 'alarm 90; exec @ARGV' <cmd>` runs `<cmd>`, and Python reads the words after such a script as a statement of their own (nbstr/keyless#85, `argv_exec.py`, PR #181, linear since #184); the Rust grammar in `src/hook/shell/` does not do that yet, and the command is listed under #85 in `tests/hook_grammar/differences.json`. The grammar lane is porting it. KL-VAULT and KL-RUNNER read every statement through the grammar, so the two engines answer differently on these calls while the checks themselves agree. Remove this entry when the port lands: the harness fails on it the moment both engines agree."""
-
-[[difference]]
-facets = ["rows", "stdout"]
-cases = [
-    "battery/test_guard_grammar.run#a3b94b809911",
-    "battery/test_guard_grammar.run#db7f9a29a755",
-    "battery/test_guard_grammar.run#dd1b0bea0b89",
-    "battery/test_guard_grammar.run#f2848c7a542a",
-]
-why = """A here-document opened inside backticks ends its delimiter at the backtick (nbstr/keyless#156, PR #181); the Rust grammar in `src/hook/shell/` does not do that yet, and the command is listed under #156 in `tests/hook_grammar/differences.json`. The grammar lane is porting it. KL-VAULT and KL-RUNNER read every statement through the grammar, so the two engines answer differently on these calls while the checks themselves agree. Remove this entry when the port lands: the harness fails on it the moment both engines agree."""
-
-[[difference]]
-facets = ["rows", "stdout"]
-cases = [
-    "battery/test_guard_grammar.run#45b3ba7a3480",
-]
-why = """Python decodes a `$'...'` or `$"..."` word a shell runs (nbstr/keyless#169, PR #197); the Rust grammar in `src/hook/shell/` does not do that yet, and the command is listed under #169 in `tests/hook_grammar/differences.json`. The vault scan already decodes an alias body this way; the words a shell is handed come with the grammar. The grammar lane is porting it. KL-VAULT and KL-RUNNER read every statement through the grammar, so the two engines answer differently on these calls while the checks themselves agree. Remove this entry when the port lands: the harness fails on it the moment both engines agree."""
-
-[[difference]]
-facets = ["rows", "stdout"]
-cases = [
-    "battery/test_script_indirection._kind#74a5530d9cf1",
-]
-why = """Python reads `>|` as one redirect (nbstr/keyless#170, PR #197); the Rust grammar in `src/hook/shell/` does not do that yet, and the command is listed under #170 in `tests/hook_grammar/differences.json`. The grammar lane is porting it. KL-VAULT and KL-RUNNER read every statement through the grammar, so the two engines answer differently on these calls while the checks themselves agree. Remove this entry when the port lands: the harness fails on it the moment both engines agree."""
-
-[[difference]]
-facets = ["rows", "stdout"]
-cases = [
-    "battery/test_foreign_commands._nesting_and_padding#16d251877df2",
-    "battery/test_foreign_commands._nesting_and_padding#8d0ad694f194",
-    "battery/test_foreign_commands._nesting_and_padding#e9a7597c1c1f",
-]
-why = """The Rust grammar's `command_texts` differs from Python's on these commands under nbstr/keyless#172 (PR #181), and each is listed under #172 in `tests/hook_grammar/differences.json`. The grammar lane is porting it. KL-VAULT and KL-RUNNER read every statement through the grammar, so the two engines answer differently on these calls while the checks themselves agree. Remove this entry when the port lands: the harness fails on it the moment both engines agree."""
-
-[[difference]]
-facets = ["rows", "stdout"]
-cases = [
-    "battery/test_guard_grammar.run#10aec266b411",
-    "battery/test_guard_grammar.run#3e73b231d8a6",
-    "battery/test_guard_grammar.run#4b708d57b622",
-    "battery/test_guard_grammar.run#5e3168facdbd",
-    "battery/test_guard_grammar.run#68363adda672",
-    "battery/test_guard_grammar.run#69d1f78a741b",
-    "battery/test_guard_grammar.run#6abfa4a9223a",
-    "battery/test_guard_grammar.run#744d0e8f53f1",
-    "battery/test_guard_grammar.run#8c39d4fdf6b5",
-    "battery/test_guard_grammar.run#8e638619e7f7",
-    "battery/test_guard_grammar.run#a90ebe6d36e6",
-    "battery/test_guard_grammar.run#aadfd4727c7a",
-    "battery/test_guard_grammar.run#b73bdb16a927",
-    "battery/test_guard_grammar.run#b7a6afc504ad",
-    "battery/test_guard_grammar.run#b84f6b078bda",
-    "battery/test_guard_grammar.run#bcb9ccb34a85",
-    "battery/test_guard_grammar.run#c8e3750d6600",
-    "battery/test_guard_grammar.run#ca4ebe4e9683",
-    "battery/test_guard_grammar.run#cd06daddc4e8",
-    "battery/test_guard_grammar.run#d37b2346e463",
-    "battery/test_guard_grammar.run#d626469a5b4b",
-    "battery/test_guard_grammar.run#e29314f65917",
-    "battery/test_guard_grammar.run#e2f049b6a2f2",
-    "battery/test_guard_grammar.run#e63a30ab97ad",
-    "battery/test_guard_grammar.run#ebbdcb167f39",
-    "battery/test_guard_grammar.run#ecfad5abc024",
-    "battery/test_guard_grammar.run#f73e3b3a778e",
-    "battery/test_script_indirection._kind#d9f33ea11270",
-]
-why = """Python begins a statement behind the `!` that negates it (nbstr/keyless#191, PR #197); the Rust grammar in `src/hook/shell/` does not do that yet, and the command is listed under #191 in `tests/hook_grammar/differences.json`, so the head of `! op read …` reads as `!` there. The grammar lane is porting it. KL-VAULT and KL-RUNNER read every statement through the grammar, so the two engines answer differently on these calls while the checks themselves agree. Remove this entry when the port lands: the harness fails on it the moment both engines agree."""
-
-[[difference]]
-facets = ["stdout"]
-cases = [
-    "battery/test_guard_grammar.run#8e041cc18528",
-]
-why = """Python begins a statement behind the `!` that negates it (nbstr/keyless#191, PR #197); the Rust grammar in `src/hook/shell/` does not do that yet, and the command is listed under #191 in `tests/hook_grammar/differences.json`, so the head of `! op read …` reads as `!` there. The grammar lane is porting it. KL-VAULT and KL-RUNNER read every statement through the grammar, so the two engines answer differently on these calls while the checks themselves agree. Remove this entry when the port lands: the harness fails on it the moment both engines agree."""
-
-[[difference]]
-facets = ["rows", "stdout"]
-cases = [
-    "battery/test_adversarial.run#db8f5ccb1d57",
-    "battery/test_foreign_commands._nesting_and_padding#34712e4cd50e",
-    "battery/test_foreign_commands._nesting_and_padding#38715dbf648b",
-    "battery/test_foreign_commands._nesting_and_padding#4c6ea5f0dd10",
-    "battery/test_foreign_commands._nesting_and_padding#529f18ad0508",
-    "battery/test_foreign_commands._nesting_and_padding#9207c28b312b",
-    "battery/test_foreign_commands._nesting_and_padding#b0157916ccf0",
-    "battery/test_foreign_commands._nesting_and_padding#c4703418f849",
-    "battery/test_foreign_commands.run#020e55b9689b",
-    "battery/test_foreign_commands.run#04fd86534a94",
-    "battery/test_foreign_commands.run#528263c44dff",
-    "battery/test_foreign_commands.run#569d42703c99",
-    "battery/test_foreign_commands.run#5c8658c08fdc",
-    "battery/test_foreign_commands.run#7814434e5a82",
-    "battery/test_foreign_commands.run#8033dc388e80",
-    "battery/test_foreign_commands.run#85ae0f401af8",
-    "battery/test_foreign_commands.run#8d90e39c885c",
-    "battery/test_foreign_commands.run#953ac09ee35f",
-    "battery/test_foreign_commands.run#9571c1933ea6",
-    "battery/test_foreign_commands.run#9d68777986a0",
-    "battery/test_foreign_commands.run#9d8e196abe80",
-    "battery/test_foreign_commands.run#ab2eb24f83ef",
-    "battery/test_foreign_commands.run#bc39e92d34ec",
-    "battery/test_foreign_commands.run#d18996783fdf",
-    "battery/test_foreign_commands.run#d207c4fd607d",
-    "battery/test_foreign_commands.run#d3c99b9a4f8d",
-    "battery/test_foreign_commands.run#debc9708f58a",
-    "battery/test_foreign_commands.run#e15deda00923",
-    "battery/test_foreign_commands.run#e59f0074f587",
-    "battery/test_foreign_commands.run#fab43cb47bde",
     "battery/test_script_indirection._kind#fbaacee74315",
 ]
 why = """`perl -e 'alarm 90; exec @ARGV' <cmd>` runs `<cmd>`, and Python reads the words after such a script as a statement of their own (nbstr/keyless#85, `argv_exec.py`, PR #181, linear since #184); the Rust grammar in `src/hook/shell/` does not do that yet, and the command is listed under #85 in `tests/hook_grammar/differences.json`. The grammar lane is porting it. KL-VAULT and KL-RUNNER read every statement through the grammar, so the two engines answer differently on these calls while the checks themselves agree. Remove this entry when the port lands: the harness fails on it the moment both engines agree."""
@@ -425,57 +207,132 @@ why = """`perl -e 'alarm 90; exec @ARGV' <cmd>` runs `<cmd>`, and Python reads t
 [[difference]]
 facets = ["rows", "stdout"]
 cases = [
-    "battery/test_foreign_commands._nesting_and_padding#4835f5ae9644",
+    "battery/test_delegated_commands._fires_per_gate#01554604fd49",
+    "battery/test_delegated_commands._fires_per_gate#02c121922411",
+    "battery/test_delegated_commands._fires_per_gate#08fbb1d026d2",
+    "battery/test_delegated_commands._fires_per_gate#09d4fe42b6c0",
+    "battery/test_delegated_commands._fires_per_gate#0f839f0561c7",
+    "battery/test_delegated_commands._fires_per_gate#10bf14bc919f",
+    "battery/test_delegated_commands._fires_per_gate#236be5c359b2",
+    "battery/test_delegated_commands._fires_per_gate#24566868aa94",
+    "battery/test_delegated_commands._fires_per_gate#2be26082e1d0",
+    "battery/test_delegated_commands._fires_per_gate#305a1bd0b3ec",
+    "battery/test_delegated_commands._fires_per_gate#3189bc0f4f44",
+    "battery/test_delegated_commands._fires_per_gate#33bfdc8f6f42",
+    "battery/test_delegated_commands._fires_per_gate#38fc636baa5b",
+    "battery/test_delegated_commands._fires_per_gate#4d603248a196",
+    "battery/test_delegated_commands._fires_per_gate#4d6943245829",
+    "battery/test_delegated_commands._fires_per_gate#593e137118a9",
+    "battery/test_delegated_commands._fires_per_gate#5e6cd6f673d7",
+    "battery/test_delegated_commands._fires_per_gate#698a4a458a1f",
+    "battery/test_delegated_commands._fires_per_gate#6b748931f359",
+    "battery/test_delegated_commands._fires_per_gate#7fa4656fb120",
+    "battery/test_delegated_commands._fires_per_gate#837fde767e0f",
+    "battery/test_delegated_commands._fires_per_gate#85255742ecad",
+    "battery/test_delegated_commands._fires_per_gate#855f0587a9c4",
+    "battery/test_delegated_commands._fires_per_gate#89107096c8fc",
+    "battery/test_delegated_commands._fires_per_gate#897379bb5f9c",
+    "battery/test_delegated_commands._fires_per_gate#89a37f87a759",
+    "battery/test_delegated_commands._fires_per_gate#8e8b015d32a2",
+    "battery/test_delegated_commands._fires_per_gate#9018ecc5703f",
+    "battery/test_delegated_commands._fires_per_gate#a94a2f2d1f66",
+    "battery/test_delegated_commands._fires_per_gate#ab0973364a8d",
+    "battery/test_delegated_commands._fires_per_gate#ae54e518dc84",
+    "battery/test_delegated_commands._fires_per_gate#b40eaef4e3aa",
+    "battery/test_delegated_commands._fires_per_gate#b789d16bcdee",
+    "battery/test_delegated_commands._fires_per_gate#c0fd345f107f",
+    "battery/test_delegated_commands._fires_per_gate#cd7438d66e36",
+    "battery/test_delegated_commands._fires_per_gate#d5e1bbed768e",
+    "battery/test_delegated_commands._fires_per_gate#d765b76b69a1",
+    "battery/test_delegated_commands._fires_per_gate#d874b1810ed0",
+    "battery/test_delegated_commands._fires_per_gate#db6f85ee8b93",
+    "battery/test_delegated_commands._fires_per_gate#e709fbbcc667",
+    "battery/test_delegated_commands._fires_per_gate#ed7319a44d06",
+    "battery/test_delegated_commands._fires_per_gate#f3e99ce52619",
+    "battery/test_delegated_commands._fires_per_gate#f7dfc422af2a",
+    "battery/test_delegated_commands._fires_per_gate#fc57da4009ac",
+    "battery/test_delegated_commands._fires_per_gate#fe99fc168af4",
+    "battery/test_delegated_commands._refused_never_rewritten#135913387e54",
+    "battery/test_delegated_commands._refused_never_rewritten#24566868aa94",
+    "battery/test_delegated_commands._refused_never_rewritten#4ec2410e112a",
+    "battery/test_delegated_commands._refused_never_rewritten#5a002db606aa",
+    "battery/test_delegated_commands._refused_never_rewritten#70cd543451bc",
 ]
-why = """`perl -e 'alarm 90; exec @ARGV' <cmd>` runs `<cmd>`, and Python reads the words after such a script as a statement of their own (nbstr/keyless#85, `argv_exec.py`, PR #181, linear since #184); the Rust grammar in `src/hook/shell/` does not do that yet, and the command is listed under #85 in `tests/hook_grammar/differences.json`. A command handed to a language's process API (`os.system`, `subprocess.run`, `execSync`, Perl's `system`) is read as a command (nbstr/keyless#89, `process_calls.py` and `call_arguments.py`, PR #181, linear since #184); the Rust grammar in `src/hook/shell/` does not do that yet, and the command is listed under #89 in `tests/hook_grammar/differences.json`. The grammar lane is porting it. KL-VAULT and KL-RUNNER read every statement through the grammar, so the two engines answer differently on these calls while the checks themselves agree. Remove this entry when the port lands: the harness fails on it the moment both engines agree."""
+why = """nbstr/keyless#194: Python reads the command after find's `-exec`, `-execdir`, `-ok` or `-okdir`, up to `;` or `{} +`, as a statement of its own (`delegation.py`), so every gate judges it: KL-VAULT and KL-RUNNER refuse `find . -exec <verb> \\;`, KL-ENV refuses `find . -exec env \\;` and the dump a shell string run by find prints, and KL-ENVVAR warns on `find . -exec echo $GITHUB_TOKEN \\;`. The Rust shell grammar does not split the delegated command out yet and stays silent. Remove this entry with that port: the harness fails on it the moment both engines agree."""
 
 [[difference]]
 facets = ["rows", "stdout"]
 cases = [
-    "battery/test_adversarial.run#850a85a6da76",
-    "battery/test_foreign_commands._nesting_and_padding#105aaf3f9fa3",
-    "battery/test_foreign_commands._nesting_and_padding#657175c14a62",
-    "battery/test_foreign_commands._nesting_and_padding#93691e89af8e",
-    "battery/test_foreign_commands._nesting_and_padding#e6698dcf2511",
-    "battery/test_foreign_commands.run#00aba4bfec6b",
-    "battery/test_foreign_commands.run#1539a6eb348d",
-    "battery/test_foreign_commands.run#191275c98956",
-    "battery/test_foreign_commands.run#24684821dc92",
-    "battery/test_foreign_commands.run#26528fddbd20",
-    "battery/test_foreign_commands.run#2f78aea11613",
-    "battery/test_foreign_commands.run#377d0a40020e",
-    "battery/test_foreign_commands.run#42e91280b7a8",
-    "battery/test_foreign_commands.run#4d9ed862ad1c",
-    "battery/test_foreign_commands.run#4dd2c17fc8e2",
-    "battery/test_foreign_commands.run#5971287fe43a",
-    "battery/test_foreign_commands.run#5a42df2ab06e",
-    "battery/test_foreign_commands.run#63e41213b95b",
-    "battery/test_foreign_commands.run#6487bd12d6a9",
-    "battery/test_foreign_commands.run#73dcc53ff411",
-    "battery/test_foreign_commands.run#77f1a1f5c67e",
-    "battery/test_foreign_commands.run#791218e2dbce",
-    "battery/test_foreign_commands.run#830ceb8cefe1",
-    "battery/test_foreign_commands.run#87c420dfe626",
-    "battery/test_foreign_commands.run#8839c45d33d9",
-    "battery/test_foreign_commands.run#8e5b12a11e1d",
-    "battery/test_foreign_commands.run#9650293409b4",
-    "battery/test_foreign_commands.run#96d2d6994b54",
-    "battery/test_foreign_commands.run#9d61d5ccf484",
-    "battery/test_foreign_commands.run#a16f83815a43",
-    "battery/test_foreign_commands.run#a3eccaa3297e",
-    "battery/test_foreign_commands.run#ab09c60342d3",
-    "battery/test_foreign_commands.run#ab3c0446c26c",
-    "battery/test_foreign_commands.run#b16243f40e76",
-    "battery/test_foreign_commands.run#bbce4f34c08b",
-    "battery/test_foreign_commands.run#bc023848fd80",
-    "battery/test_foreign_commands.run#c114b77b53e4",
-    "battery/test_foreign_commands.run#d212fd92df29",
-    "battery/test_foreign_commands.run#e255081e17c2",
-    "battery/test_foreign_commands.run#ece8e3d4f9c8",
-    "battery/test_foreign_commands.run#f49a1e264adf",
-    "battery/test_foreign_commands.run#f5dc46167ca2",
-    "battery/test_foreign_commands.run#fcd72b5b75ad",
-    "battery/test_foreign_commands.run#fd5fa7fc976c",
-    "battery/test_foreign_commands.run#fff9ec37d460",
+    "battery/test_shell_string_spellings._after_a_cd#02fb4137beb9",
+    "battery/test_shell_string_spellings._after_a_cd#0e42c824225b",
+    "battery/test_shell_string_spellings._after_a_cd#15625b4d1ed1",
+    "battery/test_shell_string_spellings._after_a_cd#1c31c43614f3",
+    "battery/test_shell_string_spellings._after_a_cd#229302a1612b",
+    "battery/test_shell_string_spellings._after_a_cd#257f7537af9a",
+    "battery/test_shell_string_spellings._after_a_cd#28bc0adb557b",
+    "battery/test_shell_string_spellings._after_a_cd#2a7a173e9388",
+    "battery/test_shell_string_spellings._after_a_cd#2b5ccb77c0af",
+    "battery/test_shell_string_spellings._after_a_cd#307aa87fd1b1",
+    "battery/test_shell_string_spellings._after_a_cd#30f407ade0a8",
+    "battery/test_shell_string_spellings._after_a_cd#335f25b44d08",
+    "battery/test_shell_string_spellings._after_a_cd#3b7b825ae52d",
+    "battery/test_shell_string_spellings._after_a_cd#6cec8877a087",
+    "battery/test_shell_string_spellings._after_a_cd#79f537071edc",
+    "battery/test_shell_string_spellings._after_a_cd#8103f243eeff",
+    "battery/test_shell_string_spellings._after_a_cd#871963448f83",
+    "battery/test_shell_string_spellings._after_a_cd#8d464b7c2764",
+    "battery/test_shell_string_spellings._after_a_cd#9078de04d530",
+    "battery/test_shell_string_spellings._after_a_cd#9ea3c207eba0",
+    "battery/test_shell_string_spellings._after_a_cd#a23c40bcefbb",
+    "battery/test_shell_string_spellings._after_a_cd#b0b044070c55",
+    "battery/test_shell_string_spellings._after_a_cd#b2aab2b41e76",
+    "battery/test_shell_string_spellings._after_a_cd#b2d41d327ff5",
+    "battery/test_shell_string_spellings._after_a_cd#b679b23e467a",
+    "battery/test_shell_string_spellings._after_a_cd#b6fa0ace0865",
+    "battery/test_shell_string_spellings._after_a_cd#b89cafb0475f",
+    "battery/test_shell_string_spellings._after_a_cd#ba571042f515",
+    "battery/test_shell_string_spellings._after_a_cd#bb379d03d1ad",
+    "battery/test_shell_string_spellings._after_a_cd#beb1bf5a3321",
+    "battery/test_shell_string_spellings._after_a_cd#c1ecea0a8069",
+    "battery/test_shell_string_spellings._after_a_cd#c652150968b3",
+    "battery/test_shell_string_spellings._after_a_cd#c86e784ae0c3",
+    "battery/test_shell_string_spellings._after_a_cd#cd1aa70cc56e",
+    "battery/test_shell_string_spellings._after_a_cd#d0889644e77a",
+    "battery/test_shell_string_spellings._after_a_cd#d532a01fb718",
+    "battery/test_shell_string_spellings._after_a_cd#d5433e25a30d",
+    "battery/test_shell_string_spellings._after_a_cd#e53c69f11f25",
+    "battery/test_shell_string_spellings._after_a_cd#e6f655f2f8d6",
+    "battery/test_shell_string_spellings._after_a_cd#ec2f63030b2d",
+    "battery/test_shell_string_spellings._after_a_cd#f0ef0e03b3da",
+    "battery/test_shell_string_spellings._after_a_cd#fad103ff7fcd",
+    "battery/test_shell_string_spellings._after_a_cd#fca73cae4785",
+    "battery/test_shell_string_spellings._after_a_cd#fe1f2d78a762",
+    "battery/test_shell_string_spellings._joined_pieces#1c30289f5340",
+    "battery/test_shell_string_spellings._joined_pieces#1f6e4693da5b",
+    "battery/test_shell_string_spellings._joined_pieces#357840a4e81d",
+    "battery/test_shell_string_spellings._joined_pieces#3fde92170a0e",
+    "battery/test_shell_string_spellings._joined_pieces#42edce168ae6",
+    "battery/test_shell_string_spellings._joined_pieces#9771c409bbfa",
+    "battery/test_shell_string_spellings._joined_pieces#9a3fc0ae84bd",
+    "battery/test_shell_string_spellings._joined_pieces#9a8b490ba004",
+    "battery/test_shell_string_spellings._joined_pieces#dffc0e1d4591",
+    "battery/test_shell_string_spellings._joined_pieces#e1f687232ae4",
+    "battery/test_shell_string_spellings._joined_pieces#ea53e3e96703",
+    "battery/test_shell_string_spellings._joined_pieces#f470fd813d97",
 ]
-why = """A command handed to a language's process API (`os.system`, `subprocess.run`, `execSync`, Perl's `system`) is read as a command (nbstr/keyless#89, `process_calls.py` and `call_arguments.py`, PR #181, linear since #184); the Rust grammar in `src/hook/shell/` does not do that yet, and the command is listed under #89 in `tests/hook_grammar/differences.json`. The grammar lane is porting it. KL-VAULT and KL-RUNNER read every statement through the grammar, so the two engines answer differently on these calls while the checks themselves agree. Remove this entry when the port lands: the harness fails on it the moment both engines agree."""
+why = """nbstr/keyless#190: Python reads a shell string joined from quoted pieces as the shell joins it (`shellview.code_words`), so `bash -c 'o''p read …'` and `eval 'e''nv'` are what they spell, and gives every nested text the directories it runs in (`executed.command_texts_in`, `piped.piped_programs_at`), so a script a string, a substitution, a keyless run child, a piped program or an alias body names after a `cd` is read from there, and one the string's own directory does not hold is not. The Rust port reads neither yet. Remove this entry with that port: the harness fails on it the moment both engines agree."""
+
+[[difference]]
+facets = ["rows", "stdout"]
+cases = [
+    "battery/test_shell_string_spellings._joined_pieces#b78a52fe72a8",
+]
+why = """nbstr/keyless#82: Python sees a dump nested in a quoted command (`localtexts.py`); the Rust KL-ENV does not yet. This is the plain control of the #190 layer. Remove this entry with that port: the harness fails on it the moment both engines agree."""
+
+[[difference]]
+facets = ["rows", "stdout"]
+cases = [
+    "battery/test_shell_string_spellings._after_a_cd#2bce0ee07b36",
+    "battery/test_shell_string_spellings._after_a_cd#bdef7b31f46b",
+]
+why = """nbstr/keyless#117: Python's KL-ENV and KL-FILE read the script files a call runs (`filetexts.py`, `printed.py`); the Rust checks do not yet. These are the typed-script controls of the #190 layer. Remove this entry with that port: the harness fails on it the moment both engines agree."""

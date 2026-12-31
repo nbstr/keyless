@@ -14,7 +14,7 @@ use crate::hook::config::Config;
 use crate::hook::pyos::{self, Host, Raised};
 use crate::hook::secretpaths::{is_protected, resolve};
 use crate::hook::shell::{
-    EXPAND_LIMIT, Lists, REMOTE_FS, delegated_head, expand_local_assignments,
+    EXPAND_LIMIT, Lists, REMOTE_FS, delegated_heads, expand_local_assignments,
     file_operands_spanned, flatten_substitutions, head_of, is_unmistakable_regex, keeps_glob,
     local_shell_payloads, pattern_token_start, statements, strip_heredocs, substitution_payloads,
     words,
@@ -100,10 +100,14 @@ fn scan_statements(
         if !head.is_empty() && non_readers.contains(&head.as_str()) {
             // A command that cannot put a file's content on stdout, unless it
             // RUNS one: then the statement is judged by what it runs.
-            let delegate = delegated_head(stmt);
-            if delegate.is_empty() || non_readers.contains(&delegate.as_str()) {
+            // Every program it runs counts: `-exec ls {} \; -exec cat {} \;`
+            // is judged by `cat`.
+            let Some(delegate) = delegated_heads(stmt)
+                .into_iter()
+                .find(|h| !non_readers.contains(&h.as_str()))
+            else {
                 continue;
-            }
+            };
             head = delegate;
         }
         // The PATTERN argument of a pattern tool is not a path and its

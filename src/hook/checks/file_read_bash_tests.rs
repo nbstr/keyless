@@ -72,6 +72,11 @@ fn a_non_reader_is_silent_until_it_runs_a_reader() {
         "{message}"
     );
     assert_eq!(bash("find . -name .env -exec ls {} \\;", &dir.path()), None);
+    let (_, detail) = denied(bash(
+        "find . -name .env -exec ls {} \\; -exec cat {} \\;",
+        &dir.path(),
+    ));
+    assert_eq!(detail["head"], "cat", "every program it runs counts");
 }
 
 #[test]

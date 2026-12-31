@@ -72,7 +72,26 @@ pub fn everything(s: &str) {
     let _ = shell::head_or_wrapper(s);
     let _ = shell::rest_after_head(s);
     let _ = shell::delegated_head(s);
-    let _ = shell::script_command(s);
+    let _ = shell::delegated_heads(s);
+    for r in shell::head_readings(s) {
+        if let Some(w) = &r.head {
+            spans(s, &[(w.start, w.end)], "head_readings");
+        }
+        for b in r
+            .wrapped_at
+            .iter()
+            .chain(r.last_wrapper.iter().map(|h| &h.end))
+        {
+            boundary(s, *b, "head_readings");
+        }
+    }
+    for b in shell::option_values(s) {
+        boundary(s, b, "option_values");
+    }
+    for c in shell::head_walk(s).strings {
+        spans(s, &[(c.start, c.end)], "head_walk strings");
+    }
+    let _ = shell::wrapper_command_strings(s);
     let _ = shell::assignment_split(s, false);
     let _ = shell::assignment_split(s, true);
     let _ = shell::tokens(s);
@@ -89,6 +108,7 @@ pub fn everything(s: &str) {
     let _ = shell::substitution_payloads(s, 3);
     let _ = shell::interpreter_payloads(s, interps, 3);
     let _ = shell::expand_local_assignments(s, shell::EXPAND_LIMIT);
+    let _ = shell::expansion(s);
     let _ = shell::local_shell_payloads(s, 3);
     let toks = shell::tokens(s);
     let _ = shell::runs_local_shell_code(&head, &toks);
@@ -97,7 +117,12 @@ pub fn everything(s: &str) {
     let _ = shell::keeps_glob(s, &[head.as_str()]);
     let _ = shell::fed_bodies(&shell::heredocs(s), interps);
     let texts = shell::command_texts(s, interps);
-    assert!(texts.len() <= 64, "command_texts returned {}", texts.len());
+    let unfolded: usize = texts.iter().map(|t| t.chars().count()).sum();
+    let longest = texts.iter().map(|t| t.chars().count()).max().unwrap_or(0);
+    assert!(
+        unfolded <= shell::work_bound(s) + longest,
+        "command_texts unfolded {unfolded} characters"
+    );
     let bindings = shell::literal_bindings(s);
     for b in bindings.values() {
         boundary(s, b.end, "literal_bindings");

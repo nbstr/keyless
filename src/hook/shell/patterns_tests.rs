@@ -14,9 +14,17 @@ fn pythons_dollar_matches_before_one_final_newline() {
     assert!(is_wrapper_arg("5\n"));
     assert!(!is_wrapper_arg("5\n\n"));
     assert!(!is_wrapper_arg("5x"));
-    assert!(is_script_command_flag("-qc\n"));
-    assert!(!is_script_command_flag("-cq"));
     assert_eq!(simple_assign("F=x\n"), Some(("F", "x")));
+}
+
+#[test]
+fn isdigit_takes_superscripts_and_circled_digits_as_python_does() {
+    for c in ['7', '٣', '²', '①', '₉'] {
+        assert!(py_isdigit(c), "{c:?}");
+    }
+    for c in ['x', '½', 'Ⅳ', ' '] {
+        assert!(!py_isdigit(c), "{c:?}");
+    }
 }
 
 #[test]
