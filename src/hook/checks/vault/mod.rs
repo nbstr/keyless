@@ -45,6 +45,24 @@ impl Key {
 
 thread_local! {
     static KEPT: RefCell<Option<(Key, Rc<Scan>)>> = const { RefCell::new(None) };
+    static SCRIPTS: RefCell<Option<(Key, Rc<Scan>)>> = const { RefCell::new(None) };
+}
+
+/// The call's scan for KL-SWITCH's script reader: the one KL-RUNNER took, when
+/// it is this call's, or a fresh one. Taken once, like KL-RUNNER's.
+///
+/// # Errors
+///
+/// Where the scan raises; see [`scan`].
+pub(crate) fn scan_for_scripts(call: &Call, cfg: &Config) -> Result<Rc<Scan>, Raised> {
+    let key = Key::of(call, cfg);
+    let kept = SCRIPTS.with(|k| k.borrow_mut().take());
+    if let Some((kept_key, found)) = kept
+        && kept_key == key
+    {
+        return Ok(found);
+    }
+    Ok(Rc::new(scan(call, cfg)?))
 }
 
 /// The call's scan. KL-VAULT (`fresh`) always computes it and keeps it;
@@ -61,6 +79,8 @@ fn scan_for(call: &Call, cfg: &Config, fresh: bool) -> Result<Rc<Scan>, Raised> 
         if let Some((kept_key, found)) = kept
             && kept_key == key
         {
+            // Handed on once more, to KL-SWITCH's script reader.
+            SCRIPTS.with(|k| *k.borrow_mut() = Some((key, Rc::clone(&found))));
             return Ok(found);
         }
     }

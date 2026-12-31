@@ -24,7 +24,7 @@ mod expansion;
 mod functions;
 mod piped;
 mod quoted;
-mod seal;
+pub(crate) mod seal;
 mod texts;
 mod verbs;
 

@@ -176,7 +176,7 @@ pub fn scripts_in(
         .collect();
     let call = reading.call.clone();
     let heads = Heads::new(&call, text, stmts.iter().map(|s| s.head.as_str()));
-    let mut writers = Writers::new(&stmts, &spans, &heads);
+    let mut writers = Writers::new(text, &stmts, &spans, &heads);
     let argument_only = arguments(text, &view, &spans, &stmts, &heads);
     let before = statements_before(&spans);
     let reader = Text {
