@@ -6,14 +6,15 @@
 use std::collections::{HashSet, VecDeque};
 
 use super::expansion::expansion;
-use super::piped::{Piped, piped_programs};
+use super::piped::{Piped, piped_programs_at};
 use super::quoted::quoted_text;
 use super::seal::{innermost_child, keyless_run_tail};
+use crate::hook::cwdwalk::{Dirs, starts, walk as walk_cwds};
 use crate::hook::pyos::{Host, Raised};
 use crate::hook::scripts::{Reading, scripts_in};
 use crate::hook::shell::text::{from, py_strip, sub};
 use crate::hook::shell::{
-    Names, command_texts, head_of, rest_after_head, statements, unquote, words,
+    Names, Starts, command_texts_in, head_of, place_at, rest_after_head, unquote, words,
 };
 
 /// The characters of command text a call may unfold into before the scan
@@ -72,9 +73,9 @@ pub type Text = (String, Option<String>, bool);
 /// runs: the producer as written, and the script it sits in.
 pub type Blind = (String, Option<String>);
 
-/// One text still to read: the text, its origin, its working directory, and
-/// how many script files deep it sits.
-type Pending = (String, Option<String>, String, usize);
+/// One text still to read: the text, its origin, the directories it runs in,
+/// and how many script files deep it sits.
+type Pending = (String, Option<String>, Dirs, usize);
 
 /// `_texts`: every command line this tool call runs.
 ///
@@ -83,6 +84,11 @@ type Pending = (String, Option<String>, String, usize);
 /// and the same text run both inside a seal and outside one must be marked
 /// unsealed: `keyless run --sealed -- ./x.sh; bash ./x.sh` runs `x.sh` where
 /// its output reaches the transcript.
+///
+/// Each text is read in the directories it runs in: `cd sub && bash -c 'bash
+/// ../k.sh'` runs `../k.sh` from `sub`, not from where the call starts, and so
+/// do a substitution, a `keyless run` child, a piped program and an alias body
+/// after a `cd`. One text run from two places is read in both, and listed once.
 ///
 /// # Errors
 ///
@@ -96,11 +102,14 @@ pub fn texts(
     host: &Host,
 ) -> Result<Vec<Text>, Raised> {
     let mut out: Vec<Text> = Vec::new();
-    let mut seen: HashSet<String> = HashSet::new();
-    let mut opened: HashSet<String> = HashSet::new();
+    let mut listed: HashSet<String> = HashSet::new();
+    let mut seen: HashSet<(String, Dirs)> = HashSet::new();
+    let mut opened: HashSet<(String, Dirs)> = HashSet::new();
     let mut left = work_bound(cmd);
-    let mut open: VecDeque<Pending> = VecDeque::from([(cmd.to_owned(), None, cwd.to_owned(), 0)]);
+    let mut open: VecDeque<Pending> =
+        VecDeque::from([(cmd.to_owned(), None, vec![cwd.to_owned()], 0)]);
     let mut shut: VecDeque<Pending> = VecDeque::new();
+    let mut walk = |text: &str, start: &Dirs| starts(text, start, host);
     loop {
         let sealed = open.is_empty();
         let next = if sealed {
@@ -108,7 +117,7 @@ pub fn texts(
         } else {
             open.pop_front()
         };
-        let Some((top, origin, at, depth)) = next else {
+        let Some((top, origin, place, depth)) = next else {
             break;
         };
         let mut push = |into_sealed: bool, item: Pending| {
@@ -118,38 +127,52 @@ pub fn texts(
                 open.push_back(item);
             }
         };
-        if !opened.insert(top.clone()) {
+        if !opened.insert((top.clone(), place.clone())) {
             continue;
         }
-        let found_texts = command_texts(&top, interpreters);
-        let unfolded: i64 = found_texts.iter().map(|t| chars(t)).sum();
+        let found_texts = command_texts_in(&top, interpreters, place, &mut walk)?;
+        let unfolded: i64 = found_texts.iter().map(|(t, _)| chars(t)).sum();
         if left < 0 || unfolded > work_bound(&top) {
             reading.overrun = true;
             break;
         }
-        for text in found_texts {
-            if seen.contains(&text) {
+        for (text, at) in found_texts {
+            if !seen.insert((text.clone(), at.clone())) {
                 continue;
             }
-            seen.insert(text.clone());
             left -= chars(&text);
-            out.push((text.clone(), origin.clone(), sealed));
-            for stmt in statements(&text) {
+            if listed.insert(text.clone()) {
+                out.push((text.clone(), origin.clone(), sealed));
+            }
+            let (spans, ran) = walk_cwds(&text, &at, host)?;
+            for (&(a, b), ran) in spans.iter().zip(&ran) {
+                let stmt = sub(&text, a, b);
                 let (tail, seals) = keyless_run_tail(stmt);
                 if !tail.is_empty() {
                     let (tail, seals) = innermost_child(tail, seals);
-                    push(sealed || seals, (tail, origin.clone(), at.clone(), depth));
+                    push(sealed || seals, (tail, origin.clone(), ran.clone(), depth));
                 }
                 for body in alias_bodies(stmt) {
-                    push(sealed, (body, origin.clone(), at.clone(), depth));
+                    push(sealed, (body, origin.clone(), ran.clone(), depth));
                 }
             }
-            for (piped, seals) in piped_programs(&text) {
+            let piped_in = piped_programs_at(&text);
+            let places: Starts<Dirs> = if piped_in.is_empty() {
+                Vec::new()
+            } else {
+                spans.iter().map(|&(a, _)| a).zip(ran).collect()
+            };
+            for (offset, piped, seals) in piped_in {
                 match piped {
                     Piped::Literal(program) => {
                         push(
                             sealed || seals,
-                            (program, origin.clone(), at.clone(), depth),
+                            (
+                                program,
+                                origin.clone(),
+                                place_at(&places, &at, offset),
+                                depth,
+                            ),
                         );
                     }
                     Piped::Undecidable(producer) if !(sealed || seals) => {
@@ -181,7 +204,7 @@ pub fn texts(
                 )?;
                 for f in found {
                     left += work_bound(&f.text);
-                    push(sealed, (f.text, Some(f.origin), f.cwd, depth + 1));
+                    push(sealed, (f.text, Some(f.origin), vec![f.cwd], depth + 1));
                 }
             }
         }

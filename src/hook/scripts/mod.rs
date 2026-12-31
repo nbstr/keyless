@@ -62,7 +62,7 @@ use std::collections::HashSet;
 use arguments::arguments;
 use heads::Heads;
 
-use super::cwdwalk::{MOVERS, cwds};
+use super::cwdwalk::{MOVERS, cwds as walk_cwds};
 use super::pyos::{Host, Raised};
 use super::scriptpaths::resolve;
 use super::shell::text::{py_strip, sub};
@@ -134,7 +134,9 @@ fn operands<'a>(t: &Text<'a>, idx: usize, stmt: &'a str, head: &str) -> Vec<(&'a
 /// refusal applies to the tool call's OWN statements, because a script that
 /// writes a file and later runs it was read whole before anything ran.
 /// `origin` is the path the text was read from, which makes `$(dirname "$0")`
-/// and its siblings a literal directory. A `cd` can fail, and the shell then
+/// and its siblings a literal directory. `cwds` are the directories `text`
+/// starts in: a string run after a `cd` starts where that `cd` left it. A `cd`
+/// can fail, and the shell then
 /// runs the script beside where it stood, so each statement is read in every
 /// directory [`crate::hook::cwdwalk`] says it may run in.
 ///
@@ -143,7 +145,7 @@ fn operands<'a>(t: &Text<'a>, idx: usize, stmt: &'a str, head: &str) -> Vec<(&'a
 /// Where the Python module raises: resolving `~` with no home to resolve it to.
 pub fn scripts_in(
     text: &str,
-    cwd: &str,
+    cwds: &[String],
     reading: &mut Reading,
     outer: bool,
     origin: Option<&str>,
@@ -159,7 +161,7 @@ pub fn scripts_in(
     let spans = statement_spans(text);
     // Computed whole first, because a write AFTER the run in the text can
     // still be a write BEFORE it in time (`bash x.sh & cat > x.sh <<EOF …`).
-    let walk = cwds(text, &[cwd.to_owned()], host)?;
+    let walk = walk_cwds(text, cwds, host)?;
     let stmts: Vec<Stmt<'_>> = spans
         .iter()
         .zip(walk)

@@ -18,6 +18,19 @@ use super::text::{py_strip, sub};
 /// The commands the foreign programs in `text` hand to a process API. `docs`
 /// are the here-documents of `text`.
 pub fn process_commands(text: &str, docs: &[Heredoc], interpreters: &dyn Names) -> Vec<String> {
+    process_commands_at(text, docs, interpreters)
+        .into_iter()
+        .map(|(_, command)| command)
+        .collect()
+}
+
+/// `[(offset, command)]`: [`process_commands`], each with the byte offset of
+/// the statement that hands it on, which is where it runs.
+pub fn process_commands_at(
+    text: &str,
+    docs: &[Heredoc],
+    interpreters: &dyn Names,
+) -> Vec<(usize, String)> {
     // Both tests come before any pattern is built: compiling them costs every
     // call that runs no other language.
     if !LANGUAGE.iter().any(|(head, _)| text.contains(head)) || !may_start_a_process(text) {
@@ -52,7 +65,11 @@ pub fn process_commands(text: &str, docs: &[Heredoc], interpreters: &dyn Names) 
             }
         }
         for code in &source.texts {
-            out.extend(shell_commands(source.language, code));
+            out.extend(
+                shell_commands(source.language, code)
+                    .into_iter()
+                    .map(|command| (start, command)),
+            );
         }
     }
     out

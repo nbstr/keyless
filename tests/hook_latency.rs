@@ -179,6 +179,14 @@ fn a_call_no_check_fires_on_costs_at_most_two_ms_of_cpu_over_version() {
             bash("for f in src/*.rs; do wc -l \"$f\"; done"),
         ),
         (
+            "Bash find -exec, not asserted",
+            bash("find src -name '*.rs' -exec wc -l {} \\; -exec grep -l fn {} +"),
+        ),
+        (
+            "Bash shell string of quoted pieces after a cd, not asserted",
+            bash("cd src && bash -c 'git '\"status --short\" && sh -c \"l\"'s -la'"),
+        ),
+        (
             "Bash 1 KB chain, not asserted (#185)",
             bash(
                 &["mkdir -p out/a && cp src/main.rs out/a/ && ls -la out/a | wc -l"; 15]

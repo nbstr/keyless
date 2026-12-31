@@ -39,7 +39,7 @@ use crate::hook::event::Event;
 use crate::hook::pyos::Raised;
 use crate::hook::shell::patterns::is_redirect;
 use crate::hook::shell::text::{from, py_space, py_strip, sub};
-use crate::hook::shell::{head_or_wrapper, statement_spans, words};
+use crate::hook::shell::{delegated_spans, head_or_wrapper, statement_spans, words};
 use crate::hook::verdict::Opinion;
 
 pub const CHECK: &str = "KL-ENV";
@@ -144,7 +144,8 @@ pub fn decide(call: &Call, cfg: &Config) -> Option<Opinion> {
         return Some(denied);
     }
 
-    for (start, end) in statement_spans(cmd) {
+    let spans = statement_spans(cmd);
+    for (idx, &(start, end)) in spans.iter().enumerate() {
         let stmt = sub(cmd, start, end);
         let Some(dump) = classify(stmt) else {
             continue;
@@ -162,6 +163,17 @@ pub fn decide(call: &Call, cfg: &Config) -> Option<Opinion> {
                 detail,
             });
         }
+        if delegated(cmd, &spans, idx) {
+            // `find . -exec env \;`: the mask spliced after `env` would land
+            // inside `find`'s own expression, ahead of its `\;`.
+            let mut detail = Map::new();
+            detail.insert("verb".into(), Value::String(dump.verb.clone()));
+            detail.insert("shape".into(), Value::String("delegated".into()));
+            return Some(Opinion::Deny {
+                message: nested_message(&dump.verb),
+                detail,
+            });
+        }
         let rewritten = format!(
             "{}{} | {MASK}{}",
             sub(cmd, 0, start),
@@ -176,6 +188,32 @@ pub fn decide(call: &Call, cfg: &Config) -> Option<Opinion> {
         });
     }
     None
+}
+
+/// Is statement `idx` a command another program of the call runs, the one
+/// after a `find -exec`, rather than a statement of the shell's own?
+fn delegated(cmd: &str, spans: &[(usize, usize)], idx: usize) -> bool {
+    let Some(&(start, end)) = spans.get(idx) else {
+        return false;
+    };
+    spans
+        .iter()
+        .take(idx)
+        .any(|&(a, b)| a < start && end <= b && delegated_spans(cmd, a, b).contains(&(start, end)))
+}
+
+/// `_nested_message(verb, None)`: a dump inside this command, refused.
+fn nested_message(verb: &str) -> String {
+    format!(
+        "[{CHECK}] `{verb}` inside this command prints every environment variable's value \
+         into this transcript. Refused.\n\n\
+         To see which names are set, mask the values where the dump is:\n    \
+         {verb} | {MASK}\n\
+         To use a value without printing it:\n    \
+         keyless run -s <NAME> -- <the command you were going to run>\n\n\
+         A dump that is captured in a variable, tested, or cut to its names is not \
+         refused inside a script or a quoted command."
+    )
 }
 
 fn rewrite_message(verb: &str, rewritten: &str) -> String {
