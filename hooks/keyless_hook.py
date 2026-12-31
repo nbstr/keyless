@@ -1,13 +1,12 @@
 #!/usr/bin/env python3
-"""The one process the harness runs. Reads a hook payload on stdin, decides, exits 0.
+"""The file a registration names. Registered on both PreToolUse and PostToolUse
+with no matcher, because a matcher scopes the WHOLE handler and every branch for
+a tool outside it becomes dead code that never errors and never runs.
 
-Registered on both PreToolUse and PostToolUse with no matcher, because a matcher
-scopes the WHOLE handler and every branch for a tool outside it becomes dead code
-that never errors and never runs.
-
-Deliberately tiny: everything it does is `keyless_hooks.engine`, and the only
-work at module scope is reading the clock and one `sys.path` insert. Import cost is paid on every tool
-call in every session, so nothing heavier belongs here.
+It forwards to `keyless_engine.py`, in this process, with the clock read on its
+first line, so a registration naming this file decides exactly as the engine
+does. It fails open the way the engine does: a pack that does not import exits
+1, which the harness reads as a hook error and lets the call through, never 2.
 """
 
 import time
@@ -21,7 +20,7 @@ import sys  # noqa: E402
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 
-from keyless_hooks.engine import cli  # noqa: E402
+from keyless_engine import main  # noqa: E402
 
 if __name__ == "__main__":
-    cli(started=STARTED)
+    main(started=STARTED)

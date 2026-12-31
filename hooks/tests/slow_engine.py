@@ -14,7 +14,7 @@ drive both engines with the same environment.
                                         down, so a timer left armed would fire
     KEYLESS_HOOK_TEST_CRASH=abort       the check aborts the interpreter
 
-Every argument is passed to the engine as `keyless_hook.py` passes it.
+Every argument is passed to the engine as `keyless_engine.py` passes it.
 """
 
 import time

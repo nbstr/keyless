@@ -132,7 +132,7 @@ def _deny_payload(event, reason):
 
 def main(argv=None, started=None):
     """`argv` is the words after the script; `started` is `time.monotonic()`
-    at the first line of `keyless_hook.py`, where the deadline is measured from."""
+    at the first line of the entry file the harness ran, where the deadline is measured from."""
     if started is None:
         started = time.monotonic()
     if os.environ.get(DISABLE_ENV) == "1":

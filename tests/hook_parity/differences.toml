@@ -1,4 +1,4 @@
-# The differences the parity harness allows between `python3 hooks/keyless_hook.py`
+# The differences the parity harness allows between `python3 hooks/keyless_engine.py`
 # and `keyless hook`, each with the cases it covers and why (ADR 0006).
 #
 #   [[difference]]
