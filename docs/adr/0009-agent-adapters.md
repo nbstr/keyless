@@ -4,14 +4,14 @@ _Status: proposed._
 
 `keyless` guards one agent today, Claude Code. ADR 0006 already draws the seam this decision builds on: an adapter is the only code that knows an agent's wire format, and adding an agent is an adapter, its recorded payloads and expected outputs, and setup writing that agent's pointers. This decision says what the seam has to carry before a second agent fits through it, what each of the agents in view can actually honour, and how `keyless setup` registers with every agent it finds on a machine.
 
-The agents in view are OpenAI's Codex CLI, Cursor, Google's Gemini CLI and GitHub Copilot. Every fact below about them comes from the vendor's own documentation, read on 2026-12-31 at the addresses listed under Sources. Where the documentation is silent, this decision says so and treats the behaviour as unknown until a recorded payload settles it.
+The agents in view are OpenAI's Codex CLI, Cursor, Google's Gemini CLI and GitHub Copilot. Every fact below about them comes from the vendor's own documentation, read on 2026-12-31 at the addresses listed under Sources. Where the documentation is silent, this decision says so and treats the behaviour as unknown until a recorded payload settles it. Vendor surfaces have already moved under this design once, so every agent's facts are re-read from its documentation when its adapter is built.
 
 Two of the four are not what their names suggest today:
 
 - **Cursor is now Grok Build.** `cursor.com` carries the banner "Cursor is now Grok Build", and its hooks pages redirect to `docs.grok.com`. The desktop app (the "Agents Window") still reads `.cursor/hooks.json` and `~/.cursor/hooks.json`. The terminal agent, Grok Build's TUI, has its own hook files under `~/.grok/hooks/` and also reads `.cursor/hooks.json` and `.claude/settings.json`.
 - **Gemini CLI is retired for individual users.** Google's post of 2026-05-19 says Gemini CLI stopped serving Google AI Pro, Ultra and free users on 2026-06-18, with Antigravity CLI as its replacement; Gemini Code Assist Standard and Enterprise customers keep Gemini CLI. Antigravity CLI keeps hooks with a different format.
 
-So the adapters this decision designs are `codex`, `cursor` (the Agents Window; the Grok Build TUI is an open question below), `antigravity`, `gemini-cli` and `copilot`.
+So the adapters this decision designs are `codex`, `cursor` (the Agents Window; the Grok Build TUI comes later, decision 5), `antigravity`, `gemini-cli` and `copilot`.
 
 ## What every agent offers
 
@@ -30,6 +30,7 @@ So the adapters this decision designs are `codex`, `cursor` (the Agents Window; 
 - **Trust:** every non-managed hook must be reviewed and trusted, by hash, in the `/hooks` view before it runs, and a changed entry is skipped until trusted again. Setup cannot trust its own entry, and must not use `--dangerously-bypass-hook-trust`, which exists for automated tests.
 - **Uninstall:** exact, by the receipt's record of the entries setup merged into `hooks.json`, as for Claude Code.
 - **Instructions fallback:** `~/.codex/AGENTS.md`, read once per run. Not needed while `SessionStart` exists.
+- **Re-verify against the vendor docs at implementation time.**
 
 ### Cursor (Grok Build's Agents Window)
 
@@ -44,6 +45,7 @@ So the adapters this decision designs are `codex`, `cursor` (the Agents Window; 
 - **Config:** user `~/.cursor/hooks.json`, project `.cursor/hooks.json`, enterprise `/Library/Application Support/Cursor/hooks.json`, `/etc/cursor/hooks.json` or `C:\ProgramData\Cursor\hooks.json`, and team hooks from the dashboard. One file of `{"version": 1, "hooks": {<event>: [entries]}}`.
 - **Uninstall:** exact, by the receipt's record of the merged entries.
 - **Cloud agents** run project, team and enterprise hooks only, never user hooks, so setup cannot reach them.
+- **Re-verify against the vendor docs at implementation time.**
 
 ### Antigravity CLI (Gemini CLI's successor)
 
@@ -58,6 +60,7 @@ So the adapters this decision designs are `codex`, `cursor` (the Agents Window; 
 - **Failure:** for user and workspace hooks, a non-zero exit, a timeout, invalid JSON, a missing binary or an unknown decision is logged and ignored: fail-open. Organisation-required `PreToolUse` hooks fail closed.
 - **Config:** global `~/.gemini/config/hooks.json`, workspace `.agents/hooks.json`; hooks in `~/.gemini/antigravity-cli/settings.json` are not loaded. Each top-level entry is named and holds its own events, and `"enabled": false` turns one off without removing it. The same locations serve the Antigravity app, IDE and ACP clients.
 - **Uninstall:** exact, by removing the one named entry setup wrote.
+- **Re-verify against the vendor docs at implementation time.**
 
 ### Gemini CLI (enterprise only)
 
@@ -71,6 +74,7 @@ So the adapters this decision designs are `codex`, `cursor` (the Agents Window; 
 - **Failure:** an exit other than 0 or 2 warns and proceeds with the original parameters; stdout that is not JSON is read as allow. Fail-open.
 - **Config:** project `.gemini/settings.json`, user `~/.gemini/settings.json`, system `/etc/gemini-cli/settings.json`, under `hooks`. Project hooks are fingerprinted and re-confirmed when they change.
 - **Uninstall:** exact, by the receipt's record of the merged entries.
+- **Re-verify against the vendor docs at implementation time.**
 
 ### GitHub Copilot
 
@@ -88,13 +92,14 @@ Copilot CLI, the VS Code agent and the GitHub Copilot app share one hook runtime
 - **Config:** user `~/.copilot/hooks/*.json` (or `$COPILOT_HOME/hooks/`) and inline `hooks` in `~/.copilot/settings.json`; repository `.github/hooks/*.json`; policy `/etc/github-copilot/policy.d/*.json`. Copilot also reads a repository's `.claude/settings.json`. A file is `{"version": 1, "hooks": {<event>: [entries]}}` with `bash`, `powershell`, `command`, or `exec` and `args` with no shell. VS Code's `chat.useHooks` turns off repository and custom-agent hooks, not user hooks.
 - **Uninstall:** exact and simple: setup owns a whole file, `~/.copilot/hooks/keyless.json`, and removes it when its digest matches the receipt.
 - **The cloud coding agent** loads only the cloned repository's `.github/hooks/*.json`, in a sandbox with no `keyless` binary and no user files. Setup cannot reach it.
+- **Re-verify against the vendor docs at implementation time.**
 
 ## The capability matrix
 
 What each agent can carry of a verdict, as the adapter will declare it.
 
 - **Claude Code:** guard yes; rewrite yes, with no decision; context on pre-tool yes; post-tool yes; guidance at session start yes; a missing binary fails open.
-- **Codex CLI:** guard yes; rewrite only with `allow` (see the first open question); context on pre-tool yes; post-tool yes; guidance yes; failure behaviour on a missing binary undocumented; runs only once the person trusts the entry.
+- **Codex CLI:** guard yes; rewrite only with `allow`, so keyless denies instead (decision 1); context on pre-tool yes; post-tool yes; guidance yes; failure behaviour on a missing binary undocumented; runs only once the person trusts the entry.
 - **Cursor:** guard yes; rewrite through `updated_input`, the decision it needs undocumented; context on pre-tool no; post-tool yes; guidance yes but not awaited and absent in cloud agents; a missing binary fails open, malformed output fails closed.
 - **Antigravity CLI:** guard yes; rewrite through `overwrite`; context on pre-tool no; post-tool yes; guidance through `injectSteps`; fails open.
 - **Gemini CLI:** guard yes; rewrite through `tool_input`, no decision needed; context on pre-tool no; post-tool yes; guidance yes; fails open.
@@ -130,7 +135,7 @@ pub struct Capabilities {
 ```
 
 - **`parse` owns the agent's vocabulary.** It sets `ToolKind` from the agent's tool name, fills `command`, `file_path` and `content` from wherever the agent keeps them (`toolCall.args`, `toolArgs`, a patch in `command`), and records which input key each came from, so a rewrite is written back to the agent's own key. It rejects another agent's payload by its shape (`hook_event_name` against `hookEventName`, `tool_input` against `toolArgs` and `toolCall`), because Copilot and Grok Build read `.claude/settings.json` and could start the wrong adapter.
-- **One function, `degrade`, fits a verdict to an agent, and it is shared.** A rewrite on an agent with `Rewrite::No` becomes the deny carrying the rewrite's message, as `Capabilities::rewrite` does today. Advice on an agent with no `context_before` is recorded in the decision log as not delivered and dropped; it is never turned into a deny. The engine never sees an agent.
+- **One function, `degrade`, fits a verdict to an agent, and it is shared.** A rewrite on an agent with `Rewrite::No` becomes the deny carrying the rewrite's message, as `Capabilities::rewrite` does today, and on Codex the rewritten command as well (decision 1). Advice on an agent with no `context_before` is dropped and a decision-log row records that it was not delivered; it is never turned into a deny (decision 6). The engine never sees an agent.
 - **The checks stop naming Claude Code's tools.** Today three places do: `vaultscan::scan` returns early unless `call.tool == "Bash"` (`src/hook/vaultscan/mod.rs:158`), `file_read::run` judges `Search` only when `call.tool == "Grep"` (`src/hook/checks/file_read/mod.rs:46`), and its refusals print `Read` and `Grep` as literals (`:109`, `:121`, `:155`, `:166`). Each becomes a `ToolKind` test, with `Search` split into `ContentSearch` and `NameSearch`, and each message names `call.tool`. `deadline::MESSAGE` (`src/hook/deadline.rs:61`) takes the adapter's `display_name`. This is #207. `Call::permission_mode` stays, empty where an agent sends none.
 
 The setup half is a second trait beside it, so `keyless hook` never links registration code it does not run:
@@ -151,7 +156,7 @@ pub trait Registration {
 - **Detection is a directory, never a binary on `PATH`.** `~/.claude`, `~/.codex` (or `$CODEX_HOME`), `~/.cursor`, `~/.gemini/config` for Antigravity, `~/.gemini` with a `settings.json` for Gemini CLI, `~/.copilot` (or `$COPILOT_HOME`). An absent directory is a named skip, as Claude Code's is today. Setup never creates another program's directory.
 - **The receipt records each agent's slice under its own key.** `Receipt::claude` (`src/cmd/receipt.rs:116`) becomes a map from agent name to the entries setup merged, or to a `FileRecord` where setup owns the whole file (`~/.copilot/hooks/keyless.json`, a named Antigravity entry). Uninstall removes exactly what its slice names and nothing a person added.
 - **Each agent's pointers register the binary, the verb and the agent, and nothing else**, per ADR 0006, with that agent's own timeout field set to the same limit as `--registered-timeout`, converted to the agent's unit (seconds for Codex, Cursor and Copilot, milliseconds for Gemini CLI).
-- **`keyless doctor` reports each detected agent on its own rows**: registered or not, the limit, whether the binary the pointer names is there, and what nobody can see from a file: a Codex entry still waiting for trust, a Cursor session-start answer that is not awaited, a Copilot registration that fails closed.
+- **`keyless doctor` reports each detected agent on its own rows**: registered or not, the limit, whether the binary the pointer names is there, and what nobody can see from a file: a Codex entry still waiting for trust, a Cursor session-start answer that is not awaited, and a Copilot registration whose binary is missing, which is `broken` because Copilot then refuses every tool call (decision 2).
 
 ### What setup writes per agent
 
@@ -160,7 +165,7 @@ pub trait Registration {
 - **Cursor:** `sessionStart`, `preToolUse` and `postToolUse` in `~/.cursor/hooks.json`, `timeout` 60, `failClosed` absent.
 - **Antigravity:** one named entry `keyless` in `~/.gemini/config/hooks.json` holding `SessionStart`, `PreToolUse` and `PostToolUse`.
 - **Gemini CLI:** `SessionStart`, `BeforeTool` and `AfterTool` under `hooks` in `~/.gemini/settings.json`, `timeout` 60000.
-- **Copilot:** `~/.copilot/hooks/keyless.json` holding `sessionStart`, `preToolUse` and `postToolUse` (the fourth open question settles which casing).
+- **Copilot:** `~/.copilot/hooks/keyless.json` holding `sessionStart`, `PreToolUse` and `PostToolUse`, the tool events in their PascalCase form (decision 4). Each entry is `exec` with the binary's absolute path and `args`, with no shell and no guard (decision 2).
 - **No instructions file anywhere.** Every agent in view has a session-start surface, and ADR 0006 removed the last copy of the guide outside the binary. Where a surface is missing (Cursor's and Copilot's cloud agents) setup says so and writes nothing; a person who wants guidance there can commit `keyless guide` output to the repository themselves, as unguarded guidance.
 
 ### Parity and tests
@@ -171,15 +176,15 @@ pub trait Registration {
 - **The parity corpus runs through every adapter.** Each case in `tests/hook_parity/` is projected into every agent's payload shape where that agent has the tool kind, and the engine's verdict must be the same before rendering. A check that names an agent's tool instead of its kind fails this.
 - **Setup is tested per agent** against scratch homes: register, re-register (no change), unregister (byte-identical file when nothing else changed), and a person's own entry left alone.
 
-## Open questions
+## Decisions on what the documentation leaves open
 
-1. **Codex rewrites only with `permissionDecision: "allow"`, and ADR 0006 rules `allow` out because it skips the harness's own prompt.** Recommendation: declare Codex `Rewrite::OnlyWithAllow` and treat it as `No` (rewrite becomes deny) until a recorded session shows whether a `PreToolUse` `allow` suppresses Codex's approval prompt. Codex documents no separate read tool, so the rewrite that matters most, a credential file read turned into its names-only view, never arises there; denying the rest costs little.
-2. **Copilot fails closed when the binary is missing.** Recommendation: register Copilot through `exec` and `args`, with no shell, and have `keyless doctor` and `keyless uninstall` treat a Copilot registration whose binary is gone as broken; do not add a `[ -x <bin> ] || exit 0` shell guard, which puts logic in the pointer. The alternative, accepting the guard for Copilot alone, is reasonable if the maintainer weighs a bricked agent above a pointer with logic.
-3. **Gemini CLI or Antigravity CLI.** Recommendation: build Antigravity, and Gemini CLI only if someone on an enterprise licence asks. Gemini CLI no longer serves individual users.
-4. **Copilot's `preToolUse` or `PreToolUse`.** The PascalCase form sends Claude Code's field names and tool names, so the Claude Code parser nearly fits; its output shape for that form is not documented. Recommendation: the PascalCase form with Copilot's own top-level output, decided by the first recorded session.
-5. **Grok Build's TUI.** It reads `~/.grok/hooks/*.json`, `.cursor/hooks.json` and `.claude/settings.json`, sends `hookEventName`, `toolName` and `toolInput`, and maps Claude Code's tool names. Its default `PreToolUse` timeout is 5 seconds. Recommendation: a sixth adapter, `grok`, in its own file, after the four above; until then the Claude Code adapter rejects its payloads by shape rather than misreading them.
-6. **Advice an agent cannot deliver before the call.** Cursor, Antigravity, Gemini CLI and Copilot take no context on the pre-tool event. Recommendation: drop it with a log row, as above, rather than carrying it to the post-tool event, where it would arrive after the call it was about.
-7. **Other agents' own credential files.** The protected-file defaults name `.claude.json` (`src/hook/defaults.rs:40`) and no other agent's login store. Recommendation: add them now, ahead of any adapter, since a Claude Code session can read them today (#208).
+1. **Codex: a rewrite becomes a deny.** Codex honours `updatedInput` only with `permissionDecision: "allow"`, and ADR 0006 rules `allow` out because it can skip the harness's own approval. So the Codex adapter declares `Rewrite::No`: `degrade` turns a rewrite into a deny whose message carries the rewritten command (for `apply_patch`, the rewritten patch), so the agent can issue it itself and Codex's own approval applies to it. keyless never sends `allow` to Codex. Codex documents no separate read tool, so the rewrite that matters most, a credential file read turned into its names-only view, does not arise there. **Upgrade trigger:** a recorded Codex session proving that a `PreToolUse` `allow` carrying `updatedInput` does not skip Codex's own approval prompt. Then the adapter declares `Rewrite::OnlyWithAllow` and sends `allow` only with `updatedInput`.
+2. **Copilot: registered through `exec` and `args`, with no shell and no guard in the pointer.** Setup refuses to register Copilot unless the binary's path is absolute and executable, and says which of the two failed. `keyless doctor` reports a Copilot registration whose binary is missing as `broken`. Copilot's command `preToolUse` fails closed, so a missing binary blocks every tool call. That is a visible failure; a `[ -x <bin> ] || exit 0` guard would turn it into an invisible one, a session that looks guarded and is not.
+3. **Antigravity CLI first; Gemini CLI only on demand.** Gemini CLI no longer serves individual users.
+4. **Copilot: the `PreToolUse` form with Copilot's own top-level output** (`permissionDecision`, `permissionDecisionReason`, `modifiedArgs`), settled by the first recorded session.
+5. **Grok Build's TUI comes later**, as its own adapter, `grok`. It reads `~/.grok/hooks/*.json`, `.cursor/hooks.json` and `.claude/settings.json`, sends `hookEventName`, `toolName` and `toolInput`, maps Claude Code's tool names, and gives `PreToolUse` 5 seconds by default. Until it exists, the Claude Code adapter rejects any payload that is not Claude Code's by its shape, Copilot's and Grok Build's included (#213).
+6. **Advice an agent cannot carry before the call is dropped, and a log row records it.** Cursor, Antigravity, Gemini CLI and Copilot take no context on the pre-tool event. The advice is not moved to the post-tool event, where it would arrive after the call it was about.
+7. **Other agents' credential files are a separate fix, #208**, outside this decision: the protected-file defaults name `.claude.json` (`src/hook/defaults.rs:40`) and no other agent's login store, which a Claude Code session can read today.
 
 ## Sources
 
