@@ -4,6 +4,7 @@ use super::arithmetic::arithmetic_end;
 use std::collections::HashSet;
 
 use super::argv_exec::command_starts;
+use super::delegation::delegated_spans;
 use super::head_walk::{Reading, head_walk, head_walk_at};
 use super::heredoc::{strip_heredocs, stripped};
 use super::languages::is_foreign;
@@ -184,7 +185,23 @@ pub fn statement_spans(cmd: &str) -> Vec<(usize, usize)> {
 /// stacked. One in the middle of a stack ends where its command begins,
 /// because the command is a statement already: spelling the rest of the line
 /// once per level would make every check quadratic in the depth.
+///
+/// And so does the command after `find`'s `-exec`, `-execdir`, `-ok` or
+/// `-okdir` ([`delegated_spans`]), with its own readings.
 fn alternate_spans(cmd: &str, start: usize, end: usize) -> Vec<(usize, usize)> {
+    let mut out = readings_spans(cmd, start, end);
+    for (a, b) in delegated_spans(cmd, start, end) {
+        out.push((a, b));
+        out.extend(readings_spans(cmd, a, b));
+    }
+    out.sort_unstable();
+    out.dedup();
+    out
+}
+
+/// The head readings and argv commands of one statement, [`alternate_spans`]'
+/// first two kinds.
+fn readings_spans(cmd: &str, start: usize, end: usize) -> Vec<(usize, usize)> {
     let text = strip_heredocs(sub(cmd, start, end));
     let walk = head_walk(&text);
     let runners = text.contains("argv") || text.contains("ARGV");
@@ -239,7 +256,6 @@ fn alternate_spans(cmd: &str, start: usize, end: usize) -> Vec<(usize, usize)> {
             }
         }
     }
-    out.sort_unstable();
     out
 }
 

@@ -6,13 +6,15 @@
 //! answer, shared, is what makes the gates agree.
 
 use std::collections::HashSet;
+use std::convert::Infallible;
+use std::hash::Hash;
 
 use super::Names;
 use super::head::head_of;
 use super::heredoc::{Heredoc, heredocs};
 use super::languages::{BACKTICK_RUNS_SHELL, is_foreign};
-use super::payloads::interpreter_payloads;
-use super::process_commands::process_commands;
+use super::payloads::interpreter_payloads_at;
+use super::process_commands::process_commands_at;
 use super::statement::statements;
 use super::substitution::substitution_spans;
 use super::text::{Chars, py_strip, sub};
@@ -111,6 +113,15 @@ pub fn executed_view_with(cmd: &str, docs: &[Heredoc]) -> String {
 /// only shell such a body holds is a back-quoted span in a language where
 /// backticks run one (Perl, Ruby, PHP), and only those spans are returned.
 pub fn fed_bodies(docs: &[Heredoc], interpreters: &dyn Names) -> Vec<String> {
+    fed_bodies_of(docs, interpreters)
+        .into_iter()
+        .map(|(_, body)| body)
+        .collect()
+}
+
+/// `[(Heredoc, command line)]`: [`fed_bodies`], each with the document it is
+/// in.
+fn fed_bodies_of<'d>(docs: &'d [Heredoc], interpreters: &dyn Names) -> Vec<(&'d Heredoc, String)> {
     let mut out = Vec::new();
     for doc in docs {
         let heads: Vec<String> = statements(&doc.opener)
@@ -122,7 +133,7 @@ pub fn fed_bodies(docs: &[Heredoc], interpreters: &dyn Names) -> Vec<String> {
             continue;
         }
         if !heads.iter().all(|h| is_foreign(h)) {
-            out.push(doc.body.clone());
+            out.push((doc, doc.body.clone()));
             continue;
         }
         if heads
@@ -134,7 +145,7 @@ pub fn fed_bodies(docs: &[Heredoc], interpreters: &dyn Names) -> Vec<String> {
                 substitution_spans(&view)
                     .into_iter()
                     .filter(|&(_, _, backquoted)| backquoted)
-                    .map(|(a, b, _)| sub(&doc.body, a, b).to_owned()),
+                    .map(|(a, b, _)| (doc, sub(&doc.body, a, b).to_owned())),
             );
         }
     }
@@ -189,44 +200,115 @@ pub fn work_bound(text: &str) -> usize {
 /// substitution of the payload. The texts stop once their characters pass
 /// [`work_bound`].
 pub fn command_texts(cmd: &str, interpreters: &dyn Names) -> Vec<String> {
-    let mut out: Vec<String> = Vec::new();
-    let mut seen: HashSet<String> = HashSet::new();
+    let found: Result<Vec<(String, ())>, Infallible> =
+        command_texts_in(cmd, interpreters, (), &mut |_, ()| Ok(Vec::new()));
+    match found {
+        Ok(texts) => texts.into_iter().map(|(text, ())| text).collect(),
+        Err(never) => match never {},
+    }
+}
+
+/// The places each statement of a text runs in, for [`command_texts_in`]: the
+/// byte offset each statement starts at, with its places, in order. Empty
+/// when every statement runs where the text starts.
+pub type Starts<D> = Vec<(usize, D)>;
+
+/// What [`command_texts_in`] asks for each text it opens: where each of the
+/// text's statements runs, given where the text starts.
+pub type WalkPlaces<'w, D, E> = dyn FnMut(&str, &D) -> Result<Starts<D>, E> + 'w;
+
+/// The places at byte `offset` of a text whose statements start at `starts`:
+/// those of the last statement starting at or before it, or `start`, where the
+/// text starts, ahead of the first.
+pub fn place_at<D: Clone>(starts: &Starts<D>, start: &D, offset: usize) -> D {
+    let k = starts.partition_point(|&(s, _)| s <= offset);
+    k.checked_sub(1)
+        .and_then(|k| starts.get(k))
+        .map_or_else(|| start.clone(), |(_, d)| d.clone())
+}
+
+/// `[(text, places)]`: [`command_texts`], each text with the places it runs
+/// in, `start` those of `cmd`.
+///
+/// `cd sub && bash -c 'bash ../k.sh'` runs `../k.sh` from `sub`: a text nested
+/// in a statement runs where that statement does. `walk` says, for one text and
+/// the places it starts in, where each of its statements runs
+/// (`crate::hook::cwdwalk::Walk`), and a nested text takes the places of the
+/// last statement starting at or before it. One text run from two places is
+/// two texts, since a script it names may be two files.
+///
+/// # Errors
+///
+/// Whatever `walk` raises.
+pub fn command_texts_in<D, E>(
+    cmd: &str,
+    interpreters: &dyn Names,
+    start: D,
+    walk: &mut WalkPlaces<'_, D, E>,
+) -> Result<Vec<(String, D)>, E>
+where
+    D: Clone + Eq + Hash,
+{
+    let mut out: Vec<(String, D)> = Vec::new();
+    let mut seen: HashSet<(String, D)> = HashSet::new();
     let mut left = i64::try_from(work_bound(cmd)).unwrap_or(i64::MAX);
-    let mut frontier: Vec<String> = vec![cmd.to_owned()];
+    let mut frontier: Vec<(String, D)> = vec![(cmd.to_owned(), start)];
     for level in 0..=TEXT_DEPTH {
-        let mut next: Vec<String> = Vec::new();
-        for text in frontier {
-            if left < 0 || seen.contains(&text) || py_strip(&text).is_empty() {
+        let mut next: Vec<(String, D)> = Vec::new();
+        for (text, places) in frontier {
+            if left < 0 || py_strip(&text).is_empty() {
                 continue;
             }
+            let key = (text, places);
+            if seen.contains(&key) {
+                continue;
+            }
+            let (text, places) = key;
             left -= i64::try_from(text.chars().count()).unwrap_or(i64::MAX);
-            seen.insert(text.clone());
-            out.push(text.clone());
+            seen.insert((text.clone(), places.clone()));
+            out.push((text.clone(), places.clone()));
             if level == TEXT_DEPTH {
                 continue;
             }
+            let starts = walk(&text, &places)?;
+            let at = |offset: Option<usize>| -> D {
+                offset.map_or_else(|| places.clone(), |o| place_at(&starts, &places, o))
+            };
             let docs = heredocs(&text);
             next.extend(
                 substitution_spans(&executed_view_with(&text, &docs))
                     .into_iter()
-                    .map(|(a, b, _)| sub(&text, a, b).to_owned()),
+                    .map(|(a, b, _)| (sub(&text, a, b).to_owned(), at(Some(a)))),
             );
-            let payloads = interpreter_payloads(&text, interpreters, 1);
+            let payloads = interpreter_payloads_at(&text, interpreters, 1);
             // At the last level a payload is returned and not opened, so there
             // a body inside it is still read from here.
             let opened = level + 1 < TEXT_DEPTH;
+            let inside: Vec<String> = payloads.iter().map(|(_, p)| p.clone()).collect();
             let fed: Vec<Heredoc> = docs
                 .iter()
-                .filter(|doc| !(opened && read_as_payload(doc, &text, &payloads)))
+                .filter(|doc| !(opened && read_as_payload(doc, &text, &inside)))
                 .cloned()
                 .collect();
-            next.extend(payloads);
-            next.extend(fed_bodies(&fed, interpreters));
-            next.extend(process_commands(&text, &docs, interpreters));
+            next.extend(
+                payloads
+                    .into_iter()
+                    .map(|(offset, p)| (p, at(Some(offset)))),
+            );
+            next.extend(
+                fed_bodies_of(&fed, interpreters)
+                    .into_iter()
+                    .map(|(doc, body)| (body, at(doc.start))),
+            );
+            next.extend(
+                process_commands_at(&text, &docs, interpreters)
+                    .into_iter()
+                    .map(|(offset, command)| (command, at(Some(offset)))),
+            );
         }
         frontier = next;
     }
-    out
+    Ok(out)
 }
 
 #[cfg(test)]

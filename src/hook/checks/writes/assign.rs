@@ -143,6 +143,7 @@ pub fn run(call: &Call, cfg: &Config) -> Result<Option<Opinion>, Raised> {
         return Ok(None);
     }
     let interpreters = strings(&cfg.interpreters);
+    // Mirrors `shell_assign.py`'s `strip_heredocs(cmd)`; `statements` already keeps bodies out.
     let mut texts = vec![strip_heredocs(cmd)];
     texts.extend(interpreter_payloads(cmd, &interpreters, PAYLOAD_DEPTH));
 

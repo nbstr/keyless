@@ -56,15 +56,21 @@ fn runs_output(view: &str, at: usize, command_word: bool) -> bool {
 
 /// `_substituted_programs`: what a literal printer hands a shell through a
 /// substitution, `$(echo …)` as a command, `eval "$(echo …)"`, and
-/// `sh <(echo …)`. Only a LITERAL producer counts.
-fn substituted_programs(text: &str) -> Vec<String> {
+/// `sh <(echo …)`. Only a LITERAL producer counts. Each comes with the byte
+/// offset of its substitution, which is where it runs.
+fn substituted_programs(text: &str) -> Vec<(usize, String)> {
     let view = executed_view_with(text, &heredocs(text));
     let mut out = Vec::new();
     for (a, b, backquoted) in substitution_spans(&view) {
         let opener = a.saturating_sub(if backquoted { 1 } else { 2 });
         if runs_output(&view, opener, true) {
             let body = py_strip(sub(text, a, b));
-            out.extend(literal_programs(body, &head_of(body)).unwrap_or_default());
+            out.extend(
+                literal_programs(body, &head_of(body))
+                    .unwrap_or_default()
+                    .into_iter()
+                    .map(|p| (a, p)),
+            );
         }
     }
     let bytes = view.as_bytes();
@@ -88,7 +94,12 @@ fn substituted_programs(text: &str) -> Vec<String> {
         let end = if depth == 0 { j - 1 } else { view.len() };
         let body = py_strip(sub(text, start + 2, end));
         if runs_output(&view, start, false) {
-            out.extend(literal_programs(body, &head_of(body)).unwrap_or_default());
+            out.extend(
+                literal_programs(body, &head_of(body))
+                    .unwrap_or_default()
+                    .into_iter()
+                    .map(|p| (start, p)),
+            );
         }
     }
     out
@@ -129,14 +140,26 @@ fn has_operand(stmt: &str) -> bool {
 }
 
 /// `piped_programs`: `(piped, sealed)` for every shell in `text` that reads
-/// its program from a pipe or a literal substitution.
+/// its program from a pipe or a literal substitution. The scan reads
+/// [`piped_programs_at`]; this is the shape the unit tests assert on.
+#[cfg(test)]
 pub fn piped_programs(text: &str) -> Vec<(Piped, bool)> {
+    piped_programs_at(text)
+        .into_iter()
+        .map(|(_, piped, sealed)| (piped, sealed))
+        .collect()
+}
+
+/// `piped_programs_at`: `(offset, piped, sealed)` for every shell in `text`
+/// that reads its program from a pipe or a literal substitution, `offset` the
+/// byte offset in `text` of the shell that runs it, which is where it runs.
+pub fn piped_programs_at(text: &str) -> Vec<(usize, Piped, bool)> {
     if text.is_empty() {
         return Vec::new();
     }
-    let mut out: Vec<(Piped, bool)> = substituted_programs(text)
+    let mut out: Vec<(usize, Piped, bool)> = substituted_programs(text)
         .into_iter()
-        .map(|p| (Piped::Literal(p), false))
+        .map(|(at, p)| (at, Piped::Literal(p), false))
         .collect();
     if !text.contains('|') {
         return out;
@@ -166,8 +189,16 @@ pub fn piped_programs(text: &str) -> Vec<(Piped, bool)> {
             continue;
         }
         match literal_programs(producer, &head) {
-            None => out.push((Piped::Undecidable(py_strip(producer).to_owned()), sealed)),
-            Some(programs) => out.extend(programs.into_iter().map(|p| (Piped::Literal(p), sealed))),
+            None => out.push((
+                start,
+                Piped::Undecidable(py_strip(producer).to_owned()),
+                sealed,
+            )),
+            Some(programs) => out.extend(
+                programs
+                    .into_iter()
+                    .map(|p| (start, Piped::Literal(p), sealed)),
+            ),
         }
     }
     out

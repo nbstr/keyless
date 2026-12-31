@@ -53,7 +53,7 @@ pub(super) fn found(cmd: &str, cwd: &Path) -> (Vec<(String, String)>, Reading) {
     let mut reading = Reading::default();
     let out = scripts_in(
         cmd,
-        cwd.to_str().unwrap(),
+        &[cwd.to_str().unwrap().to_owned()],
         &mut reading,
         true,
         None,
@@ -186,7 +186,7 @@ fn a_script_the_call_writes_and_runs_is_unread_and_a_reader_does_not_write() {
     let mut inner = Reading::default();
     let read = scripts_in(
         "echo > x.sh; bash x.sh",
-        d.path(),
+        &[d.path().to_owned()],
         &mut inner,
         false,
         None,
@@ -204,7 +204,7 @@ fn a_script_reads_its_own_directory_as_a_literal() {
     let origin = format!("{}/run.sh", d.path());
     let out = scripts_in(
         "source \"$(dirname \"$0\")/lib/l.sh\"",
-        "/",
+        &["/".to_owned()],
         &mut reading,
         false,
         Some(&origin),
