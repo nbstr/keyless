@@ -5,16 +5,15 @@
 
 use std::collections::{HashSet, VecDeque};
 
-use super::expansion::expansion;
 use super::piped::{Piped, piped_programs_at};
-use super::quoted::quoted_text;
 use super::seal::{innermost_child, keyless_run_tail};
 use crate::hook::cwdwalk::{Dirs, starts, walk as walk_cwds};
 use crate::hook::pyos::{Host, Raised};
 use crate::hook::scripts::{Reading, scripts_in};
+use crate::hook::shell::dollar_quotes::quoted_text;
 use crate::hook::shell::text::{from, py_strip, sub};
 use crate::hook::shell::{
-    Names, Starts, command_texts_in, head_of, place_at, rest_after_head, unquote, words,
+    Names, Starts, command_texts_in, expansion, head_of, place_at, rest_after_head, unquote, words,
 };
 
 /// The characters of command text a call may unfold into before the scan

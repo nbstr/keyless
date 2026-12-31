@@ -29,17 +29,19 @@
 mod code;
 mod expression;
 pub mod named_var;
+mod nested;
 pub mod whole_env;
 
 use serde_json::{Map, Value};
 
 use crate::hook::call::{Call, ToolKind};
 use crate::hook::config::Config;
+use crate::hook::cwdwalk::start_of;
 use crate::hook::event::Event;
-use crate::hook::pyos::Raised;
+use crate::hook::pyos::{Host, Raised};
 use crate::hook::shell::patterns::is_redirect;
 use crate::hook::shell::text::{from, py_space, py_strip, sub};
-use crate::hook::shell::{delegated_spans, head_or_wrapper, statement_spans, words};
+use crate::hook::shell::{delegated_spans, head_or_wrapper, option_values, statement_spans, words};
 use crate::hook::verdict::Opinion;
 
 pub const CHECK: &str = "KL-ENV";
@@ -59,6 +61,32 @@ fn dump_flags(verb: &str) -> Option<&'static [&'static str]> {
         "declare" | "typeset" => Some(&["-x", "-p"]),
         _ => None,
     }
+}
+
+/// `env`'s options that stop it printing the environment: `-i`, `-` and
+/// `--ignore-environment` empty it, `-S` hands it a command.
+const ENV_SILENCERS: &[char] = &['i', 'S'];
+
+/// Does `env`'s option `tok` leave a bare `env` a dump? Every option but the
+/// silencers does: `-0`, `-v`, `-u NAME`, `-C DIR`, `-P PATH`.
+fn env_keeps_dumping(tok: &str) -> bool {
+    if tok == "-" || !tok.starts_with('-') {
+        return false;
+    }
+    if let Some(long) = tok.strip_prefix("--") {
+        let name = long.split('=').next().unwrap_or("");
+        return !name.is_empty() && name != "ignore-environment" && name != "split-string";
+    }
+    for c in tok.chars().skip(1) {
+        if ENV_SILENCERS.contains(&c) {
+            return false;
+        }
+        if "uCP".contains(c) {
+            // The rest of the cluster is this option's attached value.
+            return true;
+        }
+    }
+    true
 }
 
 /// How a dump statement is spelled: its verb, whether it is bare, and whether
@@ -83,6 +111,14 @@ struct Dump {
 fn classify(stmt: &str) -> Option<Dump> {
     let head = head_or_wrapper(stmt)?;
     let allowed = dump_flags(&head.name)?;
+    let is_env = head.name == "env";
+    // `env -u NAME` prints every variable but one. A word the wrapper grammar
+    // consumed as an option's value is not an argument that changes the act.
+    let values = if is_env {
+        option_values(stmt)
+    } else {
+        std::collections::BTreeSet::new()
+    };
     let mut bare = true;
     let mut redirect = false;
     let mut skip_next = false;
@@ -93,6 +129,9 @@ fn classify(stmt: &str) -> Option<Dump> {
         let tok = sub(stmt, start, end);
         if skip_next {
             skip_next = false;
+            continue;
+        }
+        if values.contains(&start) || (is_env && env_keeps_dumping(tok)) {
             continue;
         }
         if is_redirect(tok) {
@@ -120,30 +159,42 @@ fn classify(stmt: &str) -> Option<Dump> {
 }
 
 /// The KL-ENV check, as the registry runs it. It raises nothing: every path
-/// through [`decide`] answers.
+/// through [`decide`] answers, or raises where Python's does.
 ///
 /// # Errors
 ///
-/// None; the `Result` is the registry's signature.
+/// Where reading a script or walking its directories raises.
 pub fn run(call: &Call, cfg: &Config) -> Result<Option<Opinion>, Raised> {
-    Ok(decide(call, cfg))
+    decide(call, cfg, &Host::from_process())
 }
 
 /// The KL-ENV check's decision.
-#[must_use]
-pub fn decide(call: &Call, cfg: &Config) -> Option<Opinion> {
+///
+/// # Errors
+///
+/// Where reading a script or walking its directories raises.
+pub fn decide(call: &Call, cfg: &Config, host: &Host) -> Result<Option<Opinion>, Raised> {
     if call.event != Event::PreToolUse || call.kind != ToolKind::Shell {
-        return None;
+        return Ok(None);
     }
     let cmd = call.command.as_str();
     if py_strip(cmd).is_empty() {
-        return None;
+        return Ok(None);
     }
 
-    if let Some(denied) = whole_env::interpreter_dump(cmd, cfg) {
-        return Some(denied);
+    if let Some(denied) = whole_env::interpreter_dump(cmd, cfg, None) {
+        return Ok(Some(denied));
     }
+    let start = start_of(&call.cwd, host)?;
+    if let Some(denied) = nested::nested_dump(call, cfg, &start, host)? {
+        return Ok(Some(denied));
+    }
+    Ok(shell_dump(cmd))
+}
 
+/// The first bare dump statement of `cmd`: denied when it redirects or
+/// another program runs it, rewritten to mask its values otherwise.
+fn shell_dump(cmd: &str) -> Option<Opinion> {
     let spans = statement_spans(cmd);
     for (idx, &(start, end)) in spans.iter().enumerate() {
         let stmt = sub(cmd, start, end);
@@ -204,16 +255,7 @@ fn delegated(cmd: &str, spans: &[(usize, usize)], idx: usize) -> bool {
 
 /// `_nested_message(verb, None)`: a dump inside this command, refused.
 fn nested_message(verb: &str) -> String {
-    format!(
-        "[{CHECK}] `{verb}` inside this command prints every environment variable's value \
-         into this transcript. Refused.\n\n\
-         To see which names are set, mask the values where the dump is:\n    \
-         {verb} | {MASK}\n\
-         To use a value without printing it:\n    \
-         keyless run -s <NAME> -- <the command you were going to run>\n\n\
-         A dump that is captured in a variable, tested, or cut to its names is not \
-         refused inside a script or a quoted command."
-    )
+    nested::message(verb, None)
 }
 
 fn rewrite_message(verb: &str, rewritten: &str) -> String {
