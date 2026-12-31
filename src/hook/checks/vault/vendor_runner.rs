@@ -52,7 +52,7 @@ the person running the session.";
 /// Where the scan or the runner table raises; see [`super::scan_for`] and
 /// [`Table::runners`].
 pub fn run(call: &Call, cfg: &Config) -> Result<Option<Opinion>, Raised> {
-    let scan = super::scan_for(call, cfg, false)?;
+    let scan = super::scan_for(call, cfg)?;
     let mut table: Option<Table<'_>> = None;
     for act in &scan.acts {
         let runners = match &mut table {

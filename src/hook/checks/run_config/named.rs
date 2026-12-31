@@ -17,7 +17,7 @@ use crate::hook::shell::{
     assignment_split, command_texts, head_of, is_wrapper, rest_after_head, statement_spans, tokens,
     unquote, words,
 };
-use crate::hook::vaultscan::seal::keyless_run_tail;
+use crate::hook::vaultscan::keyless_run_tail;
 
 const EXPORTERS: &[&str] = &["export", "declare", "typeset"];
 /// `keyless` options that take the next word.
@@ -54,7 +54,7 @@ pub(super) fn named_configs(
                 let spans = statement_spans(&view);
                 let walk = cwds(&view, start, host)?;
                 for (&(a, b), at) in spans.iter().zip(walk) {
-                    let stmt = bind(sub(&view, a, b));
+                    let stmt = bind.apply(sub(&view, a, b));
                     let (child, _sealed) = keyless_run_tail(&stmt);
                     if !child.is_empty() && depth < RUN_DEPTH {
                         pending.push_back((child, depth + 1));

@@ -20,14 +20,15 @@
 //! This is `hooks/keyless_hooks/vaultscan.py`, held to it by
 //! `tests/hook_parity.rs`.
 
-mod expansion;
 mod functions;
+mod kept;
 mod piped;
-mod quoted;
-pub(crate) mod seal;
+mod seal;
 mod texts;
 mod verbs;
 
+pub use kept::{Use, kept_scan};
+pub use seal::{innermost_child, keyless_run_tail};
 pub use texts::Blind;
 pub use verbs::{is_help, verb_path};
 

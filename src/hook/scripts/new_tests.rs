@@ -70,6 +70,12 @@ fn a_tool_is_genuine_only_bare_or_from_a_system_directory_and_unreplaced() {
     assert_eq!(heads.genuine("/usr/bin/cc -o x"), "cc");
     assert_eq!(heads.genuine("./cc -o x"), "");
     assert_eq!(heads.genuine("sudo cc -o x"), "");
+    // Python's `genuine` on each: a head behind a wrapper, in any of the
+    // walk's readings, may be another tool.
+    assert_eq!(heads.genuine("sudo --frobnicate x cc"), "");
+    assert_eq!(heads.genuine("nohup --frob cc"), "");
+    assert_eq!(heads.genuine("X=1 cc"), "cc");
+    assert_eq!(heads.genuine("'cc' -o x"), "cc");
     let defined = Heads::new("cc() { :; }; cc -o x", "", std::iter::empty());
     assert_eq!(defined.genuine("cc -o x"), "");
     let path = Heads::new("PATH=/tmp:$PATH; cc", "", std::iter::empty());

@@ -1,29 +1,33 @@
-//! KL-FILE on a shell command: the operands of every statement, in five views
-//! of the same command, each of which closes a bypass the others cannot see.
-//! The Python module's `_bash_deny` and `_scan_statements`, rule for rule; the
+//! KL-FILE on a shell command: the operands of every statement of every text
+//! a local shell runs, in three views of each text, and then the statements
+//! that print in each script file the call runs. The Python module's
+//! `_bash_deny`, `_script_deny` and `_scan_statements`, rule for rule; the
 //! reasoning behind each rule is written there.
 
-use std::collections::{HashMap, HashSet};
+use std::collections::HashSet;
 
-use serde_json::Value;
-
-use super::super::{detail, names_for, prefix, strings};
-use super::message::{deny_text, provenance, statement_sentence};
+use super::flatten::flatten_run_substitutions;
+use super::needle::needle;
+use super::statements::scan_statements;
 use crate::hook::call::Call;
 use crate::hook::config::Config;
+use crate::hook::cwdwalk::{Dirs, Walk, start_of};
+use crate::hook::filetexts::{bind_names, printed_scripts};
+use crate::hook::localtexts::{Kind, local_texts};
 use crate::hook::pyos::{self, Host, Raised};
-use crate::hook::secretpaths::{is_protected, resolve};
-use crate::hook::shell::{
-    EXPAND_LIMIT, Lists, REMOTE_FS, delegated_heads, expand_local_assignments,
-    file_operands_spanned, flatten_substitutions, head_of, is_unmistakable_regex, keeps_glob,
-    local_shell_payloads, pattern_token_start, statements, strip_heredocs, substitution_payloads,
-    words,
-};
+use crate::hook::shell::{expansion, strip_heredocs};
+use crate::hook::vaultscan::Use;
 use crate::hook::verdict::Opinion;
 
-/// How deep `substitution_payloads` and `local_shell_payloads` follow nesting,
-/// their Python default.
-const PAYLOAD_DEPTH: usize = 2;
+/// `_VIEW_OF`: what each kind of text is called in a refusal.
+fn view_of(kind: Option<Kind>) -> &'static str {
+    match kind {
+        Some(Kind::Call) | None => "the command as written",
+        Some(Kind::Substitution) => "the body of a `$( … )` command substitution",
+        Some(Kind::ShellCode) => "the code handed to a shell (`-c` or `eval`)",
+        Some(Kind::Fed) => "the here-document fed to a shell",
+    }
+}
 
 /// The deny for a shell command that reads a protected file, or `None`.
 ///
@@ -35,149 +39,80 @@ pub fn bash_deny(call: &Call, cfg: &Config, host: &Host) -> Result<Option<Opinio
     if pyos::strip(cmd).is_empty() {
         return Ok(None);
     }
-    // Heredoc bodies are blanked once, here, before any view is derived, and
-    // each view is labelled, because which one fired is half of the answer to
-    // "was this operand ever a path".
-    let base = strip_heredocs(cmd);
-    let mut views: Vec<(&str, String)> = vec![
-        ("the command as written", base.clone()),
-        (
-            "the command with its local variable assignments expanded",
-            expand_local_assignments(&base, EXPAND_LIMIT),
-        ),
-        (
-            "the command with its `$( … )` substitutions flattened",
-            flatten_substitutions(&base),
-        ),
-    ];
-    views.extend(
-        substitution_payloads(&base, PAYLOAD_DEPTH)
-            .into_iter()
-            .map(|text| {
-                (
-                    "the body of a `$( … )` command substitution",
-                    text.to_owned(),
-                )
-            }),
-    );
-    views.extend(
-        local_shell_payloads(&base, PAYLOAD_DEPTH)
-            .into_iter()
-            .map(|text| ("the code handed to a shell (`-c` or `eval`)", text)),
-    );
-    let mut seen: HashSet<&str> = HashSet::new();
-    for (label, text) in &views {
-        if !seen.insert(text.as_str()) {
-            continue;
-        }
-        if let Some(hit) = scan_statements(text, call, cfg, label, host)? {
-            return Ok(Some(hit));
-        }
-    }
-    Ok(None)
-}
-
-/// The first protected operand of any statement of `text`, as a deny.
-fn scan_statements(
-    text: &str,
-    call: &Call,
-    cfg: &Config,
-    view: &str,
-    host: &Host,
-) -> Result<Option<Opinion>, Raised> {
-    let non_readers = strings(&cfg.non_readers);
-    let interpreters = strings(&cfg.interpreters);
-    let pattern_tools = strings(&cfg.pattern_tools);
-    let pattern_subcommands = strings(&cfg.pattern_subcommands);
-    let lists = Lists {
-        interpreters: &interpreters,
-        pattern_tools: &pattern_tools,
-        pattern_subcommands: &pattern_subcommands,
-    };
-    for stmt in statements(text) {
-        let own_head = head_of(stmt);
-        let mut head = own_head.clone();
-        if !head.is_empty() && non_readers.contains(&head.as_str()) {
-            // A command that cannot put a file's content on stdout, unless it
-            // RUNS one: then the statement is judged by what it runs.
-            // Every program it runs counts: `-exec ls {} \; -exec cat {} \;`
-            // is judged by `cat`.
-            let Some(delegate) = delegated_heads(stmt)
-                .into_iter()
-                .find(|h| !non_readers.contains(&h.as_str()))
-            else {
-                continue;
-            };
-            head = delegate;
-        }
-        // The PATTERN argument of a pattern tool is not a path and its
-        // metacharacters are not a glob; identified by offset, not by text.
-        let pattern_start = pattern_token_start(stmt, &head, lists);
-        let regex_only = is_unmistakable_regex(stmt, pattern_start);
-        // A glob reaching a head that runs on another filesystem opens nothing
-        // here.
-        let remote_fs = REMOTE_FS.contains(&head.as_str());
-        let body = strip_heredocs(stmt);
-        let word_end: HashMap<usize, usize> = words(&body).into_iter().collect();
-        for (cand, tok_start) in file_operands_spanned(stmt, &head, &interpreters) {
-            // For an ordinary pattern token only the glob expansion is
-            // withheld, never the literal match; only an unmistakable regex
-            // drops the candidate whole.
-            let from_pattern = pattern_start == Some(tok_start);
-            if from_pattern && regex_only {
+    // Every text a local shell runs, and three views of each: as written, its
+    // literal assignments expanded, its substitutions flattened. Heredoc bodies
+    // are blanked before any view is derived; one a local shell is FED arrives
+    // as a text of its own. Each view is labelled, because which one fired is
+    // half of the answer to "was this operand ever a path".
+    let start = start_of(&call.cwd, host)?;
+    let mut seen: HashSet<(String, Dirs)> = HashSet::new();
+    for item in local_texts(cmd, &start, host)? {
+        let base = strip_heredocs(&item.text);
+        let walk = Walk::new(&base, &item.cwds, host)?;
+        let flat = flatten_run_substitutions(&base);
+        // `None` when it outgrew its bound, and then KL-RUNNER refuses the call.
+        let expanded = expansion(&base).unwrap_or_else(|| base.clone());
+        let place = view_of(item.kind);
+        let whole = if item.kind == Some(Kind::Call) {
+            "the command"
+        } else {
+            place
+        };
+        // An expansion moves every offset after it, so that view walks itself.
+        // The flattened view keeps every offset, and reads its directories off
+        // the text it came from.
+        let views = [
+            (place.to_owned(), base.clone(), true),
+            (
+                format!("{whole} with its local variable assignments expanded"),
+                expanded,
+                false,
+            ),
+            (
+                format!("{whole} with its `$( … )` substitutions flattened"),
+                flat,
+                true,
+            ),
+        ];
+        for (label, text, walked) in views {
+            if !seen.insert((text.clone(), item.cwds.clone())) {
                 continue;
             }
-            let word = word_end
-                .get(&tok_start)
-                .and_then(|end| body.get(tok_start..*end))
-                .unwrap_or("");
-            let globbed = keeps_glob(word, &[own_head.as_str(), head.as_str()]);
-            let Some(protection) = is_protected(
-                &cand,
-                &call.cwd,
-                &cfg.protected,
-                &cfg.allowed,
-                !remote_fs && !from_pattern && globbed,
-                host,
-            )?
-            else {
-                continue;
-            };
-            // The deny fires either way; resolution only decides whether the
-            // refusal can also name what the file declares.
-            let (names, note) = match resolve(&cand, &call.cwd, host)? {
-                Some(resolved) if !resolved.is_empty() => names_for(&resolved),
-                _ => (Vec::new(), "unresolvable path"),
-            };
-            let shown_head = if head.is_empty() {
-                "unrecognised"
+            let own;
+            let dirs = if walked {
+                &walk
             } else {
-                head.as_str()
+                own = Walk::new(&text, &item.cwds, host)?;
+                &own
             };
-            let sentence = statement_sentence(view, &head, cfg);
-            let message = deny_text(
-                &cand,
-                &protection.pattern,
-                &names,
-                note,
-                &format!("command (`{shown_head}`)"),
-                Some(&provenance(&protection, &cand, Some(&sentence))),
-                host,
-            )?;
-            return Ok(Some(Opinion::Deny {
-                message,
-                detail: detail(vec![
-                    ("operand", Value::String(prefix(&cand, 120))),
-                    ("pattern", Value::String(protection.pattern.clone())),
-                    ("head", Value::String(prefix(&head, 40))),
-                    ("names", Value::from(names.len())),
-                    (
-                        "origin",
-                        Value::String(protection.origin.as_str().to_owned()),
-                    ),
-                    ("view", Value::String(view.to_owned())),
-                ]),
-            }));
+            if let Some(hit) = scan_statements(&text, cfg, dirs, &label, None, host)? {
+                return Ok(Some(hit));
+            }
+        }
+    }
+    script_deny(call, cfg, &start, host)
+}
+
+/// `_script_deny`: the same read, written into a script FILE this call runs.
+/// Only a statement that PRINTS is judged, and only for a program known to
+/// print the files it names.
+fn script_deny(
+    call: &Call,
+    cfg: &Config,
+    start: &Dirs,
+    host: &Host,
+) -> Result<Option<Opinion>, Raised> {
+    for (script, texts) in printed_scripts(call, cfg, &|| needle(cfg), start, Use::Fresh, host)? {
+        let bind = bind_names(&script.text);
+        let label = format!(
+            "the script {}, which this call runs and which prints it",
+            script.path
+        );
+        for item in &texts {
+            let walk = Walk::new(&item.text, &item.cwds, host)?;
+            if let Some(hit) = scan_statements(&item.text, cfg, &walk, &label, Some(&bind), host)? {
+                return Ok(Some(hit));
+            }
         }
     }
     Ok(None)
@@ -193,3 +128,13 @@ fn scan_statements(
 )]
 #[path = "../file_read_bash_tests.rs"]
 mod tests;
+
+#[cfg(test)]
+#[allow(
+    clippy::unwrap_used,
+    clippy::string_slice,
+    clippy::indexing_slicing,
+    clippy::panic
+)]
+#[path = "../file_read_where_tests.rs"]
+mod where_tests;

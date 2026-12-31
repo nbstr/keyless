@@ -30,6 +30,7 @@ use crate::hook::scriptpaths::resolve;
 use crate::hook::shell::text::sub;
 use crate::hook::shell::{head_of, statement_spans, strip_heredocs};
 use crate::hook::statement_writes::Statement;
+use crate::hook::vaultscan::Use;
 use crate::hook::verdict::Opinion;
 
 /// `_NEEDLE`: what a script holding one of these acts must contain.
@@ -73,7 +74,9 @@ pub(super) fn script_hit(
     host: &Host,
 ) -> Result<Option<Opinion>, Raised> {
     let mut judged: Option<(BTreeSet<String>, Context)> = None;
-    for script in run_scripts(call, cfg, &needle, host)? {
+    let start = super::guardfile::start_of(&call.cwd, host)?;
+    let first = start.first().map_or("", String::as_str);
+    for script in run_scripts(call, cfg, &interpreters, &needle, first, Use::Last, host)? {
         if !needle(&script.text) {
             continue;
         }
@@ -123,7 +126,7 @@ fn judge(
     let spans = statement_spans(&text);
     let walk = cwds(&text, std::slice::from_ref(&script.cwd), host)?;
     for (&(a, b), at) in spans.iter().zip(walk) {
-        let stmt = bind(sub(&text, a, b));
+        let stmt = bind.apply(sub(&text, a, b));
         let head = head_of(&stmt);
         if super::verb::keyless_disable_hit(&stmt)
             || (stmt.contains("uninstall")

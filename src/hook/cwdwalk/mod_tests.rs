@@ -24,9 +24,13 @@ fn a_cd_that_must_work_moves_the_next_statement_and_one_that_may_fail_keeps_both
     assert_eq!(walk("cd /x && cat a")[1], dirs(&["/x"]));
     assert_eq!(walk("cd /nope-kl; cat a")[1], dirs(&["/nope-kl", "/s"]));
     assert_eq!(walk("cd /x && a; b")[2], dirs(&["/x", "/s"]));
-    // `! cd /x && a` is `["/x", "/s"]` in Python, whose statement split leaves
-    // the `!` outside the statement. The Rust grammar keeps it inside, so the
-    // head reads as `!` there until the shell lane's port lands.
+}
+
+#[test]
+fn a_negated_cd_keeps_where_the_shell_stood_whether_the_bang_leads_or_follows_a_wrapper() {
+    assert_eq!(walk("! cd /x && cat a")[1], dirs(&["/x", "/s"]));
+    assert_eq!(walk("time ! cd /x && cat a")[1], dirs(&["/x", "/s"]));
+    assert_eq!(walk("time cd /x && cat a")[1], dirs(&["/x"]));
 }
 
 #[test]

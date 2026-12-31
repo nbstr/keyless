@@ -8,12 +8,20 @@
 //! Grep / Bash           DENY, carrying the names inline
 //! ```
 //!
-//! [`view`] writes the names-only view, [`bash`] reads a command's operands,
-//! [`message`] holds the refusal. The reasoning behind each rule is written in
-//! the Python module and stays there until it is deleted.
+//! [`view`] writes the names-only view, [`bash`] finds every text a command
+//! and its scripts run, [`statements`] judges each statement's operands in
+//! every directory it may run in, and [`message`] holds the refusal. A
+//! property read in inline code ([`member_reads`]) and an option's pattern or
+//! message ([`option_roles`]) are not paths. The reasoning behind each rule is
+//! written in the Python module and stays there until it is deleted.
 
 mod bash;
+mod flatten;
+mod member_reads;
 mod message;
+mod needle;
+mod option_roles;
+mod statements;
 mod view;
 
 use serde_json::{Map, Value};

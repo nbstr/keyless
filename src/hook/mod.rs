@@ -72,6 +72,8 @@ pub mod event;
 pub mod filetexts;
 pub mod fingerprint;
 pub mod kubectl;
+pub mod localtexts;
+pub mod printed;
 pub mod programs;
 pub mod pyjson;
 pub mod pyos;
