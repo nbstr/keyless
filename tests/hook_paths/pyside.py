@@ -200,5 +200,7 @@ def call():
 
 
 if __name__ == "__main__":
-    # The parity harness runs a script with no arguments, as it runs the hook.
-    {"record": record, "call": call}[sys.argv[1] if len(sys.argv) > 1 else "record"]()
+    # The parity harness runs a script with the hook's own arguments
+    # (`--registered-timeout`), as it runs the hook, and those mean `record`;
+    # the engine reads them from `sys.argv` itself.
+    {"record": record, "call": call}.get(sys.argv[1] if len(sys.argv) > 1 else "", record)()

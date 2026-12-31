@@ -560,8 +560,9 @@ class _Writers(object):
         return out
 
 
-def scripts_in(text, cwd, reading, outer=True, origin=None):
-    """[(text, origin, cwd)] for every file `text` hands the shell to run.
+def scripts_in(text, cwds, reading, outer=True, origin=None):
+    """[(text, origin, cwd)] for every file `text` hands the shell to run, `cwds`
+    the directories `text` runs in.
 
     One level only: the caller feeds each result back through its own scan and
     calls this again on it, which is where the depth bound is applied.
@@ -586,7 +587,7 @@ def scripts_in(text, cwd, reading, outer=True, origin=None):
     # because a write AFTER the run in the text can still be a write BEFORE it in
     # time (`bash x.sh & cat > x.sh <<EOF …`).
     stmts = []
-    for (start, end), ats in zip(spans, Walk(text, [cwd]).cwds):
+    for (start, end), ats in zip(spans, Walk(text, cwds).cwds):
         stmt = text[start:end]
         stmts.append((stmt, head_of(stmt), ats))
     heads = Heads(reading.call, text, {head for _stmt, head, _ats in stmts})

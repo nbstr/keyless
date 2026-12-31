@@ -310,6 +310,12 @@ crashes, so the discipline is layered:
 - **No blanket `try/except` around the checks.** That converts a crash into a
   silent skip — the same absence wearing a disguise — and you cannot write an
   assertion about a swallowed exception.
+- **Slowness is not failure.** Claude Code lets a call through once the entry's
+  `timeout` passes, so the engine refuses first: at four fifths of the limit its
+  command names with `--registered-timeout` (48 s of the 60 setup registers; 8 s
+  on an entry without the flag, which registered 10) it answers "Too long to
+  judge" and asks the session to split the call. A crash leaves no timer behind,
+  so it still fails open. `keyless_hooks/deadline.py` holds the mechanism.
 - **The battery drives it.** Hostile stdin shapes, wrong-typed fields, a
   raising check, five broken environments, an unwritable state directory, three
   corrupt configs, and a physically truncated module. Every one exits 0.
@@ -678,7 +684,9 @@ shell does not read as a here-document (`<<<`, quoted, commented, escaped, an
 arithmetic shift, one closed by its own substitution), a command another language
 hands to a process API (`os.system`, `subprocess.run([…])`, `execSync`, Perl's
 `system`), a script that runs its own arguments (`perl -e 'alarm 90; exec @ARGV'
-…`), `$'…'` quoting, a symlink, a `..` traversal, a variable
+…`), the command `find -exec`, `-execdir`, `-ok` or `-okdir` runs, a shell string
+joined from quoted pieces (`bash -c 'o''p read …'`), a script a shell string
+names after a `cd`, `$'…'` quoting, a symlink, a `..` traversal, a variable
 assigned in the same command, `for … in .env`, subshells, brace groups, `xxd`,
 `base64`, `od`, `strings`, `nl`, `tr`, `cp`, `mv`, and the same set aimed at the
 vault CLIs and the environment dumps.
@@ -798,8 +806,9 @@ hooks/
 │   ├── executed.py            every text a command runs as a command line
 │   ├── process_calls.py       the commands another language's program runs
 │   ├── argv_exec.py           a one-liner that runs its own arguments
+│   ├── delegation.py          the command `find -exec` runs, as words of the statement
 │   ├── localtexts.py          the texts THIS machine's shell runs, and where
-│   ├── dollar_quotes.py       a word in `$'…'`, as the program receives it
+│   ├── dollar_quotes.py       a quoted word, as the program receives it
 │   ├── output_names.py        files a statement writes without spelling their path
 │   ├── cwdwalk.py             the directories a statement may run in, after `cd`
 │   ├── filetexts.py           the script files a call runs, for KL-FILE, KL-ENV, KL-SWITCH

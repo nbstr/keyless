@@ -26,14 +26,14 @@ debt: `_DEPTH` files deep, `vaultscan`'s bound, and what `scriptpaths` leaves un
 import re
 
 from . import vaultscan
-from .cwdwalk import start_of
-from .executed import command_texts
+from .cwdwalk import Walk, start_of
+from .executed import command_texts_in
 from .printed import printed_texts
 from .scriptpaths import MAX_SCRIPT_BYTES, read
 from .scripts import Reading, scripts_in
 from .seal import innermost_child, keyless_run_tail
 from .secretpaths import is_protected
-from .shellview import expansion, statements
+from .shellview import expansion
 
 __all__ = ["Script", "printed_scripts", "run_scripts", "bind_names"]
 
@@ -74,11 +74,11 @@ def _follow(payload, cfg, needle, printed):
     reading = Reading(cmd)
     start = start_of(payload)[0]
     out = []
-    level = [(text, start, None) for text in _call_texts(cmd, cfg, printed, start)]
+    level = [(text, cwds, None) for text, cwds in _call_texts(cmd, cfg, printed, start)]
     for _depth in range(_DEPTH):
         nested = []
-        for text, cwd, origin in level:
-            for body, path, at in scripts_in(text, cwd, reading,
+        for text, cwds, origin in level:
+            for body, path, at in scripts_in(text, cwds, reading,
                                              outer=origin is None, origin=origin):
                 if path and is_protected(path, at, cfg):
                     continue
@@ -88,9 +88,10 @@ def _follow(payload, cfg, needle, printed):
                 if printed and (wanted or manifest or needle.search(body)):
                     texts = _printed(payload, body, script.cwd)
                 out.append((script, texts))
-                for inner in ([t.text for t in texts] if printed
-                              else command_texts(body, cfg.interpreters)):
-                    nested.append((inner, script.cwd, path))
+                for inner, ran in ([(t.text, t.cwds) for t in texts] if printed
+                                   else command_texts_in(body, cfg.interpreters,
+                                                         [script.cwd])):
+                    nested.append((inner, ran, path))
         level = nested
         if not wanted and not manifest:
             # Every file that spells it has been reached.
@@ -124,23 +125,25 @@ def _holding(payload, cfg, needle):
 
 
 def _call_texts(cmd, cfg, printed, start):
-    """The call's own command lines — those that print, when that is the
-    reading — and the child of each `keyless run`."""
+    """[(text, cwds)] — the call's own command lines, those that print when that
+    is the reading, and the child of each `keyless run`, each with the
+    directories it runs in."""
     out = {}
-    pending = [cmd]
+    pending = [(cmd, [start])]
     while pending:
-        top = pending.pop()
-        for text in ([t.text for t in printed_texts(top, [start])] if printed
-                     else command_texts(top, cfg.interpreters)):
+        top, where = pending.pop()
+        for text, cwds in ([(t.text, t.cwds) for t in printed_texts(top, where)] if printed
+                           else command_texts_in(top, cfg.interpreters, where)):
             for view in (text, expansion(text)):
-                if view is None or view in out:
+                if view is None or (view, tuple(cwds)) in out:
                     continue
-                out[view] = True
-                for stmt in statements(view):
-                    child, sealed = innermost_child(*keyless_run_tail(stmt))
+                out[(view, tuple(cwds))] = cwds
+                walk = Walk(view, cwds)
+                for (a, b), ran in zip(walk.spans, walk.cwds):
+                    child, sealed = innermost_child(*keyless_run_tail(view[a:b]))
                     if child and not (sealed and printed):
-                        pending.append(child)
-    return list(out)
+                        pending.append((child, ran))
+    return [(view, cwds) for (view, _key), cwds in out.items()]
 
 
 _BINDING = re.compile(

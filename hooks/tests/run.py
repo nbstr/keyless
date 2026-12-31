@@ -26,7 +26,9 @@ import test_contract_heredoc  # noqa: E402
 import test_contract_vault  # noqa: E402
 import test_contract_write  # noqa: E402
 import test_cwd_walk  # noqa: E402
+import test_delegated_commands  # noqa: E402
 import test_daemon_advice  # noqa: E402
+import test_deadline  # noqa: E402
 import test_failopen  # noqa: E402
 import test_false_positive_assign  # noqa: E402
 import test_false_positive_env  # noqa: E402
@@ -51,6 +53,7 @@ import test_script_reads  # noqa: E402
 import test_sealed_run  # noqa: E402
 import test_seen_evidence  # noqa: E402
 import test_shell_grammar  # noqa: E402
+import test_shell_string_spellings  # noqa: E402
 import test_switch  # noqa: E402
 import test_switch_declarations  # noqa: E402
 import test_switch_guardfile_programs  # noqa: E402
@@ -95,11 +98,13 @@ MIN_CHECKS = {
     "test_guard_grammar": 100,
     "test_adversarial": 60,
     "test_cwd_walk": 50,
+    "test_delegated_commands": 150,
     "test_not_a_path": 85,
     "test_run_config": 60,
     "test_script_reads": 80,
     "test_seen_evidence": 15,
     "test_daemon_advice": 15,
+    "test_deadline": 25,
     "test_install": 8,
     "test_latency": 4,
     "test_latency_controls": 10,
@@ -112,6 +117,7 @@ MIN_CHECKS = {
     "test_script_indirection": 50,
     "test_sealed_run": 45,
     "test_shell_grammar": 40,
+    "test_shell_string_spellings": 90,
     "test_switch": 40,
     "test_switch_declarations": 90,
     "test_switch_guardfile_programs": 400,
@@ -131,7 +137,7 @@ def main():
               test_false_positive_vault, test_false_positive_file,
               test_false_positive_env, test_false_positive_assign,
               test_false_positive_write,
-              test_failopen,
+              test_failopen, test_deadline,
               test_adversarial, test_shell_grammar, test_guard_grammar,
               test_foreign_commands,
               test_daemon_advice,
@@ -145,6 +151,7 @@ def main():
               test_act_not_word, test_paths, test_clobber,
               test_cwd_walk, test_not_a_path, test_script_reads,
               test_run_config, test_seen_evidence,
+              test_delegated_commands, test_shell_string_spellings,
               test_latency.CONTROLS]
     if not fast:
         layers.append(test_latency)

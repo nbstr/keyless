@@ -4,12 +4,15 @@
 use super::MARKER;
 
 /// One registered handler whose command names the Python pack.
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq)]
 pub(super) struct Entry {
     /// The settings key it is registered under, `PreToolUse` and the like.
     pub(super) event: String,
     /// The command exactly as the settings file holds it.
     pub(super) command: String,
+    /// The handler's `timeout` in seconds, when it is a number. `None` leaves
+    /// the harness's own default, which doctor does not know.
+    pub(super) timeout: Option<f64>,
 }
 
 /// Every handler under `hooks.<event>[].hooks[]` whose `command` names the pack.
@@ -40,6 +43,7 @@ pub(super) fn entries(text: &str) -> Result<Vec<Entry>, String> {
                     found.push(Entry {
                         event: event.clone(),
                         command: command.to_owned(),
+                        timeout: handler.get("timeout").and_then(serde_json::Value::as_f64),
                     });
                 }
             }
@@ -131,6 +135,16 @@ mod tests {
         let found = entries(text).expect("json");
         let events: Vec<&str> = found.iter().map(|entry| entry.event.as_str()).collect();
         assert_eq!(events, ["PreToolUse", "Stop"]);
+        assert_eq!(found[0].timeout, None);
+        let timed = entries(
+            r#"{"hooks": {"PreToolUse": [{"hooks": [
+                {"command": "python3 /a/keyless_hook.py", "timeout": 60},
+                {"command": "python3 /b/keyless_hook.py", "timeout": "60"}
+            ]}]}}"#,
+        )
+        .expect("json");
+        let timeouts: Vec<Option<f64>> = timed.iter().map(|entry| entry.timeout).collect();
+        assert_eq!(timeouts, [Some(60.0), None]);
         assert!(entries("[1, 2]").expect("json").is_empty());
         assert!(entries("{").is_err());
     }

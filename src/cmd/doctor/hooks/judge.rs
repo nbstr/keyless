@@ -193,6 +193,7 @@ mod tests {
         let entry = Entry {
             event: "PreToolUse".to_owned(),
             command: "python3 ~/work/hooks/keyless_hook.py".to_owned(),
+            timeout: None,
         };
         assert!(
             matches!(judge(&entry, &env), Verdict::Present { .. }),
@@ -212,6 +213,7 @@ mod tests {
             let entry = Entry {
                 event: "PreToolUse".to_owned(),
                 command: format!("python3 {spelling}/work/hooks/keyless_hook.py"),
+                timeout: None,
             };
             assert!(
                 matches!(judge(&entry, &env), Verdict::Present { .. }),
@@ -233,6 +235,7 @@ mod tests {
         let entry = Entry {
             event: "PreToolUse".to_owned(),
             command: r#"w="${CLAUDE_CONFIG_DIR:-$HOME/.claude}/tools/runner"; [ -x "$w" ] || w=python3; exec "$w" "${HOME}/work/hooks/keyless_hook.py""#.to_owned(),
+            timeout: None,
         };
         assert!(
             matches!(judge(&entry, &env), Verdict::ShellProgram { .. }),
@@ -248,6 +251,7 @@ mod tests {
                 "python3 '{}'",
                 punctuated.join("hooks/keyless_hook.py").display()
             ),
+            timeout: None,
         };
         assert!(
             matches!(judge(&quoted, &env), Verdict::Present { .. }),
@@ -260,6 +264,7 @@ mod tests {
             let prefixed = Entry {
                 event: "PreToolUse".to_owned(),
                 command: format!("{first} ${{HOME}}/work/hooks/keyless_hook.py"),
+                timeout: None,
             };
             assert!(
                 matches!(judge(&prefixed, &env), Verdict::ShellProgram { .. }),
@@ -282,6 +287,7 @@ mod tests {
         let entry = Entry {
             event: "PreToolUse".to_owned(),
             command: "python3 hooks/keyless_hook.py".to_owned(),
+            timeout: None,
         };
         assert!(
             matches!(judge(&entry, &HookEnv::unknown()), Verdict::Relative { .. }),

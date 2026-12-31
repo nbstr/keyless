@@ -14,15 +14,16 @@ is what makes the gates agree. KL-FILE reads the narrower set a LOCAL shell runs
 in `localtexts.py`, built on the same `executed_view`.
 """
 
+from .cwdwalk import Walk
 from .languages import BACKTICK_RUNS_SHELL, is_foreign
 from .programs.shellword import produced_program
 from .programs.source import LANGUAGE, doc_for, source_of
 from .shellview import (flatten_substitutions, heredocs, head_of,
-                        interpreter_payloads, statements_before,
+                        interpreter_payloads_at, statements_before,
                         statement_spans, statements, stripped, substitution_spans)
 
 __all__ = ["executed_view", "flatten_run_substitutions", "fed_bodies", "process_commands", "work_bound",
-           "command_texts"]
+           "command_texts", "command_texts_in"]
 
 
 def executed_view(cmd, docs=None):
@@ -132,6 +133,11 @@ def fed_bodies(docs, interpreters):
     unquoted delimiter is still EXPANDED by the outer shell first; `command_texts`
     reads those `$(…)` off the enclosing text, where they stay visible.
     """
+    return [body for _doc, body in _fed_bodies(docs, interpreters)]
+
+
+def _fed_bodies(docs, interpreters):
+    """[(Heredoc, command line)] — `fed_bodies`, each with the document it is in."""
     out = []
     for doc in docs:
         heads = [h for h in (head_of(stmt) for stmt in statements(doc.opener))
@@ -139,11 +145,11 @@ def fed_bodies(docs, interpreters):
         if not heads:
             continue
         if not all(is_foreign(h) for h in heads):
-            out.append(doc.body)
+            out.append((doc, doc.body))
             continue
         if any(h in BACKTICK_RUNS_SHELL for h in heads):
             view = executed_view(doc.body)
-            out.extend(doc.body[a:b] for a, b, backquoted in substitution_spans(view)
+            out.extend((doc, doc.body[a:b]) for a, b, backquoted in substitution_spans(view)
                        if backquoted)
     return out
 
@@ -152,6 +158,12 @@ def process_commands(text, docs, interpreters):
     """The commands the foreign programs in `text` hand to a process API — inline
     code, a here-string, a here-document, or text piped in by `echo`, `printf`
     or `cat <<EOF`. `process_calls.py` says which calls those are."""
+    return [command for _at, command in _process_commands(text, docs, interpreters)]
+
+
+def _process_commands(text, docs, interpreters):
+    """[(offset, command)] — `process_commands`, each with the offset of the
+    statement that hands it on."""
     if not any(head in text for head in LANGUAGE):
         return []
     # Imported at its use: compiling its patterns costs every call that runs no
@@ -176,7 +188,7 @@ def process_commands(text, docs, interpreters):
             if view[spans[k][1]:spans[k + 1][0]].strip() in ("|", "|&"):
                 source = source.fed(_fed_through(text[spans[k][0]:spans[k][1]], unused))
         for code in source.texts:
-            out.extend(shell_commands(source.language, code))
+            out.extend((start, command) for command in shell_commands(source.language, code))
     return out
 
 
@@ -244,29 +256,49 @@ def command_texts(cmd, interpreters):
     single quotes, a quoted heredoc or an escaped backtick are not read as
     commands. The body is sliced from the RAW text at the offsets the view found.
     """
+    return [text for text, _cwds in command_texts_in(cmd, interpreters)]
+
+
+def command_texts_in(cmd, interpreters, start=None):
+    """[(text, cwds)] — `command_texts`, each text with the directories it runs
+    in when `start` is the list `cmd` starts in, and None when it is None.
+
+    `cd sub && bash -c 'bash ../k.sh'` runs `../k.sh` from `sub`: a text nested
+    in a statement runs where that statement does (`cwdwalk`). One text run from
+    two directories is two texts, since a script it names may be two files.
+    """
     out = []
     seen = set()
     left = work_bound(cmd)
-    frontier = [cmd or ""]
+    frontier = [(cmd or "", start)]
     for level in range(_TEXT_DEPTH + 1):
         nxt = []
-        for text in frontier:
-            if left < 0 or text in seen or not text.strip():
+        for text, cwds in frontier:
+            key = (text, None if cwds is None else tuple(cwds))
+            if left < 0 or key in seen or not text.strip():
                 continue
             left -= len(text)
-            seen.add(text)
-            out.append(text)
+            seen.add(key)
+            out.append((text, cwds))
             if level == _TEXT_DEPTH:
                 continue
+            at = Walk(text, cwds).at if cwds is not None else _nowhere
             docs = heredocs(text)
-            nxt.extend(text[a:b] for a, b, _ in substitution_spans(executed_view(text, docs)))
-            payloads = interpreter_payloads(text, interpreters, depth=1)
-            nxt.extend(payloads)
+            nxt.extend((text[a:b], at(a))
+                       for a, b, _ in substitution_spans(executed_view(text, docs)))
+            payloads = interpreter_payloads_at(text, interpreters, depth=1)
+            nxt.extend((payload, at(offset)) for offset, payload in payloads)
             # At the last level a payload is returned and not opened, so there a
             # body inside it is still read from here.
             opened = level + 1 < _TEXT_DEPTH
-            nxt.extend(fed_bodies([doc for doc in docs if not (
-                opened and _read_as_payload(doc, text, payloads))], interpreters))
-            nxt.extend(process_commands(text, docs, interpreters))
+            inside = [payload for _offset, payload in payloads]
+            fed = [doc for doc in docs if not (opened and _read_as_payload(doc, text, inside))]
+            nxt.extend((body, at(doc.start)) for doc, body in _fed_bodies(fed, interpreters))
+            nxt.extend((command, at(offset))
+                       for offset, command in _process_commands(text, docs, interpreters))
         frontier = nxt
     return out
+
+
+def _nowhere(_offset):
+    return None

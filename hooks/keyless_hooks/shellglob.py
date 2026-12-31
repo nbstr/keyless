@@ -29,8 +29,9 @@ __all__ = ["SELF_GLOBBING", "LOCAL_SHELLS", "REMOTE_FS", "shell_globs",
 
 import re
 
-from .dollar_quotes import quoted_text
-from .shellview import head_of, rest_after_head, statements, tokens, unquote, words
+from .dollar_quotes import quoted_text, shell_value
+from .shellview import (code_words, head_of, rest_after_head, statements, tokens,
+                        unquote, words)
 
 # Programs that interpret glob metacharacters in their own arguments — a path
 # filter, a pathspec, an include rule — and can emit the content of what matched.
@@ -145,15 +146,13 @@ def local_shell_payloads(cmd, depth=2):
             continue
         if head == "eval":
             rest = rest_after_head(stmt)
-            inner = " ".join(quoted_text(rest[a:b]) or unquote(rest[a:b])
-                             for a, b in words(rest))
-            found = [inner] if inner.strip() else []
+            spans = words(rest)
+            inner = " ".join(quoted_text(rest[a:b]) or unquote(rest[a:b]) for a, b in spans)
+            # `eval 'e''nv'` runs `env`: the words joined as the shell joins them.
+            joined = " ".join(shell_value(rest[a:b]) or rest[a:b] for a, b in spans)
+            found = [t for t in dict.fromkeys((inner, joined)) if t.strip()]
         else:
-            found = []
-            for a, b in words(stmt):
-                inner = quoted_text(stmt[a:b])
-                if inner is not None and inner.strip():
-                    found.append(inner)
+            found = code_words(stmt, words(stmt))
         for inner in found:
             out.append(inner)
             out.extend(local_shell_payloads(inner, depth - 1))
