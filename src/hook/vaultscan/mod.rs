@@ -21,11 +21,14 @@
 //! `tests/hook_parity.rs`.
 
 mod functions;
+mod kept;
 mod piped;
 mod seal;
 mod texts;
 mod verbs;
 
+pub use kept::{Use, kept_scan};
+pub use seal::{innermost_child, keyless_run_tail};
 pub use texts::Blind;
 pub use verbs::{is_help, verb_path};
 

@@ -3,10 +3,11 @@
 
 use serde_json::{Value, json};
 
-use super::{CHECK, MASK, decide as run};
+use super::{CHECK, MASK, decide};
 use crate::hook::call::{Call, ToolKind};
 use crate::hook::config::Config;
 use crate::hook::event::Event;
+use crate::hook::pyos::Host;
 use crate::hook::verdict::Opinion;
 
 /// A pre-tool-use Bash call running `cmd`.
@@ -24,6 +25,11 @@ pub(super) fn bash(cmd: &str) -> Call {
         permission_mode: String::new(),
         response: Value::Null,
     }
+}
+
+/// KL-ENV's decision, in this process's directory.
+fn run(call: &Call, cfg: &Config) -> Option<Opinion> {
+    decide(call, cfg, &Host::from_process()).unwrap()
 }
 
 fn kl_env(cmd: &str) -> Option<Opinion> {

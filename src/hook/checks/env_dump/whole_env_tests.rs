@@ -12,7 +12,7 @@ fn verdict(cmd: &str) -> Option<Value> {
 }
 
 fn verdict_with(cmd: &str, cfg: &Config) -> Option<Value> {
-    match interpreter_dump(cmd, cfg) {
+    match interpreter_dump(cmd, cfg, None) {
         Some(Opinion::Deny { detail, .. }) => Some(Value::Object(detail)),
         None => None,
         other => panic!("{cmd:?}: expected a deny or nothing, got {other:?}"),
@@ -122,6 +122,7 @@ fn the_message_names_the_binary_and_the_expression() {
     let Some(Opinion::Deny { message, .. }) = interpreter_dump(
         "python3 -c 'import os; print(os.environ)'",
         &Config::default(),
+        None,
     ) else {
         panic!("no deny");
     };
@@ -133,4 +134,14 @@ fn the_message_names_the_binary_and_the_expression() {
         "{message}"
     );
     assert!(message.contains("`{ ...process.env }`"), "{message}");
+}
+
+// Python's `_interpreter_dump` reads every text `command_texts` finds, so an
+// interpreter inside a substitution is read (#193, nbstr/keyless#82).
+#[test]
+fn an_interpreter_inside_a_substitution_is_read() {
+    assert_eq!(
+        verdict("echo \"$(python3 -c 'import os; print(os.environ)')\""),
+        Some(json!({"verb": "python3", "expr": "os.environ"}))
+    );
 }

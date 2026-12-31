@@ -18,8 +18,8 @@
 //! fail doubles the places a relative path after it can lead, so the list is
 //! cut to [`MAX_DIRS`], keeping where every `cd` succeeded, where the call
 //! started, and where the disk says the shell stands now. This is
-//! `hooks/keyless_hooks/cwdwalk.py`; the vault family's script reader is its
-//! first Rust caller.
+//! `hooks/keyless_hooks/cwdwalk.py`. The vault family's script reader, KL-FILE
+//! and the readers of local and printed texts call it.
 //!
 //! debt: past `MAX_DIRS`, a directory is not judged when only a mix of
 //!       failures leads there AND the disk does not show it yet. A `cd` inside
@@ -29,10 +29,12 @@
 //!       Upgrade trigger: a replayed session reads a protected file through one.
 
 mod moves;
+mod walk;
 
 use moves::{Shell, bounded, moved};
+pub use walk::Walk;
 
-use super::pyos::{Host, Raised};
+use super::pyos::{Host, Raised, isabs};
 use super::shell::text::{py_strip, sub};
 use super::shell::{Starts, head_of, head_readings, statement_spans, stripped};
 
@@ -44,6 +46,19 @@ pub const MAX_DIRS: usize = 8;
 
 /// Directories, `""` standing for one that cannot be named.
 pub type Dirs = Vec<String>;
+
+/// `start_of`: the directory a tool call starts in, as the one-entry list a
+/// walk takes: its `cwd` when that is absolute, this process's otherwise.
+///
+/// # Errors
+///
+/// Where `os.getcwd()` raises.
+pub fn start_of(cwd: &str, host: &Host) -> Result<Dirs, Raised> {
+    if !cwd.is_empty() && isabs(cwd) {
+        return Ok(vec![cwd.to_owned()]);
+    }
+    Ok(vec![host.getcwd()?.to_owned()])
+}
 
 /// `Walk(text, start).cwds`: for each of `statement_spans(text)`, the
 /// directories it may run in.
