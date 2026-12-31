@@ -389,6 +389,12 @@ fn dispatch() -> i32 {
         }
 
         Verb::Setup(args) => {
+            if args.no_skill {
+                eprintln!(
+                    "{NAME}: --no-skill is now --no-guide: setup writes no skill file, and \
+                     the flag leaves out the pointer that gives every session the guide"
+                );
+            }
             let interactive = io::stdin().is_terminal() && io::stdout().is_terminal();
             let resolved = setup_paths(&args.scope);
             let request = SetupRequest {
@@ -397,7 +403,7 @@ fn dispatch() -> i32 {
                 dry_run: args.dry_run,
                 restore: args.restore,
                 with_daemon: args.daemon,
-                with_skill: !args.no_skill,
+                with_guide: !(args.no_guide || args.no_skill),
                 interactive,
                 assume_yes: args.yes,
                 only: args.store.as_deref(),
@@ -434,7 +440,7 @@ fn dispatch() -> i32 {
                     dry_run: false,
                     restore: false,
                     with_daemon: false,
-                    with_skill: true,
+                    with_guide: true,
                     interactive: false,
                     assume_yes: true,
                     only: None,
