@@ -13,7 +13,8 @@ drive both engines with the same environment.
                                         interpreter then stays up until any
                                         timer still armed has fired, so one left
                                         armed answers and one disarmed does not
-    KEYLESS_HOOK_TEST_CRASH=abort       the check aborts the interpreter
+    KEYLESS_HOOK_TEST_CRASH=abort       the check kills the interpreter with
+                                        SIGKILL, as an abort would with SIGABRT
 
 Every argument is passed to the engine as `keyless_engine.py` passes it.
 """
@@ -42,7 +43,10 @@ def _slow(_payload, _cfg):
         atexit.register(_outlive_the_timer)
         raise SystemExit(3)
     if crash == "abort":
-        os.abort()
+        # Killed by a signal, as `os.abort()` would be, but by SIGKILL: macOS
+        # raises a crash report for SIGABRT on every run, and the fail-open
+        # property is the same for any signal that takes the interpreter down.
+        os.kill(os.getpid(), signal.SIGKILL)
     return None
 
 

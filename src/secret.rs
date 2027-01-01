@@ -34,7 +34,9 @@
 //!   memory, because nothing is freed and the process ends; the residual
 //!   exposure is a core dump written from a still-populated address space.
 //!   `tests/panic_aborts.rs` drives a panic through each entry point and
-//!   requires `SIGABRT`, so the sentence above cannot go quietly out of date.
+//!   requires it to end the process on a signal (`SIGKILL` for a panic a test
+//!   drives, see [`crate::panics`]), so the sentence above cannot go quietly out
+//!   of date.
 //! - **Copies this type never owned.** The pipe buffer a backend wrote through,
 //!   the environment block `std::process::Command` builds, and the kernel's copy
 //!   of it are not ours to scrub.

@@ -300,7 +300,9 @@ fn a_python_engine_that_fails_is_no_opinion_never_the_rust_engine() {
     for body in [
         format!("sys.stdout.write({FAKE_ANSWER:?}); sys.stdout.flush(); sys.exit(1)"),
         "sys.exit(2)".to_owned(),
-        "os.abort()".to_owned(),
+        // Killed by a signal. SIGKILL and not `os.abort()`: macOS files a crash
+        // report, with a dialog, for every SIGABRT.
+        "os.kill(os.getpid(), 9)".to_owned(),
     ] {
         case.fake_engine(&body);
         case.hooks_json(&json!({"engine": "python"}));

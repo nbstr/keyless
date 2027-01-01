@@ -226,7 +226,7 @@ fn a_crash_still_fails_open_with_the_deadline_armed() {
         &[("KEYLESS_TEST_PANIC", "hook-engine")],
         &bash("PreToolUse", "cat .env"),
     );
-    // SIGABRT: not exit 2, so the agent lets the call through, and nothing on
+    // Killed by a signal: not exit 2, so the agent lets the call through, and nothing on
     // stdout for it to read, the watchdog included.
     assert_eq!(crashed.output.status.code(), None, "{:?}", crashed.output);
     assert!(crashed.output.stdout.is_empty(), "{:?}", crashed.output);
