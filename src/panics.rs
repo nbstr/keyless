@@ -10,7 +10,8 @@
 //! statement of `keyless`'s and `keylessd`'s `main` is [`install`], and from
 //! then on a panic anywhere but inside [`isolate`] prints the default report and
 //! calls [`std::process::abort`] from the hook, before any frame unwinds or any
-//! destructor runs.
+//! destructor runs. A panic a debug build drives on purpose ([`test_panic_at`])
+//! ends by SIGKILL instead, for the reason [`DRIVEN`] gives.
 //!
 //! Inside [`isolate`] the hook writes nothing at all, because the panic message
 //! of a check may carry what the check was reading, and the caller records the
@@ -20,10 +21,19 @@
 use std::cell::Cell;
 use std::panic::{self, AssertUnwindSafe};
 use std::sync::Once;
+use std::sync::atomic::{AtomicBool, Ordering};
 
 thread_local! {
     static ISOLATING: Cell<bool> = const { Cell::new(false) };
 }
+
+/// Set by [`test_panic_at`] just before the panic it drives, in a debug build.
+/// Such a panic ends the process by SIGKILL instead of an abort: macOS files a
+/// crash report, and puts up a dialog, for every SIGABRT, and the suites drive
+/// thousands of these. Either signal ends the process before a frame unwinds,
+/// with no exit status and nothing more written, which is the property the
+/// tests hold. A release build never sets it, so a real panic still aborts.
+static DRIVEN: AtomicBool = AtomicBool::new(false);
 
 /// Install the abort-unless-isolating panic hook. Idempotent.
 ///
@@ -38,6 +48,9 @@ pub fn install() {
                 return;
             }
             report(info);
+            if DRIVEN.load(Ordering::SeqCst) {
+                let _ = nix::sys::signal::raise(nix::sys::signal::Signal::SIGKILL);
+            }
             std::process::abort();
         }));
     });
@@ -115,6 +128,7 @@ pub fn panicking_check_requested() -> bool {
 #[allow(clippy::panic)]
 pub fn test_panic_at(site: &str) {
     if test_trigger(site) {
+        DRIVEN.store(true, Ordering::SeqCst);
         panic!("{TEST_PANIC}={site}");
     }
 }

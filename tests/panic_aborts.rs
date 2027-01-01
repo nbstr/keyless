@@ -6,7 +6,9 @@
 //! scrub limit in `src/secret.rs` says so. That sentence is true only while the
 //! first statement of each `main` installs `keyless::panics`, and these tests
 //! are what tie it to a fact: each drives a real panic through one entry point,
-//! with `KEYLESS_TEST_PANIC`, and requires `SIGABRT`. The isolated check is
+//! with `KEYLESS_TEST_PANIC`, and requires the process to end by SIGKILL, which
+//! is how the hook ends a panic a debug build drives on purpose
+//! (`keyless::panics`: macOS reports every SIGABRT). The isolated check is
 //! registered by `KEYLESS_HOOK_TEST_PANICKING_CHECK=1` instead. A default panic exits 101,
 //! so a hook installed late, or one that returns instead of aborting, fails
 //! here.
@@ -21,7 +23,8 @@ use std::process::Output;
 
 use hook_support::{BIN, DAEMON, Sandbox, feed, payload};
 
-const SIGABRT: i32 = 6;
+/// How the hook ends a driven panic: see `keyless::panics`.
+const SIGKILL: i32 = 9;
 
 // The trigger exists only in a debug build; a release build of this file
 // refuses to compile rather than passing on nothing.
@@ -31,7 +34,7 @@ const _: () = assert!(
 );
 
 fn aborted(output: &Output) -> bool {
-    output.status.signal() == Some(SIGABRT)
+    output.status.signal() == Some(SIGKILL)
 }
 
 fn bash() -> Vec<u8> {
