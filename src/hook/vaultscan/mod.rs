@@ -28,6 +28,7 @@ mod texts;
 mod verbs;
 
 pub use kept::{Use, kept_scan};
+pub use piped::{Piped, piped_programs_at};
 pub use seal::{innermost_child, keyless_run_tail};
 pub use texts::Blind;
 pub use verbs::{is_help, verb_path};

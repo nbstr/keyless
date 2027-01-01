@@ -214,6 +214,26 @@ GRAMMAR = {
         args_are_string=True),
     # unbuffer(1), expect: unbuffer [-p] program.
     "unbuffer": Grammar(_s(flags="p")),
+    # parallel(1) GNU: parallel [options] [command [arguments]] (::: args |
+    # :::: argfiles)…; the command words are joined and run by a shell unless
+    # -q. Read from its manual rather than a local binary. An option left out is
+    # UNKNOWN, read both ways, which is the fail-closed direction.
+    "parallel": Grammar(
+        _s(flags="0kquvXmgD", values="jPSaEdLnNsCIM", optional="ile"),
+        _l(flags=("null", "keep-order", "ungroup", "quote", "verbose", "dry-run",
+                  "eta", "bar", "progress", "tag", "line-buffer", "lb", "group",
+                  "no-notice", "pipe", "pipepart", "shebang", "xargs", "transfer",
+                  "cleanup", "nonall", "onall", "no-run-if-empty", "will-cite",
+                  "citation", "linebuffer", "keeporder", "silent") + _HELP,
+           values=("jobs", "max-procs", "sshlogin", "sshloginfile", "slf",
+                   "arg-file", "delimiter", "max-lines", "max-args", "max-chars",
+                   "colsep", "tmpdir", "joblog", "results", "res", "timeout",
+                   "delay", "memfree", "load", "retries", "basefile", "bf",
+                   "return", "workdir", "wd", "env", "halt", "termseq",
+                   "tagstring", "block", "recend", "recstart", "header", "nice",
+                   "shuf", "sshdelay", "ssh"),
+           optional=("eof", "replace", "max-replace-args")),
+        args_are_string=True),
 }
 
 WRAPPERS = frozenset(GRAMMAR)

@@ -28,6 +28,7 @@ import re
 from . import vaultscan
 from .cwdwalk import Walk, start_of
 from .executed import command_texts_in
+from .piped import LITERAL, piped_programs_at
 from .printed import printed_texts
 from .scriptpaths import MAX_SCRIPT_BYTES, read
 from .scripts import Reading, scripts_in
@@ -126,14 +127,25 @@ def _holding(payload, cfg, needle):
 
 def _call_texts(cmd, cfg, printed, start):
     """[(text, cwds)] — the call's own command lines, those that print when that
-    is the reading, and the child of each `keyless run`, each with the
-    directories it runs in."""
+    is the reading, the child of each `keyless run` and the program each literal
+    printer pipes into a shell, each with the directories it runs in."""
     out = {}
     pending = [(cmd, [start])]
     while pending:
         top, where = pending.pop()
-        for text, cwds in ([(t.text, t.cwds) for t in printed_texts(top, where)] if printed
-                           else command_texts_in(top, cfg.interpreters, where)):
+        if printed:
+            shown = printed_texts(top, where)
+            texts = [(t.text, t.cwds) for t in shown]
+            # A producer piped into a shell is no printing statement, so the
+            # printing view has blanked it: read the pipes off the call itself,
+            # where the shell that runs the program prints.
+            walk = Walk(top, where)
+            for offset, kind, program, sealed in piped_programs_at(top):
+                if kind == LITERAL and not sealed and shown[0].text[offset:offset + 1].strip():
+                    pending.append((program, walk.at(offset)))
+        else:
+            texts = command_texts_in(top, cfg.interpreters, where)
+        for text, cwds in texts:
             for view in (text, expansion(text)):
                 if view is None or (view, tuple(cwds)) in out:
                     continue
@@ -143,6 +155,11 @@ def _call_texts(cmd, cfg, printed, start):
                     child, sealed = innermost_child(*keyless_run_tail(view[a:b]))
                     if child and not (sealed and printed):
                         pending.append((child, ran))
+                # `echo 'bash x.sh' | sh` and `eval "$(echo 'bash x.sh')"` run
+                # the program a literal printer hands a shell (`piped`).
+                for offset, kind, program, sealed in piped_programs_at(view):
+                    if kind == LITERAL and not (sealed and printed):
+                        pending.append((program, walk.at(offset)))
     return [(view, cwds) for (view, _key), cwds in out.items()]
 
 

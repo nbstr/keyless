@@ -183,6 +183,7 @@ DENY = [
     ("script_c", "sudo -u x script -qc '" + V + "' /dev/null",
      "script -c STRING, behind a wrapper value"),
     ("watch_string", "watch -n 5 '" + V + "'", "watch joins its words for `sh -c`"),
+    ("parallel_j", "parallel -j 2 " + V + " ::: x", "parallel -j N, its command's words"),
     ("unbuffer_p", "unbuffer -p " + V, "unbuffer -p"),
     ("find_second_exec", "find . -name .env -exec ls {} \\; -exec cat {} \\;",
      "a reader behind a SECOND `-exec`"),
@@ -202,7 +203,7 @@ CENSUS = {
     "builtin": "builtin_word", "exec": "exec_a", "chroot": "chroot_u", "su": "su_c",
     "runuser": "runuser_u", "setsid": "setsid_w", "flock": "flock_w",
     "caffeinate": "caffeinate_t", "script": "script_c", "watch": "watch_string",
-    "unbuffer": "unbuffer_p",
+    "unbuffer": "unbuffer_p", "parallel": "parallel_j",
 }
 
 # (id, command) — ordinary shapes, each must stay silent.
