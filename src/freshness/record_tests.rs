@@ -65,10 +65,20 @@ fn a_file_the_record_leaves_out_is_not_stale_and_one_it_names_is() {
 
 #[test]
 fn a_manifest_and_a_build_script_count_whatever_the_record_names() {
-    for name in ["Cargo.toml", "Cargo.lock", "build.rs"] {
+    let tree = Tree::new("build.rs", "{src}/thing.rs");
+    tree.write("build.rs", "", BUILT + 100);
+    tree.is_stale_for("build.rs");
+    // A manifest is reported whatever the record names, as a change cargo
+    // judges by content rather than as a stale build (#188).
+    for name in ["Cargo.toml", "Cargo.lock"] {
         let tree = Tree::new(name, "{src}/thing.rs");
         tree.write(name, "", BUILT + 100);
-        tree.is_stale_for(name);
+        assert_eq!(
+            check_at(&tree.dir, &tree.binary),
+            Freshness::ManifestChanged {
+                newest: tree.dir.join(name)
+            }
+        );
     }
 }
 

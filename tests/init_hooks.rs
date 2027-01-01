@@ -4,7 +4,6 @@ mod init_support;
 mod support;
 
 use init_support::{Guarded, flat, state_of, stdout_of};
-use support::keyless_command_at;
 
 #[test]
 fn the_guards_row_is_absent_until_the_pack_is_registered_and_proven_after() {
@@ -28,96 +27,66 @@ fn the_guards_row_is_absent_until_the_pack_is_registered_and_proven_after() {
         "a run without `--hooks` wrote the settings file anyway"
     );
 
-    // 2. `--hooks` runs the installer, and the FILE is the proof — not the row.
+    // 2. `--hooks` registers, and the FILE is the proof — not the row.
     let second = stdout_of(&machine.run(&["init", "--force", "--store", "keychain", "--hooks"]));
     assert_eq!(state_of(&second, "hooks"), "proven", "{second}");
     let settings = std::fs::read_to_string(machine.settings())
         .expect("`--hooks` reported success and wrote no settings file");
     assert!(
-        settings.contains("keyless_hook.py"),
-        "the installer wrote a settings file with no pack in it:\n{settings}"
+        settings.contains("hook pre-tool-use --agent claude-code"),
+        "`--hooks` wrote a settings file with no pointer in it:\n{settings}"
     );
     assert!(
-        flat(&second).contains("installed by"),
-        "the row did not say which installer ran:\n{second}"
+        !settings.contains("keyless_hook.py"),
+        "`--hooks` registered the Python pack:\n{settings}"
+    );
+    assert!(
+        flat(&second).contains("registered in"),
+        "the row did not say where it registered:\n{second}"
     );
 
-    // 3. Registered already: recognised, and the installer is not run again.
+    // 3. Registered already: recognised, and nothing is registered again.
     let third = stdout_of(&machine.run(&["init", "--force", "--store", "keychain"]));
     assert_eq!(state_of(&third, "hooks"), "proven", "{third}");
     assert!(
-        flat(&third).contains("the pack is registered in your Claude Code settings"),
-        "a registered pack was not recognised from the settings file:\n{third}"
+        flat(&third).contains("keyless is registered in"),
+        "a registration was not recognised from the settings file:\n{third}"
     );
     assert!(
-        !flat(&third).contains("installed by"),
-        "a plain run re-ran the installer:\n{third}"
+        !flat(&third).contains(", naming "),
+        "a plain run registered again:\n{third}"
     );
 }
 
 #[test]
-fn an_installer_that_fails_is_a_broken_row_and_not_a_proven_one() {
-    // The row is built from the installer's exit status, and both failing arms
-    // could be replaced by the succeeding one: a pack that refused to install
-    // would report `proven` beside a settings file it never touched. That is
-    // the false green these suites exist for, so it is asserted on the WORD.
+fn a_settings_file_that_cannot_be_merged_into_is_a_broken_row_and_not_a_proven_one() {
+    // A registration that was refused must not report `proven` beside a
+    // settings file it never touched. That is the false green these suites
+    // exist for, so it is asserted on the WORD.
     let machine = Guarded::fresh("guards-refused");
-    let pack = machine.root.join("failing-pack");
-    std::fs::create_dir_all(&pack).expect("mkdir");
-    std::fs::write(
-        pack.join("install.py"),
-        "import sys\nsys.stderr.write('REFUSING: the settings file will not parse\\n')\nsys.exit(3)\n",
-    )
-    .expect("write the failing installer");
+    std::fs::write(machine.settings(), "{ \"hooks\": ").expect("write settings");
 
-    let output = keyless_command_at(&machine.home())
-        .args(["init", "--store", "keychain", "--hooks"])
-        .arg("--config")
-        .arg(machine.root.join("config.json"))
-        .arg("--audit")
-        .arg(machine.root.join("audit.jsonl"))
-        .env("XDG_CONFIG_HOME", machine.root.join("xdg-config"))
-        .env("XDG_STATE_HOME", machine.root.join("xdg-state"))
-        .env("KEYLESS_HOOKS_DIR", &pack)
-        .env("NO_COLOR", "1")
-        .env("KEYLESS_ASCII", "1")
-        .output()
-        .expect("the binary must run");
-
+    let output = machine.run(&["init", "--store", "keychain", "--hooks"]);
     let out = stdout_of(&output);
     assert_eq!(
         state_of(&out, "hooks"),
         "broken",
-        "an installer that exited non-zero was not reported as broken:\n{out}"
+        "a refused registration was not reported as broken:\n{out}"
     );
-    assert!(
-        flat(&out).contains("exited exit status: 3"),
-        "the row did not carry the installer's own status:\n{out}"
-    );
-    // The installer's words, on the stream errors already go to.
-    let err = String::from_utf8(output.stderr.clone()).expect("utf-8");
-    assert!(
-        err.contains("REFUSING: the settings file will not parse"),
-        "the installer's own refusal never reached stderr:\n{err}"
-    );
-    assert!(
-        !machine.settings().exists(),
-        "a refused install still produced a settings file"
+    assert!(flat(&out).contains("is not valid JSON"), "{out}");
+    assert_eq!(
+        std::fs::read_to_string(machine.settings()).expect("read"),
+        "{ \"hooks\": ",
+        "a refused registration still edited the settings file"
     );
 }
 
 #[test]
 fn an_installer_that_registered_nothing_is_never_reported_as_proven() {
-    // 🔴 THE FALSE GREEN THIS FILE WAS WRITTEN TO CATCH. `hooks/install.py`
-    // refuses to invent an agent harness that is not there: with no `~/.claude`
-    // it writes nothing, says so on stdout, and exits 0 — correctly, because
-    // that is not a failure. Judged on the exit status alone, `init --hooks`
-    // printed a green `proven` directly above the installer's own "Nothing was
-    // written", so the state word denied the sentence beneath it and the one
-    // flag that closes the guards hole reported having closed it.
-    //
-    // Asserted on the WORD, because every other signal here agrees with the
-    // wrong answer: the installer really did run, and it really did succeed.
+    // 🔴 THE FALSE GREEN THIS FILE WAS WRITTEN TO CATCH. With no agent
+    // directory there is nothing to register in, and that is not a failure —
+    // but a row that said `proven` over "Nothing was written" would claim the
+    // one flag that closes the guards hole had closed it.
     let machine = Guarded::bare("guards-no-harness");
     assert!(
         !machine.home().join(".claude").exists(),
@@ -133,7 +102,7 @@ fn an_installer_that_registered_nothing_is_never_reported_as_proven() {
     );
     assert!(
         flat(&out).contains("Nothing was written."),
-        "the installer's own account of doing nothing never reached the report:\n{out}"
+        "the account of doing nothing never reached the report:\n{out}"
     );
     assert!(
         !machine.settings().exists(),
@@ -163,5 +132,8 @@ fn an_existing_config_still_reports_and_installs_the_guards() {
     assert_eq!(state_of(&out, "hooks"), "proven", "{out}");
     let settings = std::fs::read_to_string(machine.settings())
         .expect("`--hooks` installed nothing on a machine that already had a config");
-    assert!(settings.contains("keyless_hook.py"), "{settings}");
+    assert!(
+        settings.contains("hook pre-tool-use --agent claude-code"),
+        "{settings}"
+    );
 }

@@ -122,6 +122,23 @@ fn build_row(freshness: &Freshness, source: &Path) -> Option<BuildRow> {
             None,
         ),
         Freshness::Unknown { reason } => (Mark::Unproven, "unproven", reason.clone(), None),
+        // Not a problem: cargo links again for what a manifest declares, not for
+        // its mtime, and a red row that the build it names cannot clear is the
+        // false red #188 was.
+        Freshness::ManifestChanged { newest } => (
+            Mark::Unproven,
+            "unproven",
+            format!(
+                "{} changed after this binary was built. Cargo rebuilds for what a \
+                 manifest declares, not for when it was written, so this may change \
+                 nothing",
+                newest.display()
+            ),
+            Some(format!(
+                "cargo build --release   (in {}) relinks the binary if it does",
+                source.display()
+            )),
+        ),
         Freshness::Stale { newest } => (
             Mark::Broken,
             "stale",

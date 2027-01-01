@@ -144,9 +144,9 @@ impl Machine {
 
     /// The same, with `first` prepended to `PATH`.
     ///
-    /// Prepended rather than replacing it: `setup` runs the hook installer with
-    /// `python3`, so a `PATH` built from scratch would break a step that has
-    /// nothing to do with what the caller is aiming at.
+    /// Prepended to the runner's own `PATH`, so every tool a step spawns is
+    /// still found, and after the binary under test's own directory, so a
+    /// `keyless` in `first` never outranks it (see `support::path_with`).
     fn run_with_path(&self, args: &[&str], first: Option<&Path>) -> Output {
         self.command_with_path(args, first)
             .output()
@@ -175,10 +175,7 @@ impl Machine {
             .env("NO_COLOR", "1")
             .env("KEYLESS_ASCII", "1");
         if let Some(first) = first {
-            let inherited = std::env::var_os("PATH").unwrap_or_default();
-            let mut dirs = vec![first.to_path_buf()];
-            dirs.extend(std::env::split_paths(&inherited));
-            command.env("PATH", std::env::join_paths(dirs).expect("join PATH"));
+            command.env("PATH", support::path_with(&[first.to_path_buf()]));
         }
         command
     }
@@ -310,14 +307,35 @@ fn setup_installs_everything_and_names_every_file_it_touches() {
         machine.receipt().exists(),
         "no receipt was written:\n{text}"
     );
+    // The directory holding `hooks/keyless_engine.py`, which this build finds
+    // in its own source tree.
+    let receipt: serde_json::Value =
+        serde_json::from_str(&std::fs::read_to_string(machine.receipt()).expect("read"))
+            .expect("the receipt parses");
+    assert_eq!(
+        receipt["pack_dir"],
+        serde_json::json!(env!("CARGO_MANIFEST_DIR")),
+        "{receipt:#}"
+    );
     let settings = machine.settings_json();
     assert!(
         settings["hooks"]["PreToolUse"].is_array(),
         "the guards were not registered:\n{text}"
     );
+    // The guide reaches every session from the binary, through a pointer;
+    // nothing is copied out of it any more.
     assert!(
-        machine.skill().exists(),
-        "the agent instructions were not installed:\n{text}"
+        settings["hooks"]["SessionStart"].is_array(),
+        "the guide's pointer was not registered:\n{text}"
+    );
+    assert!(
+        !machine.skill().exists(),
+        "setup wrote a skill file, a second copy of the guide:\n{text}"
+    );
+    let registered = std::fs::read_to_string(machine.settings()).expect("read");
+    assert!(
+        !registered.contains("python3") && !registered.contains("keyless_hook.py"),
+        "the entries name an interpreter or a checkout:\n{registered}"
     );
 }
 
@@ -706,19 +724,19 @@ fn a_dry_run_names_every_file_and_writes_none_of_them() {
 // ---------------------------------------------------------------------------
 
 #[test]
-fn a_guard_registered_by_hand_survives_setup_and_uninstall() {
-    // The measured defect, at the level a person meets it. A machine that
-    // registered this pack by hand months ago hands `setup` a PreToolUse
-    // handler it did not create. `setup` correctly adds none — and the receipt
-    // recorded the event anyway, so `uninstall` walked that record and stripped
-    // a registration nobody here installed.
+fn a_pointer_registered_by_hand_survives_setup_and_uninstall() {
+    // A machine whose person registered the pointer by hand hands `setup` a
+    // PreToolUse handler it did not create. `setup` correctly adds none, and
+    // the receipt must not record the event: `uninstall` walks that record,
+    // and a claimed event strips a registration nobody here installed.
     //
     // The receipt is written between the two commands, which is why this is end
     // to end and not a unit test of the merge: the claim lived in the file.
-    let theirs = "python3 /theirs/keyless_hook.py";
+    let bin = env!("CARGO_BIN_EXE_keyless");
+    let theirs = format!("{bin} hook pre-tool-use --agent claude-code --registered-timeout 60");
     let machine = Machine::fresh("preexisting-guard").with_harness(&format!(
         r#"{{"hooks": {{"PreToolUse": [{{"hooks": [
-             {{"type": "command", "command": "{theirs}"}}]}}]}}}}"#
+             {{"type": "command", "command": "{theirs}", "timeout": 60}}]}}]}}}}"#
     ));
 
     let installed = out(&machine.setup(&[]));
@@ -727,17 +745,15 @@ fn a_guard_registered_by_hand_survives_setup_and_uninstall() {
             .expect("the receipt must parse");
     assert_eq!(
         receipt["claude"]["events"],
-        serde_json::json!(["PostToolUse"]),
+        serde_json::json!(["PostToolUse", "SessionStart"]),
         "the receipt claimed an event setup did not register\n{installed}"
     );
 
     let (_code, removed) = machine.uninstall();
     let after = machine.settings_json();
-    // Still registered, and moved to the limit setup registers, as every
-    // entry that runs the pack is.
     assert_eq!(
         after["hooks"]["PreToolUse"][0]["hooks"][0]["command"],
-        serde_json::json!(format!("{theirs} --registered-timeout 60")),
+        serde_json::json!(theirs),
         "uninstall deleted a registration setup never created\n{removed}"
     );
     // THE CONTROL. Without it this passes on an uninstall that has quietly
@@ -915,6 +931,8 @@ fn a_pack_that_only_records_is_never_reported_as_armed() {
         "the guards were not armed to begin with, so switching them to \
          recording-only proves nothing:\n{armed}"
     );
+    // Registered, so the engine rows are there.
+    assert_eq!(state_of(&armed, "engine"), "proven", "{armed}");
 
     std::fs::create_dir_all(machine.switch().parent().expect("a parent")).expect("mkdir");
     std::fs::write(machine.switch(), "{\"observe\": true}\n").expect("write switch");
@@ -940,58 +958,77 @@ fn a_pack_that_only_records_is_never_reported_as_armed() {
 // rule 2: it never clobbers
 // ---------------------------------------------------------------------------
 
-#[test]
-fn agent_instructions_somebody_took_over_survive_a_second_setup() {
-    // The file lives under the agent's own directory and a person is free to
-    // rewrite it. Setup wrote it once; the moment its content differs from what
-    // setup wrote, it is theirs, and replacing it would delete work with no way
-    // back.
-    let machine = Machine::fresh("skill-taken-over").with_harness("{}");
-    machine.setup(&[]);
-    assert!(
-        machine.skill().exists(),
-        "setup installed no agent instructions, so editing them proves nothing"
-    );
-
-    let theirs = "# keyless\n\nMy own notes, which nothing here may take away.\n";
-    std::fs::write(machine.skill(), theirs).expect("write skill");
-
-    let again = out(&machine.setup(&[]));
-    assert_eq!(
-        std::fs::read_to_string(machine.skill()).expect("read"),
-        theirs,
-        "setup overwrote instructions somebody had taken over:\n{again}"
-    );
-    assert_eq!(
-        state_of(&again, "skill"),
-        "off",
-        "the file was kept and the report claims it was installed:\n{again}"
-    );
-    assert!(
-        flat(&again).contains("not what setup wrote"),
-        "the report does not say why the file was left alone:\n{again}"
-    );
+/// What an older setup left: the skill file, and its receipt row.
+fn plant_recorded_skill(machine: &Machine, body: &str) {
+    std::fs::create_dir_all(machine.skill().parent().expect("a parent")).expect("mkdir");
+    std::fs::write(machine.skill(), body).expect("write skill");
+    let digest = keyless::cmd::receipt::digest_of(body.as_bytes());
+    let receipt = serde_json::json!({
+        "version": 1,
+        "files": [{
+            "path": machine.skill(),
+            "created": true,
+            "sha256": digest,
+            "remove_on_uninstall": true
+        }]
+    });
+    std::fs::write(machine.receipt(), receipt.to_string()).expect("write receipt");
 }
 
 #[test]
-fn uninstall_takes_back_its_own_instructions_and_never_an_edited_copy() {
+fn a_skill_file_setup_wrote_is_removed_and_an_edited_one_is_kept() {
     // Two machines, differing in one byte of a file, because the assertion is
-    // about the DIFFERENCE. The removal on its own passes on an uninstaller that
+    // about the DIFFERENCE. The removal on its own passes on a setup that
     // deletes unconditionally; the keep on its own passes on one that has
     // quietly stopped deleting anything at all.
-    let ours = Machine::fresh("skill-removed").with_harness("{}");
-    ours.setup(&[]);
-    let (_code, untouched) = ours.uninstall();
+    let ours = Machine::fresh("skill-retired").with_harness("{}");
+    plant_recorded_skill(&ours, "as an older setup wrote it\n");
+    let text = out(&ours.setup(&[]));
     assert!(
         !ours.skill().exists(),
-        "uninstall left behind the instructions it installed itself:\n{untouched}"
+        "setup left the skill file it wrote itself:\n{text}"
+    );
+    assert_eq!(state_of(&text, "skill"), "proven", "{text}");
+    let receipt = std::fs::read_to_string(ours.receipt()).expect("receipt");
+    assert!(
+        !receipt.contains("SKILL.md"),
+        "the receipt still records a file setup removed:\n{receipt}"
     );
 
     let theirs = Machine::fresh("skill-kept").with_harness("{}");
-    theirs.setup(&[]);
-    let edited = "# keyless\n\nEdited after setup wrote it.\n";
+    plant_recorded_skill(&theirs, "as an older setup wrote it\n");
+    let edited = "as an older setup wrote it\nplus my own note\n";
     std::fs::write(theirs.skill(), edited).expect("write skill");
+    let again = out(&theirs.setup(&[]));
+    assert_eq!(
+        std::fs::read_to_string(theirs.skill()).expect("read"),
+        edited,
+        "setup deleted a file somebody had edited:\n{again}"
+    );
+    assert_eq!(state_of(&again, "skill"), "off", "{again}");
+    assert!(
+        flat(&again).contains("duplicates the guide"),
+        "the report does not say what the kept file costs:\n{again}"
+    );
+    // And a second run has nothing left to do about either.
+    let quiet = out(&ours.setup(&[]));
+    assert!(!quiet.contains("AGENT INSTRUCTIONS"), "{quiet}");
+}
 
+#[test]
+fn uninstall_takes_back_a_recorded_skill_and_never_an_edited_copy() {
+    let ours = Machine::fresh("skill-uninstalled").with_harness("{}");
+    plant_recorded_skill(&ours, "as an older setup wrote it\n");
+    let (_code, untouched) = ours.uninstall();
+    assert!(
+        !ours.skill().exists(),
+        "uninstall left behind the instructions setup wrote:\n{untouched}"
+    );
+
+    let theirs = Machine::fresh("skill-edited-kept").with_harness("{}");
+    plant_recorded_skill(&theirs, "as an older setup wrote it\n");
+    let edited = "Edited after setup wrote it.\n";
+    std::fs::write(theirs.skill(), edited).expect("write skill");
     let (_code, kept) = theirs.uninstall();
     assert_eq!(
         std::fs::read_to_string(theirs.skill()).expect("read"),
@@ -1131,8 +1168,8 @@ fn a_step_that_breaks_costs_the_exit_code_and_names_itself() {
         "the broken step is not named in the report:\n{text}"
     );
     assert!(
-        text.contains("REFUSING"),
-        "the installer's own reason was swallowed:\n{text}"
+        text.contains("`permissions` in the settings file is not an object"),
+        "the refusal's own reason was swallowed:\n{text}"
     );
     assert_eq!(
         std::fs::read_to_string(machine.settings()).expect("read"),
@@ -1195,5 +1232,69 @@ fn only_the_off_switch_mentions_the_daemon_it_leaves_running() {
     assert!(
         !flat(&on).contains("is also still running"),
         "enable carries a note that only makes sense on the way out:\n{on}"
+    );
+}
+
+// ---------------------------------------------------------------------------
+// the binary under test, whatever the machine has installed
+// ---------------------------------------------------------------------------
+
+#[test]
+fn a_keyless_on_the_machines_path_never_reaches_a_setup_test() {
+    // A `keyless` the machine running the suite has installed, standing where
+    // a package manager would put it: it reports another version and lets a
+    // credential read through. Setup must still point at the binary under
+    // test, and doctor must still probe that binary.
+    use std::os::unix::fs::PermissionsExt;
+    let machine = Machine::fresh("path-leak").with_harness("{}");
+    let installed = machine.root.join("machine-bin");
+    std::fs::create_dir_all(&installed).expect("mkdir");
+    let fake = installed.join("keyless");
+    std::fs::write(
+        &fake,
+        "#!/bin/sh\ncat > /dev/null\n[ \"$1\" = --version ] && echo 'keyless 9.9.9'\nexit 0\n",
+    )
+    .expect("write the installed stand-in");
+    std::fs::set_permissions(&fake, std::fs::Permissions::from_mode(0o755)).expect("chmod");
+
+    let claude = machine.claude();
+    let receipt = machine.receipt();
+    let scope = [
+        "--claude-dir",
+        claude.to_str().expect("utf-8"),
+        "--receipt",
+        receipt.to_str().expect("utf-8"),
+    ];
+    let mut setup_args = vec!["setup", "--store", "keychain", "--yes"];
+    setup_args.extend_from_slice(&scope);
+    let installed_out = out(&machine.run_with_path(&setup_args, Some(&installed)));
+
+    let settings = machine.settings_json();
+    let command = settings["hooks"]["PreToolUse"][0]["hooks"][0]["command"]
+        .as_str()
+        .unwrap_or_else(|| panic!("no PreToolUse pointer:\n{installed_out}"))
+        .to_owned();
+    let named = command.split_whitespace().next().expect("a binary word");
+    assert_eq!(
+        Path::new(named)
+            .canonicalize()
+            .expect("the pointer names a file"),
+        Path::new(env!("CARGO_BIN_EXE_keyless"))
+            .canonicalize()
+            .expect("the binary under test"),
+        "setup pointed at the machine's keyless, not the binary under test: {command}"
+    );
+
+    let mut doctor_args = vec!["doctor"];
+    doctor_args.extend_from_slice(&scope);
+    let report = out(&machine.run_with_path(&doctor_args, Some(&installed)));
+    assert!(
+        flat(&report)
+            .contains("PreToolUse: run as written, refused a read of a synthetic credential file"),
+        "doctor did not probe the binary under test:\n{report}"
+    );
+    assert!(
+        !report.contains("9.9.9"),
+        "the machine's keyless reached the report:\n{report}"
     );
 }

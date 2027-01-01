@@ -51,8 +51,9 @@ fn engine_under(dir: &Path) -> PathBuf {
 
 /// The receipt's `pack_dir`, when the receipt parses and holds one.
 ///
-/// Read as a raw key rather than through `cmd::receipt::Receipt`, which does
-/// not carry the field yet; a test pins the key's name.
+/// Read as a raw key rather than through `cmd::receipt::Receipt`, so a guard
+/// never links the receipt type; a test pins the key's name, and
+/// `cmd::receipt::Receipt::pack_dir` writes it.
 #[must_use]
 pub fn receipt_pack_dir(receipt: &Path) -> Option<PathBuf> {
     let bytes = std::fs::read(receipt).ok()?;
