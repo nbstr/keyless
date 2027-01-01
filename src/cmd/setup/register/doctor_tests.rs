@@ -1,6 +1,9 @@
 //! Doctor's pointer rows against scratch settings files and a stand-in
 //! binary: a shell script named `keyless` whose answers each case chooses.
 
+// debt: one file for every pointer row, all sharing the `Case` fixture.
+//       Upgrade trigger: a second fixture, or the CODE count passes 260.
+
 use std::os::unix::fs::PermissionsExt;
 use std::path::{Path, PathBuf};
 
@@ -220,4 +223,38 @@ fn a_forwarder_running_the_pack_is_named_red() {
             && detail.contains(&format!("{}, line 2", script.display()))),
         "{rows:#?}"
     );
+}
+
+#[test]
+fn another_build_of_the_same_version_is_named_and_a_copy_is_not() {
+    let case = Case::new("builds");
+    let bin = case.binary(DENY, GUIDE);
+    let bytes = std::fs::read(&bin).expect("read");
+
+    // A byte-for-byte copy at another path is this binary.
+    let copy = case.dir.join("copy").join("keyless");
+    std::fs::create_dir_all(copy.parent().expect("parent")).expect("dir");
+    std::fs::write(&copy, &bytes).expect("write");
+    std::fs::set_permissions(&copy, std::fs::Permissions::from_mode(0o755)).expect("chmod");
+    case.settings(&pointers(&copy, 60));
+    let rows = case.rows(&bin, false, None);
+    assert!(
+        rows.iter().all(|(_, state, _)| *state != "stale"),
+        "{rows:#?}"
+    );
+
+    // Another build answering the same `--version` is not (#231).
+    let other = case.dir.join("other").join("keyless");
+    std::fs::create_dir_all(other.parent().expect("parent")).expect("dir");
+    let mut changed = bytes.clone();
+    changed.extend_from_slice(b"# another build\n");
+    std::fs::write(&other, changed).expect("write");
+    std::fs::set_permissions(&other, std::fs::Permissions::from_mode(0o755)).expect("chmod");
+    case.settings(&pointers(&other, 60));
+    let rows = case.rows(&bin, false, None);
+    let stale: Vec<_> = rows
+        .iter()
+        .filter(|(_, state, detail)| *state == "stale" && detail.contains("another build"))
+        .collect();
+    assert_eq!(stale.len(), 3, "{rows:#?}");
 }

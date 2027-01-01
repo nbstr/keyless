@@ -11,7 +11,7 @@
 
 use std::path::{Path, PathBuf};
 
-use crate::cmd::receipt::ClaudeRecord;
+use crate::cmd::receipt::{ClaudeRecord, digest_of};
 use crate::cmd::status::Mark;
 
 use super::Found;
@@ -196,29 +196,33 @@ fn pointer_rows(
         });
         return out;
     }
+    // The same file, or a copy of it byte for byte. A version string cannot
+    // say this: every build of one release prints the same one (#231).
     let same = match (named_path.canonicalize(), bin.canonicalize()) {
-        (Ok(a), Ok(b)) => a == b,
-        _ => false,
+        (Ok(a), Ok(b)) if a == b => true,
+        _ => match (std::fs::read(&named_path), std::fs::read(bin)) {
+            (Ok(a), Ok(b)) => digest_of(&a) == digest_of(&b),
+            _ => false,
+        },
     };
     if !same {
         let version = version_of(&named_path);
         let ours = format!("{} {}", crate::NAME, env!("CARGO_PKG_VERSION"));
-        if version.as_deref() != Some(ours.as_str()) {
-            out.push(Row {
-                mark: Mark::NotSetUp,
-                subject: "hook",
-                state: "stale",
-                detail: format!(
-                    "{event}: names {named}, which answers `{}`, not this binary ({}, {ours})",
-                    version.as_deref().unwrap_or("nothing to --version"),
-                    bin.display()
-                ),
-                action: Some(format!(
-                    "run `{} setup` with the binary you mean the pointers to name",
-                    crate::NAME
-                )),
-            });
-        }
+        out.push(Row {
+            mark: Mark::NotSetUp,
+            subject: "hook",
+            state: "stale",
+            detail: format!(
+                "{event}: names {named}, which answers `{}`; it is another build than \
+                 this binary ({}, {ours})",
+                version.as_deref().unwrap_or("nothing to --version"),
+                bin.display()
+            ),
+            action: Some(format!(
+                "run `{} setup` with the binary you mean the pointers to name",
+                crate::NAME
+            )),
+        });
     }
     if pointer.is_guard()
         && let Some(row) = crate::cmd::doctor::limit_row(event, command, timeout)
