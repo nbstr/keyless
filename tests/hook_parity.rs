@@ -1,6 +1,6 @@
 //! The differential parity harness of ADR 0006.
 //!
-//! `python3 hooks/keyless_hook.py` and `keyless hook <event> --agent
+//! `python3 hooks/keyless_engine.py` and `keyless hook <event> --agent
 //! claude-code` run on every case of every corpus, in the same isolated home,
 //! state directory and config paths, with no daemon socket, and must agree on
 //! the exit class, stdout as JSON, the decision-log rows and the names-only
@@ -712,7 +712,7 @@ fn a_panicking_check_costs_that_check_alone() {
         &every,
     );
     // Which cases reach the checks at all: a debug build aborts at the top of
-    // the check loop under this switch, so SIGABRT here means the probe ran.
+    // the check loop under this switch, so a signal here means the probe ran.
     let reach = Engine::KeylessWith(
         bin.clone(),
         vec![(REACH_PROBE_ENV.into(), REACH_PROBE_SITE.into())],

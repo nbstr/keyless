@@ -812,7 +812,8 @@ and a host without input substitution turns three rewrites into three denies.
 
 ```
 hooks/
-├── keyless_hook.py            the entry point the harness runs
+├── keyless_hook.py            the file a registration names; forwards to the engine
+├── keyless_engine.py          the Python engine's entry, which the battery and parity run
 ├── install.py / install.sh / uninstall.sh
 ├── settings-fragment.json     what gets merged, with its reasoning inline
 ├── keyless_hooks/

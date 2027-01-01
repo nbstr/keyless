@@ -36,9 +36,10 @@
 //!   which the vault family reads.
 //!
 //! [`respond`] is the whole decision as a function from the payload to the
-//! bytes for stdout. Shadow mode (`"engine": "shadow"` in `hooks.json`) runs the
-//! Python engine beside it and compares the two answers; it wraps [`respond`]
-//! and changes nothing inside it.
+//! bytes for stdout. Until the flip, [`engines`] decides which engine answers:
+//! the Python engine as a child, this one, or both in shadow mode, which runs
+//! [`respond`] beside the Python engine and compares the two answers without
+//! changing anything inside it.
 //!
 //! A panic here is the one failure that does not fail open by design: outside a
 //! check, the process aborts (`crate::panics`), which the agent reads as a hook
@@ -60,12 +61,15 @@ pub mod adapter;
 pub mod agent_stores;
 pub mod call;
 pub mod checks;
+pub mod claude_settings;
 pub mod config;
 pub mod cwdwalk;
 pub mod deadline;
 pub mod decisions;
+pub mod declarations;
 pub mod defaults;
 pub mod engine;
+pub mod engines;
 pub mod env;
 pub mod event;
 pub mod filetexts;
@@ -73,6 +77,8 @@ pub mod fingerprint;
 pub mod kubectl;
 pub mod localtexts;
 pub mod printed;
+pub mod programs;
+pub mod pyjson;
 pub mod pyos;
 pub mod registry;
 pub mod scriptpaths;
@@ -80,6 +86,7 @@ pub mod scripts;
 pub mod secretpaths;
 pub mod served;
 pub mod shell;
+pub mod statement_writes;
 pub mod targets;
 pub mod vaultscan;
 pub mod verdict;
@@ -89,7 +96,7 @@ use std::io::{self, Read, Write};
 use std::time::Instant;
 
 use adapter::Adapter;
-use decisions::LogFile;
+use decisions::{LogFile, Sink};
 use engine::Context;
 use env::Env;
 use event::Event;
@@ -185,18 +192,27 @@ pub fn parse_args(args: &[OsString]) -> Result<Request, String> {
 /// The bytes for stdout for one payload, or `None` for no opinion.
 #[must_use]
 pub fn respond(request: Request, stdin: &[u8], env: &Env, checks: &[Check]) -> Option<Vec<u8>> {
-    respond_armed(request, stdin, env, checks, |_, _| {})
+    respond_to(request, stdin, env, checks, &LogFile::at(env.log_path()))
 }
 
-/// [`respond`], handing `arm` the deadline's refusal and the decision log once
-/// there is a call to refuse and before any check runs.
-fn respond_armed(
+/// [`respond`], with the engine's decision rows going to `log`.
+fn respond_to(
     request: Request,
     stdin: &[u8],
     env: &Env,
     checks: &[Check],
-    arm: impl FnOnce(deadline::Refusal, LogFile),
+    log: &dyn Sink,
 ) -> Option<Vec<u8>> {
+    respond_armed(request, stdin, env, checks, log, |_, _| {})
+}
+
+/// The call in `stdin`, the person's and the project's rule lists, and whether
+/// the call is recorded rather than enforced; `None` for no opinion.
+fn prepare(
+    request: Request,
+    stdin: &[u8],
+    env: &Env,
+) -> Option<(call::Call, config::Config, bool)> {
     if env.disable {
         return None;
     }
@@ -205,8 +221,34 @@ fn respond_armed(
     if !cfg.enabled {
         return None;
     }
-    let log = LogFile::at(env.log_path());
     let observe = env.observe || cfg.observe;
+    Some((call, cfg, observe))
+}
+
+/// The deadline's refusal for the call in `stdin`, as [`respond`] would arm it,
+/// for an engine that runs out of process: `None` where the call gets no
+/// opinion.
+fn deadline_refusal(request: Request, stdin: &[u8], env: &Env) -> Option<deadline::Refusal> {
+    let (call, _, observe) = prepare(request, stdin, env)?;
+    deadline::refusal(
+        request.adapter,
+        &call,
+        observe,
+        deadline::deadline_ms(request.registered_ms),
+    )
+}
+
+/// [`respond_to`], handing `arm` the deadline's refusal and the decision log
+/// once there is a call to refuse and before any check runs.
+fn respond_armed(
+    request: Request,
+    stdin: &[u8],
+    env: &Env,
+    checks: &[Check],
+    log: &dyn Sink,
+    arm: impl FnOnce(deadline::Refusal, LogFile),
+) -> Option<Vec<u8>> {
+    let (call, cfg, observe) = prepare(request, stdin, env)?;
     let limit = deadline::deadline_ms(request.registered_ms);
     if let Some(refusal) = deadline::refusal(request.adapter, &call, observe, limit) {
         arm(refusal, LogFile::at(env.log_path()));
@@ -218,7 +260,7 @@ fn respond_armed(
             observe,
             capabilities: request.adapter.capabilities(),
             checks,
-            log: &log,
+            log,
         },
     );
     request.adapter.render(&call, &verdict)
@@ -243,16 +285,37 @@ pub fn main(args: &[OsString]) -> i32 {
     if io::stdin().read_to_end(&mut stdin).is_err() {
         return 0;
     }
+    let env = Env::from_process();
+    let at = deadline::at(started, request.registered_ms);
+    // The engine is chosen only for a call the guards are on for: a disabled
+    // session gets no opinion from either engine, and no interpreter start.
+    let ran = if env.disable {
+        Err(())
+    } else {
+        match engines::plan_for_process(&env) {
+            engines::Plan::Rust => Err(()),
+            engines::Plan::Python(engine) => {
+                engines::python::run(request, &stdin, &env, &engine, at).map_err(|_| ())
+            }
+            engines::Plan::Shadow(engine) => {
+                engines::shadow::run(request, &stdin, &env, &engine, at).map_err(|_| ())
+            }
+        }
+    };
+    if ran.is_err() {
+        decide(request, &stdin, &env, at);
+    }
+    0
+}
+
+/// The Rust engine deciding alone, under the deadline's watchdog.
+fn decide(request: Request, stdin: &[u8], env: &Env, at: Instant) {
     let checks = deadline::with_test_slow_check(registry::for_process());
     let gate = deadline::Gate::default();
-    let at = deadline::at(started, request.registered_ms);
-    let answer = respond_armed(
-        request,
-        &stdin,
-        &Env::from_process(),
-        &checks,
-        |refusal, log| deadline::arm(&gate, at, refusal, log),
-    );
+    let log = LogFile::at(env.log_path());
+    let answer = respond_armed(request, stdin, env, &checks, &log, |refusal, log| {
+        deadline::arm(&gate, at, refusal, log);
+    });
     if !gate.claim() {
         // The watchdog answered first and is ending the process; returning
         // here could end it before the refusal is written.
@@ -265,7 +328,6 @@ pub fn main(args: &[OsString]) -> i32 {
         let _ = out.write_all(&bytes);
         let _ = out.flush();
     }
-    0
 }
 
 #[cfg(test)]

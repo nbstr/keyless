@@ -2,8 +2,9 @@
 """Export every input the shell grammar receives, with Python's answer to each.
 
     python3 hooks/tests/export_grammar.py            write tests/hook_grammar/
-    python3 hooks/tests/export_grammar.py --check    regenerate into a scratch
-                                                     directory and fail on drift
+    python3 hooks/tests/export_grammar.py --check    regenerate, write nothing,
+                                                     and fail where a re-export
+                                                     would change a file
 
 `tests/hook_grammar.rs` holds the Rust port of the grammar (`src/hook/shell/`)
 to `shellview`, `shellglob`, `languages`, `executed`, `bindings` and
@@ -119,7 +120,7 @@ def _shim(trace_dir):
         # trace rides on; put them back for a hook, and only for a hook.
         env = kw.get("env")
         if env is not None and isinstance(argv, (list, tuple)) and len(argv) >= 2 \
-                and str(argv[1]).endswith("keyless_hook.py"):
+                and str(argv[1]).endswith(("keyless_engine.py", "keyless_hook.py")):
             env = dict(env)
             env["KEYLESS_GRAMMAR_TRACE"] = trace_dir
             env["PYTHONPATH"] = os.environ["PYTHONPATH"]
@@ -534,19 +535,57 @@ def _char_classes():
     }
 
 
+def render(lines):
+    """The bytes `write` puts in a file for `lines`, and `--check` compares."""
+    return "".join(lines).encode("utf-8")
+
+
 def write(out_dir, files):
     for name, lines in files.items():
         _audit(name, lines)
     os.makedirs(out_dir, exist_ok=True)
     for name, lines in files.items():
-        with open(os.path.join(out_dir, name), "w", encoding="utf-8") as fh:
-            fh.writelines(lines)
+        with open(os.path.join(out_dir, name), "wb") as fh:
+            fh.write(render(lines))
+
+
+def drifted(out_dir, files):
+    """The names whose file in `out_dir` is not, byte for byte, what `write`
+    would put there: one comparison, against the one rendering, so `--check`
+    says drift exactly when a re-export would change the tree."""
+    out = []
+    for name in sorted(files):
+        path = os.path.join(out_dir, name)
+        try:
+            with open(path, "rb") as fh:
+                held = fh.read()
+        except OSError:
+            out.append(name)
+            continue
+        if held != render(files[name]):
+            out.append(name)
+    return out
+
+
+def _show_drift(name, committed, fresh):
+    """The lines one side holds and the other does not, a few of each, so a
+    drift says what moved rather than only that something did."""
+    have = set()
+    if os.path.exists(committed):
+        with open(committed, encoding="utf-8", errors="surrogatepass") as fh:
+            have = set(fh)
+    want = set(fresh)
+    for label, lines in (("only committed", have - want), ("only fresh", want - have)):
+        print("  %s %s: %d line(s)" % (name, label, len(lines)))
+        for line in sorted(lines)[:3]:
+            print("    %s" % line.rstrip("\n")[:300])
 
 
 def main(argv=None):
     ap = argparse.ArgumentParser(description=__doc__.split("\n")[0])
     ap.add_argument("--check", action="store_true",
-                    help="regenerate into a scratch directory and diff")
+                    help="regenerate, write nothing, and fail where a re-export "
+                         "would change the tree")
     args = ap.parse_args(argv)
 
     tmp = _private_tmp()
@@ -558,8 +597,11 @@ def main(argv=None):
         driven = trace_battery(trace_dir)
         raw = _traced_calls(trace_dir)
         files, counts = build((_normaliser(tmp), raw))
-        target = tempfile.mkdtemp(prefix="out-") if args.check else OUT_DIR
-        write(target, files)
+        if args.check:
+            for name, lines in files.items():
+                _audit(name, lines)
+        else:
+            write(OUT_DIR, files)
         print("traced     %6d distinct lines (%d generated parity cases driven)"
               % (len(raw), driven))
         for name in sorted(files):
@@ -567,13 +609,12 @@ def main(argv=None):
         for key in sorted(counts):
             print("%-18s %6d" % (key, counts[key]))
         if args.check:
-            drift = [n for n in sorted(files)
-                     if not os.path.exists(os.path.join(OUT_DIR, n))
-                     or open(os.path.join(OUT_DIR, n), "rb").read()
-                     != open(os.path.join(target, n), "rb").read()]
+            drift = drifted(OUT_DIR, files)
             if drift:
                 print("DRIFT: %s differ from a fresh export; run export_grammar.py"
                       % ", ".join(drift))
+                for name in drift:
+                    _show_drift(name, os.path.join(OUT_DIR, name), files[name])
                 return 1
             print("no drift")
         return 0

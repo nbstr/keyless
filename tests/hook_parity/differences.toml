@@ -1,4 +1,4 @@
-# The differences the parity harness allows between `python3 hooks/keyless_hook.py`
+# The differences the parity harness allows between `python3 hooks/keyless_engine.py`
 # and `keyless hook`, each with the cases it covers and why (ADR 0006).
 #
 #   [[difference]]
@@ -9,17 +9,3 @@
 # Every case an entry lists must really differ on one of its facets, and must be
 # a case some corpus holds. An entry that excuses nothing fails the harness, so
 # this list cannot outlive what it excuses.
-
-[[difference]]
-facets = ["rows", "stdout"]
-cases = [
-    "battery/test_script_indirection._kind#0e519306332b",
-    "battery/test_script_indirection._kind#13b70d3f26e4",
-    "battery/test_script_indirection._kind#58743c54102f",
-    "battery/test_script_indirection._kind#75bc68da7b8f",
-    "battery/test_script_indirection._kind#abdc74754de2",
-    "battery/test_script_indirection._kind#b4779e64663d",
-    "battery/test_script_indirection._kind#bfd7d593fcf1",
-    "battery/test_script_indirection._kind#fbaacee74315",
-]
-why = """A script the call also runs, named by a program that writes only through an operator it lacks (`sed -n`, `awk`, `sort`, `git diff`, `git add`, a `python3 -c` that only reads), whether typed or run through `perl -e '…; exec @ARGV'`, is read and not written (nbstr/keyless#143, PR #181). Python decides that with `statement_writes.py`, which belongs to the KL-SWITCH family and has no Rust port yet, so the port still reads such a statement as a write and refuses the script as written-and-run. It comes with the KL-SWITCH lane. Remove this entry when it lands: the harness fails on it the moment both engines agree."""

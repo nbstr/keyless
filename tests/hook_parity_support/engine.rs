@@ -15,7 +15,7 @@ use super::workspace::{CaseDirs, Workspace};
 
 /// The repository's own Python hook entry point.
 pub fn python_hook() -> PathBuf {
-    Path::new(env!("CARGO_MANIFEST_DIR")).join("hooks/keyless_hook.py")
+    Path::new(env!("CARGO_MANIFEST_DIR")).join("hooks/keyless_engine.py")
 }
 
 /// `python3`, resolved once from this process's `PATH`, the way the battery
@@ -43,7 +43,7 @@ pub fn keyless_bin() -> PathBuf {
 /// One side of the comparison.
 #[derive(Debug, Clone)]
 pub enum Engine {
-    /// `python3 hooks/keyless_hook.py`.
+    /// `python3 hooks/keyless_engine.py`.
     Python,
     /// `keyless hook <event> --agent claude-code`.
     Keyless(PathBuf),
@@ -59,7 +59,7 @@ pub enum Engine {
 impl Engine {
     pub fn name(&self) -> String {
         match self {
-            Engine::Python => "python3 hooks/keyless_hook.py".into(),
+            Engine::Python => "python3 hooks/keyless_engine.py".into(),
             Engine::Keyless(_) => "keyless hook".into(),
             Engine::Script(p, env) | Engine::ScriptWithin(p, env, _) => {
                 format!("python3 {} {env:?}", p.display())

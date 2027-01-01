@@ -17,7 +17,7 @@ started it, and the one number that matters arrived in its own argv.
 The agent's timeout counts wall time, so CPU time is the wrong clock here: on a
 starved host a call that needs one second of CPU passes thirty of wall. The
 deadline is four fifths of the registered limit, measured from the first line
-of `keyless_hook.py`, so the interpreter's start and the answer's write fit in
+of the entry file the harness ran, so the interpreter's start and the answer's write fit in
 the fifth that is left.
 
 ── how it fires ───────────────────────────────────────────────────────────────

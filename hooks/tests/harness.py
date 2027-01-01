@@ -18,7 +18,7 @@ import sys
 import tempfile
 
 HOOK = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))),
-                    "keyless_hook.py")
+                    "keyless_engine.py")
 
 def _registered_timeout():
     """The limit `keyless setup` registers, read off the fragment it installs.

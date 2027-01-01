@@ -196,6 +196,32 @@ fn a_call_no_check_fires_on_costs_at_most_two_ms_of_cpu_over_version() {
     ] {
         over_version(&sandbox, shape, &stdin);
     }
+    // Measured, not asserted: the KL-SWITCH, KL-CONFIG and KL-CLOBBER scans run
+    // in full on these, which name what each looks for and fire on none.
+    for (shape, stdin) in [
+        (
+            "Bash reading a settings file, not asserted",
+            bash("cat ~/.claude/settings.json"),
+        ),
+        (
+            "Bash reading the guard config, not asserted",
+            bash("jq . ~/.config/keyless/hooks.json"),
+        ),
+        (
+            "Bash removing a build log, not asserted",
+            bash("rm -f build.log && ln -s a b"),
+        ),
+        (
+            "Bash keyless run, not asserted",
+            bash("keyless run -s NAME -- printenv HOME"),
+        ),
+        (
+            "Bash python reader, not asserted",
+            bash("python3 -c 'import json; print(json.load(open(\"x.json\")))'"),
+        ),
+    ] {
+        over_version(&sandbox, shape, &stdin);
+    }
 }
 
 /// A 100 KB `Write` is scanned whole by KL-WRITE's fingerprint: every vendor

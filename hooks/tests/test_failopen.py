@@ -306,10 +306,15 @@ def _broken_tree():
         shutil.copytree(HOOKS_ROOT, dst)
         with open(os.path.join(dst, "keyless_hooks", "checks", "vault_cli.py"), "w") as fh:
             fh.write("this is not python (")
-        proc = subprocess.run([sys.executable, os.path.join(dst, "keyless_hook.py")],
-                              input=json.dumps(bash("cat .env")).encode(),
-                              stdout=subprocess.PIPE, stderr=subprocess.PIPE, timeout=30)
-        return (proc.returncode == 0 and not proc.stdout.strip()), True
+        # The engine's own entry, and the file a registration names, which
+        # forwards to it: both must fail open, or a live registration does not.
+        quiet = True
+        for entry in ("keyless_engine.py", "keyless_hook.py"):
+            proc = subprocess.run([sys.executable, os.path.join(dst, entry)],
+                                  input=json.dumps(bash("cat .env")).encode(),
+                                  stdout=subprocess.PIPE, stderr=subprocess.PIPE, timeout=30)
+            quiet = quiet and proc.returncode == 0 and not proc.stdout.strip()
+        return quiet, True
     finally:
         shutil.rmtree(tmp, ignore_errors=True)
 

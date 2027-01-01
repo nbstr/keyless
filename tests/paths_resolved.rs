@@ -136,7 +136,7 @@ impl Machine {
 
     /// The Python engine on `cat .env` in the project.
     fn python_engine(&self) -> Output {
-        let hook = Path::new(env!("CARGO_MANIFEST_DIR")).join("hooks/keyless_hook.py");
+        let hook = Path::new(env!("CARGO_MANIFEST_DIR")).join("hooks/keyless_engine.py");
         let mut command = self.command("python3", &[]);
         command.arg(hook);
         self.feed(command)

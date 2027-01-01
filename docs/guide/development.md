@@ -158,7 +158,9 @@ rather than editing the list by hand.
 
 A debug build reads two test switches, and a release build reads neither.
 `KEYLESS_TEST_PANIC` names where to panic: `keyless` and `keylessd` at the top of
-`main`, `hook-engine` inside the engine outside any check; each must end on
+`main`, `hook-engine` inside the engine outside any check; each must end the
+process on a signal before it unwinds. A driven panic ends on `SIGKILL`, not
+the `SIGABRT` a real one does, because macOS files a crash report for every
 `SIGABRT`. `KEYLESS_HOOK_TEST_PANICKING_CHECK=1` registers `KL-TEST-PANIC`, a
 check that always panics, ahead of every other; it must cost that check alone
 and leave one `error` row.

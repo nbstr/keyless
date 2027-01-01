@@ -3934,6 +3934,34 @@
   "replace": ""
  },
  {
+  "id": "H211-a-check-renders-its-own-way",
+  "why": "`render` is the one rendering both `write` and `--check` use; a rendering that differs from the committed bytes makes `--check` report drift on a clean tree, which is #211. `a rendering is the lines' UTF-8` must red.",
+  "file": "tests/export_grammar.py",
+  "find": "    return \"\".join(lines).encode(\"utf-8\")\n",
+  "replace": "    return \"\".join(lines).encode(\"utf-8\") + b\"\\n\"\n"
+ },
+ {
+  "id": "H211-a-write-renders-its-own-way",
+  "why": "`write` puts on disk what `render` says, so `--check` compares the bytes a re-export writes. A `write` with a rendering of its own reopens #211: `after a write: no drift` must red.",
+  "file": "tests/export_grammar.py",
+  "find": "            fh.write(render(lines))\n",
+  "replace": "            fh.write(\"\".join(lines).replace(\"\\n\", \"\\r\\n\").encode(\"utf-8\"))\n"
+ },
+ {
+  "id": "H211-a-check-that-sees-nothing",
+  "why": "`--check` that compares nothing passes over a stale corpus: `one byte changed` must red.",
+  "file": "tests/export_grammar.py",
+  "find": "        if held != render(files[name]):\n            out.append(name)\n",
+  "replace": "        if False:\n            out.append(name)\n"
+ },
+ {
+  "id": "H211-a-missing-file-is-no-drift",
+  "why": "A re-export writes a file the tree does not hold, so its absence is drift: `a file missing` must red.",
+  "file": "tests/export_grammar.py",
+  "find": "        except OSError:\n            out.append(name)\n            continue\n",
+  "replace": "        except OSError:\n            continue\n"
+ },
+ {
   "id": "C208-1-codex-store-unprotected",
   "why": "Drops the Codex CLI's login store from the defaults, so a session reads ~/.codex/auth.json by path (#208).",
   "file": "keyless_hooks/config.py",

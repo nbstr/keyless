@@ -63,7 +63,7 @@ pub fn nested_dump(
         }
     }
     for (script, printed) in
-        printed_scripts(call, cfg, &|| DUMP_NEEDLE.clone(), start, Use::Last, host)?
+        printed_scripts(call, cfg, &|| DUMP_NEEDLE.clone(), start, Use::Reuse, host)?
     {
         for item in &printed {
             let hit = judge_nested(&item.text, Some(&script.path))

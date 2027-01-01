@@ -30,7 +30,7 @@ import subprocess
 import sys
 
 HOOK = os.path.join(os.path.dirname(os.path.dirname(os.path.dirname(
-    os.path.abspath(__file__)))), "hooks", "keyless_hook.py")
+    os.path.abspath(__file__)))), "hooks", "keyless_engine.py")
 SEED = os.environ.get("KEYLESS_PARITY_SEED", "")
 STATE = os.environ.get("KEYLESS_HOOKS_STATE", "")
 LOG = os.path.join(STATE, "hook-decisions.jsonl")
