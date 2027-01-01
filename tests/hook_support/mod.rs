@@ -45,7 +45,13 @@ impl Sandbox {
             .env_remove("KEYLESS_TEST_PANIC")
             .env_remove("KEYLESS_HOOK_TEST_PANICKING_CHECK")
             .env_remove("KEYLESS_HOOK_TEST_SLOW_CHECK")
-            .env_remove("KEYLESS_HOOK_TEST_CRASH");
+            .env_remove("KEYLESS_HOOK_TEST_CRASH")
+            .env_remove("KEYLESS_HOOK_TEST_SHADOW_CAP")
+            // No Python engine unless a test names one, so `keyless hook`
+            // is the Rust engine deciding, whatever the shell running the
+            // suite exports.
+            .env_remove("KEYLESS_PACK_DIR")
+            .env_remove("KEYLESS_RECEIPT");
         command
     }
 
