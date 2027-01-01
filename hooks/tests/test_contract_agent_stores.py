@@ -23,7 +23,8 @@ import tempfile
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
 from harness import DECOY, Suite, bash, drive, read  # noqa: E402
-from keyless_hooks import agent_stores, paths  # noqa: E402
+from keyless_hooks import agent_stores, config, paths  # noqa: E402
+from keyless_hooks.checks import file_read  # noqa: E402
 
 # Each store, by its path under the home, and the files beside it that are not
 # credentials.
@@ -84,6 +85,7 @@ def run():
         _beside_is_silent(s, home, project, env)
         _moved(s, root, home, project)
         _escaped(s)
+        _needle(s)
     finally:
         shutil.rmtree(root, ignore_errors=True)
     return s
@@ -197,6 +199,17 @@ def _escaped(s):
                 agent_stores.moved(paths.resolve(environ={"HOME": "/h"})), [])
     finally:
         shutil.rmtree(root, ignore_errors=True)
+
+
+def _needle(s):
+    # An all-glob basename (`mcp-secrets/*`) once gave the needle an empty
+    # alternative, which matches every text, so every script a call ran was read
+    # as if it named a store.
+    needle = file_read._needle(config.Config())
+    s.check("the default needle does not match a text naming no store",
+            needle.search("echo hello"), None)
+    s.check("the needle still matches a text naming an all-glob store",
+            bool(needle.search("cat ~/.copilot/mcp-secrets/index.json")), True)
 
 
 if __name__ == "__main__":

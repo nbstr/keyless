@@ -4030,5 +4030,12 @@
   "file": "keyless_hooks/paths.py",
   "find": "        value = var(name)\n        if value is not None:\n            return (os.path.join(value, inside) if inside else value, name)\n",
   "replace": "        value = env.get(name)\n        if value is not None:\n            return (os.path.join(value, inside) if inside else value, name)\n"
+ },
+ {
+  "id": "C208-11-an-all-glob-basename-empties-the-needle",
+  "why": "Takes the needle run of `~/.copilot/mcp-secrets/*` from its basename alone, which is empty, so the needle matches every text and every script a call runs is read as naming a store.",
+  "file": "keyless_hooks/checks/file_read.py",
+  "find": "    return run or max(re.split(r\"[*?\\[\\]/~]\", pattern), key=len)\n",
+  "replace": "    return run\n"
  }
 ]

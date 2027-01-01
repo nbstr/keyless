@@ -372,8 +372,16 @@ def _needle(cfg):
     """What a text naming any protected file must contain: the longest literal
     run of each pattern's basename. It only ever skips work."""
     return vaultscan.per_config(_NEEDLES, cfg, lambda c: re.compile("|".join(
-        sorted({re.escape(max(re.split(r"[*?\[\]]", p.rsplit("/", 1)[-1]), key=len))
-                for p in c.protected if p}))))
+        sorted({re.escape(_needle_run(p)) for p in c.protected if p}))))
+
+
+def _needle_run(pattern):
+    """The longest literal run of `pattern`'s basename, or, for a basename that
+    is all glob (`~/.copilot/mcp-secrets/*`), of the whole pattern. An empty run
+    would put an empty alternative in the needle, and that matches every text,
+    so one such entry made every script a call runs look like it names one."""
+    run = max(re.split(r"[*?\[\]]", pattern.rsplit("/", 1)[-1]), key=len)
+    return run or max(re.split(r"[*?\[\]/~]", pattern), key=len)
 
 
 _VIEW_OF = {
