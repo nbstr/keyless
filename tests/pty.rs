@@ -67,12 +67,12 @@
 //       terminal and descriptors another process can hold open. What it cannot
 //       do at this size is let anyone change the harness those cases share —
 //       `UnderTerminal` and `start` are declared here, and every case goes
-//       through them — without holding all thirteen in mind at once. Splitting
+//       through them — without holding all fourteen in mind at once. Splitting
 //       by case group either duplicates that harness or moves it under
 //       `support/`, where it stops being readable beside the thing it drives,
 //       so the split costs more than it buys until the file holds a concern
-//       that is not the relay. Measured 2026-12-12: 1,156 lines, 711 CODE,
-//       13 cases.
+//       that is not the relay. Measured 2027-01-01: 1,290 lines, 789 CODE,
+//       14 cases.
 //       Upgrade trigger: a group of cases arrives that does NOT drive the pty
 //       relay, or the CODE count passes 850.
 
@@ -87,7 +87,7 @@ use std::thread::{self, JoinHandle};
 use std::time::{Duration, Instant};
 
 use nix::pty::Winsize;
-use nix::sys::signal::{Signal, kill};
+use nix::sys::signal::{SaFlags, SigAction, SigHandler, SigSet, Signal, kill, sigaction};
 use nix::sys::termios::{self, LocalFlags, Termios};
 use nix::unistd::Pid;
 
@@ -194,6 +194,44 @@ fn terminal_that_stays_private(size: Winsize) -> (OwnedFd, OwnedFd) {
     (master, slave)
 }
 
+/// The terminating signals the relay forwards, and the ones a launcher most
+/// often ignores: a `&` in a shell without job control ignores `SIGINT` and
+/// `SIGQUIT` for what it starts, and `nohup` ignores `SIGHUP`.
+const FORWARDED: [Signal; 4] = [
+    Signal::SIGINT,
+    Signal::SIGTERM,
+    Signal::SIGHUP,
+    Signal::SIGQUIT,
+];
+
+/// Start `command` with every [`FORWARDED`] signal at its default action,
+/// whatever this suite was started with.
+///
+/// `exec` keeps an ignored signal ignored, and `Command` resets only the mask
+/// and `SIGPIPE`, so without this `keyless` inherits whatever launched
+/// `cargo test`. That is the right behaviour for `keyless` — a wrapper passes
+/// its caller's dispositions through, as `env` and `nohup` do — and it is
+/// exactly what these cases must NOT inherit: a `SIGINT` the suite's launcher
+/// ignored is discarded at `keyless`, and ignored again by its child, so the
+/// forwarding case reads `ready>outlived` and blames the relay. Resetting it
+/// here, per spawn, leaves this test process's own dispositions alone, which
+/// every case running beside this one shares.
+fn at_default_dispositions(command: &mut Command) {
+    let default = SigAction::new(SigHandler::SigDfl, SaFlags::empty(), SigSet::empty());
+    let reset = move || -> std::io::Result<()> {
+        for signal in FORWARDED {
+            // SAFETY: restoring the default action installs no handler.
+            unsafe { sigaction(signal, &default) }.map_err(std::io::Error::from)?;
+        }
+        Ok(())
+    };
+    // SAFETY: the closure calls only `sigaction`, which is async-signal-safe,
+    // over a `Copy` value built before the fork, so it allocates nothing.
+    unsafe {
+        command.pre_exec(reset);
+    }
+}
+
 fn start(args: &[&str], ownership: Ownership) -> UnderTerminal {
     let (master, slave) = terminal_that_stays_private(winsize(ROWS, COLS));
 
@@ -207,6 +245,7 @@ fn start(args: &[&str], ownership: Ownership) -> UnderTerminal {
         .stdin(Stdio::from(for_stdin))
         .stdout(Stdio::from(for_stdout))
         .stderr(Stdio::from(for_stderr));
+    at_default_dispositions(&mut command);
     if ownership == Ownership::Owned {
         // SAFETY: fd 0 is the pty slave by the time pre_exec runs.
         let take_the_terminal = || unsafe { keyless::tty::adopt_controlling_terminal() };
@@ -857,6 +896,78 @@ fn a_signal_to_the_run_reaches_the_child() {
                     "the child ran to completion after {what} was sent to `keyless`: {seen:?}"
                 );
             }
+        },
+    );
+}
+
+/// Make `command` start with every [`FORWARDED`] signal ignored, the way a
+/// launcher that ignores them hands them on through `exec`.
+fn ignoring_forwarded_signals(command: &mut Command) -> &mut Command {
+    let ignore = SigAction::new(SigHandler::SigIgn, SaFlags::empty(), SigSet::empty());
+    let inherit_an_ignore = move || -> std::io::Result<()> {
+        for signal in FORWARDED {
+            // SAFETY: an ignore installs no handler.
+            unsafe { sigaction(signal, &ignore) }.map_err(std::io::Error::from)?;
+        }
+        Ok(())
+    };
+    // SAFETY: the closure calls only `sigaction`, which is async-signal-safe,
+    // over a `Copy` value built before the fork, so it allocates nothing.
+    unsafe {
+        command.pre_exec(inherit_an_ignore);
+    }
+    command
+}
+
+#[test]
+fn the_forwarding_case_holds_whatever_the_suite_was_started_with() {
+    within(
+        CASE_PATIENCE,
+        "the_forwarding_case_holds_whatever_the_suite_was_started_with",
+        || {
+            // ── CONTROL. The inherited ignore must be real, or the run below
+            // passes for the wrong reason: a shell started this way signals
+            // itself with all four and has to live through every one.
+            let control = ignoring_forwarded_signals(Command::new("/bin/sh").args([
+                "-c",
+                "kill -INT $$; kill -TERM $$; kill -HUP $$; kill -QUIT $$; printf survived",
+            ]))
+            .stdin(Stdio::null())
+            .output()
+            .expect("run the control shell");
+            assert_eq!(
+                String::from_utf8_lossy(&control.stdout),
+                "survived",
+                "a child started through `ignoring_forwarded_signals` still died of a \
+                 forwarded signal ({:?}), so it cannot stand in for a suite launched \
+                 with them ignored",
+                control.status
+            );
+
+            // This very binary, started the way a `&` or a `nohup` starts it,
+            // running the one case that sends all three signals. Measured: with
+            // no reset in `start`, it fails here with `ready>outlived`, and it
+            // fails alone as well as whole.
+            let rerun = ignoring_forwarded_signals(
+                Command::new(std::env::current_exe().expect("this test binary's path"))
+                    .args(["--exact", "a_signal_to_the_run_reaches_the_child"]),
+            )
+            .stdin(Stdio::null())
+            .output()
+            .expect("re-run this test binary");
+            let report = format!(
+                "{}{}",
+                String::from_utf8_lossy(&rerun.stdout),
+                String::from_utf8_lossy(&rerun.stderr)
+            );
+            assert!(
+                report.contains("test result: ok. 1 passed"),
+                "the forwarding case ran no case or failed when this suite itself was \
+                 started with the forwarded signals ignored ({:?}). `keyless` inherits \
+                 its launcher's dispositions, so `start` has to reset them for it: \
+                 {report}",
+                rerun.status
+            );
         },
     );
 }
