@@ -34,6 +34,10 @@ pub struct Program<'a> {
     pub moved: bool,
     pub hit: bool,
     pub names_types: bool,
+    /// Local names an ambiguous module is bound to, and every name the program
+    /// reads or binds: the module counts once the program touches it.
+    held: HashSet<&'a str>,
+    used: HashSet<&'a str>,
 }
 
 impl<'a> Program<'a> {
@@ -54,6 +58,8 @@ impl<'a> Program<'a> {
             moved: false,
             hit: false,
             names_types: false,
+            held: HashSet::new(),
+            used: HashSet::new(),
         }
     }
 
@@ -118,6 +124,9 @@ impl<'a> Program<'a> {
         });
         match flow {
             ControlFlow::Break(a) => Err(a),
+            ControlFlow::Continue(()) if self.held.iter().any(|n| self.used.contains(n)) => {
+                Err(Ambiguous)
+            }
             ControlFlow::Continue(()) => Ok(()),
         }
     }
@@ -127,9 +136,11 @@ impl<'a> Program<'a> {
         match node {
             Node::Stmt(Stmt::Import(names)) => {
                 for alias in names {
-                    refuse_module(&alias.name)?;
                     let first = alias.name.split('.').next().unwrap_or_default();
                     let local = alias.asname.as_deref().unwrap_or(first);
+                    if ambiguous_module(&alias.name) {
+                        self.held.insert(local);
+                    }
                     let full = if alias.asname.is_some() {
                         alias.name.clone()
                     } else {
@@ -140,15 +151,16 @@ impl<'a> Program<'a> {
             }
             Node::Stmt(Stmt::ImportFrom { module, names, .. }) => {
                 let module = module.as_deref().unwrap_or_default();
-                refuse_module(module)?;
                 for alias in names {
                     if alias.name == "*" {
                         return Err(Ambiguous);
                     }
                     let full = format!("{module}.{}", alias.name);
-                    refuse_module(&full)?;
-                    self.aliases
-                        .insert(alias.asname.as_deref().unwrap_or(&alias.name), full);
+                    let local = alias.asname.as_deref().unwrap_or(&alias.name);
+                    if ambiguous_module(module) || ambiguous_module(&full) {
+                        self.held.insert(local);
+                    }
+                    self.aliases.insert(local, full);
                 }
             }
             Node::Stmt(Stmt::Def { name, args, .. }) => {
@@ -161,7 +173,12 @@ impl<'a> Program<'a> {
             Node::Expr(e) => match ast.expr(e) {
                 Expr::Attribute { value, .. } => Self::mark(&mut self.chained, *value),
                 Expr::Call { func, .. } => Self::mark(&mut self.called, *func),
-                Expr::Name { id, .. } if id == "type" => self.names_types = true,
+                Expr::Name { id, .. } => {
+                    self.used.insert(id.as_str());
+                    if id == "type" {
+                        self.names_types = true;
+                    }
+                }
                 Expr::Lambda { args, .. } => self.taint_parameters(args),
                 _ => {}
             },
@@ -206,13 +223,13 @@ impl<'a> Program<'a> {
     }
 }
 
-/// `_refuse_module`.
-pub fn refuse_module(name: &str) -> Result<(), Ambiguous> {
-    let refused = AMBIGUOUS_MODULES.iter().any(|m| {
+/// `_ambiguous_module`.
+#[must_use]
+pub fn ambiguous_module(name: &str) -> bool {
+    AMBIGUOUS_MODULES.iter().any(|m| {
         name.strip_prefix(m)
             .is_some_and(|rest| rest.is_empty() || rest.starts_with('.'))
-    });
-    if refused { Err(Ambiguous) } else { Ok(()) }
+    })
 }
 
 /// `_bindings_of`: (name, value expression) for each simple binding a node

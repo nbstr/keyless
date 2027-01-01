@@ -11,6 +11,8 @@ operator that writes, never from the file merely being named:
                       their here-document, here-string and piped forms: written
                       only when the PROGRAM writes it — see `programs`
     a pure reader     `cat`, `jq`, `grep`, … (`READ_HEADS`, `is_reader`): read
+    a loop's words    `for n in …` whose variable only readers use (`loops`):
+                      read
     an operator head  `cp`/`ln`/`install`/`rsync` sources, `dd if=`, `sed`
                       without `-i`, `awk` without in-place, `sort` without
                       `-o`, `python3 -m json.tool` without an output file,
@@ -30,7 +32,7 @@ absolute path.
 import os
 import re
 
-from . import claude_settings, programs, secretpaths, written_operands
+from . import claude_settings, loops, programs, secretpaths, written_operands
 from .executed import command_texts, flatten_run_substitutions
 from .languages import is_foreign
 from .shellview import (HEREDOC_OPEN, candidate_operands, delegated_head,
@@ -221,6 +223,10 @@ def statements_of(text, raw):
             # The body of the substitution a redirect writes onto is cut into a
             # statement of its own; what it names is that redirect's target.
             out[index].computed = True
+    for stmt in out:
+        # `for n in $(jq … <config>)`: see `loops`.
+        if not stmt.reader and loops.reads_its_list(stmt, out):
+            stmt.reader = True
     return out
 
 

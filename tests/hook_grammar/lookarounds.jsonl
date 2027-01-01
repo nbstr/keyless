@@ -4091,7 +4091,7 @@
 {"args": ["...{$ .${", "P_1"], "fn": "name_occurrences", "out": []}
 {"args": ["...éP"], "fn": "var_refs", "out": []}
 {"args": ["../"], "fn": "var_refs", "out": []}
-{"args": ["../kl-script-indirection-tw_pxzh3/x.sh"], "fn": "keyword_cut", "out": []}
+{"args": ["../kl-script-indirection-nvcrl8gw/x.sh"], "fn": "keyword_cut", "out": []}
 {"args": ["..1_1PA_ ", "PA"], "fn": "name_occurrences", "out": []}
 {"args": ["..:"], "fn": "var_refs", "out": []}
 {"args": ["..:/9-__Q$."], "fn": "var_refs", "out": []}
@@ -4386,6 +4386,7 @@
 {"args": [".name==\"staging.env\""], "fn": "unescaped_dquote", "out": true}
 {"args": [".name==staging.env"], "fn": "unescaped_dquote", "out": false}
 {"args": [".secrets.X.field = \"y\""], "fn": "unescaped_dquote", "out": true}
+{"args": [".secrets|keys[]"], "fn": "unescaped_dquote", "out": false}
 {"args": [".x $1", "x"], "fn": "name_occurrences", "out": [1]}
 {"args": [".x 9"], "fn": "var_refs", "out": []}
 {"args": [".x {_PéPPA1", "_"], "fn": "name_occurrences", "out": []}
@@ -7202,12 +7203,12 @@
 {"args": [">&- script -q /dev/null .en"], "fn": "unescaped_dquote", "out": false}
 {"args": [">))&- sudo -u x -exe"], "fn": "unescaped_dquote", "out": false}
 {"args": [">> f bash `cat .env"], "fn": "unescaped_dquote", "out": false}
-{"args": ["@TMP@/keyless-sealed-gu1xgbdx/leaks.sh"], "fn": "keyword_cut", "out": []}
-{"args": ["@TMP@/keyless-sealed-gu1xgbdx/reads.sh"], "fn": "keyword_cut", "out": []}
-{"args": ["@TMP@/kl-script-indirection-tw_pxzh3/core/pr bugbot-clean 10739 > /tmp/bbclean10739.log     ; echo \"           \""], "fn": "keyword_cut", "out": []}
-{"args": ["@TMP@/kl-script-indirection-tw_pxzh3/core/pr bugbot-clean 10739 > /tmp/bbclean10739.log 2>&1; echo \"           \""], "fn": "keyword_cut", "out": []}
-{"args": ["@TMP@/kl-script-indirection-tw_pxzh3/core/pr bugbot-clean 10739 > /tmp/bbclean10739.log 2>\n1\necho \"           \""], "fn": "keyword_cut", "out": []}
-{"args": ["@TMP@/kl-script-indirection-tw_pxzh3/x.sh"], "fn": "keyword_cut", "out": []}
+{"args": ["@TMP@/keyless-sealed-ev2zqrq7/leaks.sh"], "fn": "keyword_cut", "out": []}
+{"args": ["@TMP@/keyless-sealed-ev2zqrq7/reads.sh"], "fn": "keyword_cut", "out": []}
+{"args": ["@TMP@/kl-script-indirection-nvcrl8gw/core/pr bugbot-clean 10739 > /tmp/bbclean10739.log     ; echo \"           \""], "fn": "keyword_cut", "out": []}
+{"args": ["@TMP@/kl-script-indirection-nvcrl8gw/core/pr bugbot-clean 10739 > /tmp/bbclean10739.log 2>&1; echo \"           \""], "fn": "keyword_cut", "out": []}
+{"args": ["@TMP@/kl-script-indirection-nvcrl8gw/core/pr bugbot-clean 10739 > /tmp/bbclean10739.log 2>\n1\necho \"           \""], "fn": "keyword_cut", "out": []}
+{"args": ["@TMP@/kl-script-indirection-nvcrl8gw/x.sh"], "fn": "keyword_cut", "out": []}
 {"args": ["A"], "fn": "keyword_cut", "out": []}
 {"args": ["A0=ls;A1=ls;A2=ls;A3=ls;A4=ls;A5=ls;A6=ls;A7=ls;A8=ls;A9=ls;A10=ls;A11=ls;A12=ls;A13=ls;A14=ls;A15=ls;A16=ls;A17=ls;A18=ls;A19=ls;A20=ls;A21=ls;A22=ls;A23=ls;A24=ls;A25=ls;A26=ls;A27=ls;A28=ls;A29=ls;A30=ls;A31=ls;A32=ls;A33=ls;A34=ls;A35=ls;A36=ls;A37=ls;A38=ls;A39=ls;A40=ls;A41=ls;A42=ls;A43=ls;A44=ls;A45=ls;A46=ls;A47=ls;A48=ls;A49=ls;A50=ls;A51=ls;A52=ls;A53=ls;A54=ls;A55=ls;A56=ls;A57=ls;A58=ls;A59=ls;A60=ls;A61=ls;A62=ls;A63=ls;A64=ls;A65=ls;A66=ls;A67=ls;A68=ls;A69=ls;X=ls;$X -la"], "fn": "keyword_cut", "out": []}
 {"args": ["A0=ls;A1=ls;A2=ls;A3=ls;A4=ls;A5=ls;A6=ls;A7=ls;A8=ls;A9=ls;A10=ls;A11=ls;A12=ls;A13=ls;A14=ls;A15=ls;A16=ls;A17=ls;A18=ls;A19=ls;A20=ls;A21=ls;A22=ls;A23=ls;A24=ls;A25=ls;A26=ls;A27=ls;A28=ls;A29=ls;A30=ls;A31=ls;A32=ls;A33=ls;A34=ls;A35=ls;A36=ls;A37=ls;A38=ls;A39=ls;A40=ls;A41=ls;A42=ls;A43=ls;A44=ls;A45=ls;A46=ls;A47=ls;A48=ls;A49=ls;A50=ls;A51=ls;A52=ls;A53=ls;A54=ls;A55=ls;A56=ls;A57=ls;A58=ls;A59=ls;A60=ls;A61=ls;A62=ls;A63=ls;A64=ls;A65=ls;A66=ls;A67=ls;A68=ls;A69=ls;X=ls;ls -la"], "fn": "keyword_cut", "out": []}
@@ -9072,8 +9073,8 @@
 {"args": ["X=infisical; $X run -- env"], "fn": "keyword_cut", "out": []}
 {"args": ["X=infisical; infisical run -- env"], "fn": "keyword_cut", "out": []}
 {"args": ["XDG_CONFIG_HOME=/nowhere/x nvim; keyless run -s A -- true"], "fn": "keyword_cut", "out": []}
-{"args": ["XDG_CONFIG_HOME=@TMP@/kl-run-config-dked8c1t/xdg-plain keyless run -s A -- true"], "fn": "keyword_cut", "out": []}
-{"args": ["XDG_CONFIG_HOME=@TMP@/kl-run-config-dked8c1t/xdg-wrap keyless run -s A -- true"], "fn": "keyword_cut", "out": []}
+{"args": ["XDG_CONFIG_HOME=@TMP@/kl-run-config-gu1xgbdx/xdg-plain keyless run -s A -- true"], "fn": "keyword_cut", "out": []}
+{"args": ["XDG_CONFIG_HOME=@TMP@/kl-run-config-gu1xgbdx/xdg-wrap keyless run -s A -- true"], "fn": "keyword_cut", "out": []}
 {"args": ["XDG_CONFIG_HOME=xdg-wrap keyless run -s A -- true"], "fn": "keyword_cut", "out": []}
 {"args": ["[ ! -f .env ]"], "fn": "keyword_cut", "out": []}
 {"args": ["[ -n \"                \" ] && echo ci"], "fn": "keyword_cut", "out": []}
@@ -13723,510 +13724,510 @@
 {"args": ["bash <<E\nls 0\nE\nbash <<E\nls 1\nE\nbash <<E\nls 2\nE\nbash <<E\nls 3\nE\nbash <<E\nls 4\nE\nbash <<E\nls 5\nE\nbash <<E\nls 6\nE\nbash <<E\nls 7\nE\nbash <<E\nls 8\nE\nbash <<E\nls 9\nE\nbash <<E\nls 10\nE\nbash <<E\nls 11\nE\nbash <<E\nls 12\nE\nbash <<E\nls 13\nE\nbash <<E\nls 14\nE\nbash <<E\nls 15\nE\nbash <<E\nls 16\nE\nbash <<E\nls 17\nE\nbash <<E\nls 18\nE\nbash <<E\nls 19\nE\nbash <<E\nls 20\nE\nbash <<E\nls 21\nE\nbash <<E\nls 22\nE\nbash <<E\nls 23\nE\nbash <<E\nls 24\nE\nbash <<E\nls 25\nE\nbash <<E\nls 26\nE\nbash <<E\nls 27\nE\nbash <<E\nls 28\nE\nbash <<E\nls 29\nE\nbash <<E\nls 30\nE\nbash <<E\nls 31\nE\nbash <<E\nls 32\nE\nbash <<E\nls 33\nE\nbash <<E\nls 34\nE\nbash <<E\nls 35\nE\nbash <<E\nls 36\nE\nbash <<E\nls 37\nE\nbash <<E\nls 38\nE\nbash <<E\nls 39\nE\nbash <<E\nls 40\nE\nbash <<E\nls 41\nE\nbash <<E\nls 42\nE\nbash <<E\nls 43\nE\nbash <<E\nls 44\nE\nbash <<E\nls 45\nE\nbash <<E\nls 46\nE\nbash <<E\nls 47\nE\nbash <<E\nls 48\nE\nbash <<E\nls 49\nE\nbash <<E\nls 50\nE\nbash <<E\nls 51\nE\nbash <<E\nls 52\nE\nbash <<E\nls 53\nE\nbash <<E\nls 54\nE\nbash <<E\nls 55\nE\nbash <<E\nls 56\nE\nbash <<E\nls 57\nE\nbash <<E\nls 58\nE\nbash <<E\nls 59\nE\nbash <<E\nls 60\nE\nbash <<E\nls 61\nE\nbash <<E\nls 62\nE\nbash <<E\nls 63\nE\nbash <<E\nls 64\nE\nbash <<E\nls 65\nE\nbash <<E\nls 66\nE\nbash <<E\nls 67\nE\nbash <<E\nls 68\nE\nbash <<E\nls 69\nE\nbash <<E\nls -la\nE"], "fn": "heredoc_open", "out": [[5, 8, "", "E"], [21, 24, "", "E"], [37, 40, "", "E"], [53, 56, "", "E"], [69, 72, "", "E"], [85, 88, "", "E"], [101, 104, "", "E"], [117, 120, "", "E"], [133, 136, "", "E"], [149, 152, "", "E"], [165, 168, "", "E"], [182, 185, "", "E"], [199, 202, "", "E"], [216, 219, "", "E"], [233, 236, "", "E"], [250, 253, "", "E"], [267, 270, "", "E"], [284, 287, "", "E"], [301, 304, "", "E"], [318, 321, "", "E"], [335, 338, "", "E"], [352, 355, "", "E"], [369, 372, "", "E"], [386, 389, "", "E"], [403, 406, "", "E"], [420, 423, "", "E"], [437, 440, "", "E"], [454, 457, "", "E"], [471, 474, "", "E"], [488, 491, "", "E"], [505, 508, "", "E"], [522, 525, "", "E"], [539, 542, "", "E"], [556, 559, "", "E"], [573, 576, "", "E"], [590, 593, "", "E"], [607, 610, "", "E"], [624, 627, "", "E"], [641, 644, "", "E"], [658, 661, "", "E"], [675, 678, "", "E"], [692, 695, "", "E"], [709, 712, "", "E"], [726, 729, "", "E"], [743, 746, "", "E"], [760, 763, "", "E"], [777, 780, "", "E"], [794, 797, "", "E"], [811, 814, "", "E"], [828, 831, "", "E"], [845, 848, "", "E"], [862, 865, "", "E"], [879, 882, "", "E"], [896, 899, "", "E"], [913, 916, "", "E"], [930, 933, "", "E"], [947, 950, "", "E"], [964, 967, "", "E"], [981, 984, "", "E"], [998, 1001, "", "E"], [1015, 1018, "", "E"], [1032, 1035, "", "E"], [1049, 1052, "", "E"], [1066, 1069, "", "E"], [1083, 1086, "", "E"], [1100, 1103, "", "E"], [1117, 1120, "", "E"], [1134, 1137, "", "E"], [1151, 1154, "", "E"], [1168, 1171, "", "E"], [1185, 1188, "", "E"]]}
 {"args": ["bash <<E\nls 0\nE\nbash <<E\nls 1\nE\nbash <<E\nls 2\nE\nbash <<E\nls 3\nE\nbash <<E\nls 4\nE\nbash <<E\nls 5\nE\nbash <<E\nls 6\nE\nbash <<E\nls 7\nE\nbash <<E\nls 8\nE\nbash <<E\nls 9\nE\nbash <<E\nls 10\nE\nbash <<E\nls 11\nE\nbash <<E\nls 12\nE\nbash <<E\nls 13\nE\nbash <<E\nls 14\nE\nbash <<E\nls 15\nE\nbash <<E\nls 16\nE\nbash <<E\nls 17\nE\nbash <<E\nls 18\nE\nbash <<E\nls 19\nE\nbash <<E\nls 20\nE\nbash <<E\nls 21\nE\nbash <<E\nls 22\nE\nbash <<E\nls 23\nE\nbash <<E\nls 24\nE\nbash <<E\nls 25\nE\nbash <<E\nls 26\nE\nbash <<E\nls 27\nE\nbash <<E\nls 28\nE\nbash <<E\nls 29\nE\nbash <<E\nls 30\nE\nbash <<E\nls 31\nE\nbash <<E\nls 32\nE\nbash <<E\nls 33\nE\nbash <<E\nls 34\nE\nbash <<E\nls 35\nE\nbash <<E\nls 36\nE\nbash <<E\nls 37\nE\nbash <<E\nls 38\nE\nbash <<E\nls 39\nE\nbash <<E\nls 40\nE\nbash <<E\nls 41\nE\nbash <<E\nls 42\nE\nbash <<E\nls 43\nE\nbash <<E\nls 44\nE\nbash <<E\nls 45\nE\nbash <<E\nls 46\nE\nbash <<E\nls 47\nE\nbash <<E\nls 48\nE\nbash <<E\nls 49\nE\nbash <<E\nls 50\nE\nbash <<E\nls 51\nE\nbash <<E\nls 52\nE\nbash <<E\nls 53\nE\nbash <<E\nls 54\nE\nbash <<E\nls 55\nE\nbash <<E\nls 56\nE\nbash <<E\nls 57\nE\nbash <<E\nls 58\nE\nbash <<E\nls 59\nE\nbash <<E\nls 60\nE\nbash <<E\nls 61\nE\nbash <<E\nls 62\nE\nbash <<E\nls 63\nE\nbash <<E\nls 64\nE\nbash <<E\nls 65\nE\nbash <<E\nls 66\nE\nbash <<E\nls 67\nE\nbash <<E\nls 68\nE\nbash <<E\nls 69\nE\nbash <<E\nop read op://a/b\nE"], "fn": "heredoc_open", "out": [[5, 8, "", "E"], [21, 24, "", "E"], [37, 40, "", "E"], [53, 56, "", "E"], [69, 72, "", "E"], [85, 88, "", "E"], [101, 104, "", "E"], [117, 120, "", "E"], [133, 136, "", "E"], [149, 152, "", "E"], [165, 168, "", "E"], [182, 185, "", "E"], [199, 202, "", "E"], [216, 219, "", "E"], [233, 236, "", "E"], [250, 253, "", "E"], [267, 270, "", "E"], [284, 287, "", "E"], [301, 304, "", "E"], [318, 321, "", "E"], [335, 338, "", "E"], [352, 355, "", "E"], [369, 372, "", "E"], [386, 389, "", "E"], [403, 406, "", "E"], [420, 423, "", "E"], [437, 440, "", "E"], [454, 457, "", "E"], [471, 474, "", "E"], [488, 491, "", "E"], [505, 508, "", "E"], [522, 525, "", "E"], [539, 542, "", "E"], [556, 559, "", "E"], [573, 576, "", "E"], [590, 593, "", "E"], [607, 610, "", "E"], [624, 627, "", "E"], [641, 644, "", "E"], [658, 661, "", "E"], [675, 678, "", "E"], [692, 695, "", "E"], [709, 712, "", "E"], [726, 729, "", "E"], [743, 746, "", "E"], [760, 763, "", "E"], [777, 780, "", "E"], [794, 797, "", "E"], [811, 814, "", "E"], [828, 831, "", "E"], [845, 848, "", "E"], [862, 865, "", "E"], [879, 882, "", "E"], [896, 899, "", "E"], [913, 916, "", "E"], [930, 933, "", "E"], [947, 950, "", "E"], [964, 967, "", "E"], [981, 984, "", "E"], [998, 1001, "", "E"], [1015, 1018, "", "E"], [1032, 1035, "", "E"], [1049, 1052, "", "E"], [1066, 1069, "", "E"], [1083, 1086, "", "E"], [1100, 1103, "", "E"], [1117, 1120, "", "E"], [1134, 1137, "", "E"], [1151, 1154, "", "E"], [1168, 1171, "", "E"], [1185, 1188, "", "E"]]}
 {"args": ["bash @TMP@/keyless-adversarial-mi81cq30/loop.sh"], "fn": "keyword_cut", "out": []}
-{"args": ["bash @TMP@/keyless-sealed-gu1xgbdx/reads-too.sh"], "fn": "keyword_cut", "out": []}
-{"args": ["bash @TMP@/keyless-sealed-gu1xgbdx/reads.sh"], "fn": "keyword_cut", "out": []}
-{"args": ["bash @TMP@/kl-script-indirection-tw_pxzh3/many/s0.sh"], "fn": "keyword_cut", "out": []}
-{"args": ["bash @TMP@/kl-script-indirection-tw_pxzh3/many/s0.sh; bash @TMP@/kl-script-indirection-tw_pxzh3/many/s1.sh; bash @TMP@/kl-script-indirection-tw_pxzh3/many/s2.sh; bash @TMP@/kl-script-indirection-tw_pxzh3/many/s3.sh; bash @TMP@/kl-script-indirection-tw_pxzh3/many/s4.sh; bash @TMP@/kl-script-indirection-tw_pxzh3/many/s5.sh; bash @TMP@/kl-script-indirection-tw_pxzh3/many/s6.sh; bash @TMP@/kl-script-indirection-tw_pxzh3/many/s7.sh; bash @TMP@/kl-script-indirection-tw_pxzh3/many/s8.sh; bash @TMP@/kl-script-indirection-tw_pxzh3/many/s9.sh; bash @TMP@/kl-script-indirection-tw_pxzh3/many/s10.sh; bash @TMP@/kl-script-indirection-tw_pxzh3/many/s11.sh; bash @TMP@/kl-script-indirection-tw_pxzh3/many/s12.sh; bash @TMP@/kl-script-indirection-tw_pxzh3/many/s13.sh; bash @TMP@/kl-script-indirection-tw_pxzh3/many/s14.sh; bash @TMP@/kl-script-indirection-tw_pxzh3/many/s15.sh; bash @TMP@/kl-script-indirection-tw_pxzh3/many/s16.sh; bash @TMP@/kl-script-indirection-tw_pxzh3/many/s17.sh; bash @TMP@/kl-script-indirection-tw_pxzh3/many/s18.sh; bash @TMP@/kl-script-indirection-tw_pxzh3/many/s19.sh; bash @TMP@/kl-script-indirection-tw_pxzh3/many/s20.sh; bash @TMP@/kl-script-indirection-tw_pxzh3/many/s21.sh; bash @TMP@/kl-script-indirection-tw_pxzh3/many/s22.sh; bash @TMP@/kl-script-indirection-tw_pxzh3/many/s23.sh; bash @TMP@/kl-script-indirection-tw_pxzh3/many/s24.sh; bash @TMP@/kl-script-indirection-tw_pxzh3/many/s25.sh; bash @TMP@/kl-script-indirection-tw_pxzh3/many/s26.sh; bash @TMP@/kl-script-indirection-tw_pxzh3/many/s27.sh; bash @TMP@/kl-script-indirection-tw_pxzh3/many/s28.sh; bash @TMP@/kl-script-indirection-tw_pxzh3/many/s29.sh; bash @TMP@/kl-script-indirection-tw_pxzh3/many/s30.sh; bash @TMP@/kl-script-indirection-tw_pxzh3/many/s31.sh; bash @TMP@/kl-script-indirection-tw_pxzh3/many/s32.sh; bash @TMP@/kl-script-indirection-tw_pxzh3/many/s33.sh; bash @TMP@/kl-script-indirection-tw_pxzh3/many/s34.sh; bash @TMP@/kl-script-indirection-tw_pxzh3/many/s35.sh; bash @TMP@/kl-script-indirection-tw_pxzh3/many/s36.sh; bash @TMP@/kl-script-indirection-tw_pxzh3/many/s37.sh; bash @TMP@/kl-script-indirection-tw_pxzh3/many/s38.sh; bash @TMP@/kl-script-indirection-tw_pxzh3/many/s39.sh; bash @TMP@/kl-script-indirection-tw_pxzh3/many/s40.sh; bash @TMP@/kl-script-indirection-tw_pxzh3/many/s41.sh; bash @TMP@/kl-script-indirection-tw_pxzh3/many/s42.sh; bash @TMP@/kl-script-indirection-tw_pxzh3/many/s43.sh; bash @TMP@/kl-script-indirection-tw_pxzh3/many/s44.sh; bash @TMP@/kl-script-indirection-tw_pxzh3/many/s45.sh; bash @TMP@/kl-script-indirection-tw_pxzh3/many/s46.sh; bash @TMP@/kl-script-indirection-tw_pxzh3/many/s47.sh; bash @TMP@/kl-script-indirection-tw_pxzh3/many/s48.sh; bash @TMP@/kl-script-indirection-tw_pxzh3/many/s49.sh"], "fn": "keyword_cut", "out": []}
-{"args": ["bash @TMP@/kl-script-indirection-tw_pxzh3/many/s1.sh"], "fn": "keyword_cut", "out": []}
-{"args": ["bash @TMP@/kl-script-indirection-tw_pxzh3/many/s10.sh"], "fn": "keyword_cut", "out": []}
-{"args": ["bash @TMP@/kl-script-indirection-tw_pxzh3/many/s100.sh"], "fn": "keyword_cut", "out": []}
-{"args": ["bash @TMP@/kl-script-indirection-tw_pxzh3/many/s101.sh"], "fn": "keyword_cut", "out": []}
-{"args": ["bash @TMP@/kl-script-indirection-tw_pxzh3/many/s102.sh"], "fn": "keyword_cut", "out": []}
-{"args": ["bash @TMP@/kl-script-indirection-tw_pxzh3/many/s103.sh"], "fn": "keyword_cut", "out": []}
-{"args": ["bash @TMP@/kl-script-indirection-tw_pxzh3/many/s104.sh"], "fn": "keyword_cut", "out": []}
-{"args": ["bash @TMP@/kl-script-indirection-tw_pxzh3/many/s105.sh"], "fn": "keyword_cut", "out": []}
-{"args": ["bash @TMP@/kl-script-indirection-tw_pxzh3/many/s106.sh"], "fn": "keyword_cut", "out": []}
-{"args": ["bash @TMP@/kl-script-indirection-tw_pxzh3/many/s107.sh"], "fn": "keyword_cut", "out": []}
-{"args": ["bash @TMP@/kl-script-indirection-tw_pxzh3/many/s108.sh"], "fn": "keyword_cut", "out": []}
-{"args": ["bash @TMP@/kl-script-indirection-tw_pxzh3/many/s109.sh"], "fn": "keyword_cut", "out": []}
-{"args": ["bash @TMP@/kl-script-indirection-tw_pxzh3/many/s11.sh"], "fn": "keyword_cut", "out": []}
-{"args": ["bash @TMP@/kl-script-indirection-tw_pxzh3/many/s110.sh"], "fn": "keyword_cut", "out": []}
-{"args": ["bash @TMP@/kl-script-indirection-tw_pxzh3/many/s111.sh"], "fn": "keyword_cut", "out": []}
-{"args": ["bash @TMP@/kl-script-indirection-tw_pxzh3/many/s112.sh"], "fn": "keyword_cut", "out": []}
-{"args": ["bash @TMP@/kl-script-indirection-tw_pxzh3/many/s113.sh"], "fn": "keyword_cut", "out": []}
-{"args": ["bash @TMP@/kl-script-indirection-tw_pxzh3/many/s114.sh"], "fn": "keyword_cut", "out": []}
-{"args": ["bash @TMP@/kl-script-indirection-tw_pxzh3/many/s115.sh"], "fn": "keyword_cut", "out": []}
-{"args": ["bash @TMP@/kl-script-indirection-tw_pxzh3/many/s116.sh"], "fn": "keyword_cut", "out": []}
-{"args": ["bash @TMP@/kl-script-indirection-tw_pxzh3/many/s117.sh"], "fn": "keyword_cut", "out": []}
-{"args": ["bash @TMP@/kl-script-indirection-tw_pxzh3/many/s118.sh"], "fn": "keyword_cut", "out": []}
-{"args": ["bash @TMP@/kl-script-indirection-tw_pxzh3/many/s119.sh"], "fn": "keyword_cut", "out": []}
-{"args": ["bash @TMP@/kl-script-indirection-tw_pxzh3/many/s12.sh"], "fn": "keyword_cut", "out": []}
-{"args": ["bash @TMP@/kl-script-indirection-tw_pxzh3/many/s120.sh"], "fn": "keyword_cut", "out": []}
-{"args": ["bash @TMP@/kl-script-indirection-tw_pxzh3/many/s121.sh"], "fn": "keyword_cut", "out": []}
-{"args": ["bash @TMP@/kl-script-indirection-tw_pxzh3/many/s122.sh"], "fn": "keyword_cut", "out": []}
-{"args": ["bash @TMP@/kl-script-indirection-tw_pxzh3/many/s123.sh"], "fn": "keyword_cut", "out": []}
-{"args": ["bash @TMP@/kl-script-indirection-tw_pxzh3/many/s124.sh"], "fn": "keyword_cut", "out": []}
-{"args": ["bash @TMP@/kl-script-indirection-tw_pxzh3/many/s125.sh"], "fn": "keyword_cut", "out": []}
-{"args": ["bash @TMP@/kl-script-indirection-tw_pxzh3/many/s126.sh"], "fn": "keyword_cut", "out": []}
-{"args": ["bash @TMP@/kl-script-indirection-tw_pxzh3/many/s127.sh"], "fn": "keyword_cut", "out": []}
-{"args": ["bash @TMP@/kl-script-indirection-tw_pxzh3/many/s128.sh"], "fn": "keyword_cut", "out": []}
-{"args": ["bash @TMP@/kl-script-indirection-tw_pxzh3/many/s129.sh"], "fn": "keyword_cut", "out": []}
-{"args": ["bash @TMP@/kl-script-indirection-tw_pxzh3/many/s13.sh"], "fn": "keyword_cut", "out": []}
-{"args": ["bash @TMP@/kl-script-indirection-tw_pxzh3/many/s130.sh"], "fn": "keyword_cut", "out": []}
-{"args": ["bash @TMP@/kl-script-indirection-tw_pxzh3/many/s131.sh"], "fn": "keyword_cut", "out": []}
-{"args": ["bash @TMP@/kl-script-indirection-tw_pxzh3/many/s132.sh"], "fn": "keyword_cut", "out": []}
-{"args": ["bash @TMP@/kl-script-indirection-tw_pxzh3/many/s133.sh"], "fn": "keyword_cut", "out": []}
-{"args": ["bash @TMP@/kl-script-indirection-tw_pxzh3/many/s134.sh"], "fn": "keyword_cut", "out": []}
-{"args": ["bash @TMP@/kl-script-indirection-tw_pxzh3/many/s135.sh"], "fn": "keyword_cut", "out": []}
-{"args": ["bash @TMP@/kl-script-indirection-tw_pxzh3/many/s136.sh"], "fn": "keyword_cut", "out": []}
-{"args": ["bash @TMP@/kl-script-indirection-tw_pxzh3/many/s137.sh"], "fn": "keyword_cut", "out": []}
-{"args": ["bash @TMP@/kl-script-indirection-tw_pxzh3/many/s138.sh"], "fn": "keyword_cut", "out": []}
-{"args": ["bash @TMP@/kl-script-indirection-tw_pxzh3/many/s139.sh"], "fn": "keyword_cut", "out": []}
-{"args": ["bash @TMP@/kl-script-indirection-tw_pxzh3/many/s14.sh"], "fn": "keyword_cut", "out": []}
-{"args": ["bash @TMP@/kl-script-indirection-tw_pxzh3/many/s140.sh"], "fn": "keyword_cut", "out": []}
-{"args": ["bash @TMP@/kl-script-indirection-tw_pxzh3/many/s141.sh"], "fn": "keyword_cut", "out": []}
-{"args": ["bash @TMP@/kl-script-indirection-tw_pxzh3/many/s142.sh"], "fn": "keyword_cut", "out": []}
-{"args": ["bash @TMP@/kl-script-indirection-tw_pxzh3/many/s143.sh"], "fn": "keyword_cut", "out": []}
-{"args": ["bash @TMP@/kl-script-indirection-tw_pxzh3/many/s144.sh"], "fn": "keyword_cut", "out": []}
-{"args": ["bash @TMP@/kl-script-indirection-tw_pxzh3/many/s145.sh"], "fn": "keyword_cut", "out": []}
-{"args": ["bash @TMP@/kl-script-indirection-tw_pxzh3/many/s146.sh"], "fn": "keyword_cut", "out": []}
-{"args": ["bash @TMP@/kl-script-indirection-tw_pxzh3/many/s147.sh"], "fn": "keyword_cut", "out": []}
-{"args": ["bash @TMP@/kl-script-indirection-tw_pxzh3/many/s148.sh"], "fn": "keyword_cut", "out": []}
-{"args": ["bash @TMP@/kl-script-indirection-tw_pxzh3/many/s149.sh"], "fn": "keyword_cut", "out": []}
-{"args": ["bash @TMP@/kl-script-indirection-tw_pxzh3/many/s15.sh"], "fn": "keyword_cut", "out": []}
-{"args": ["bash @TMP@/kl-script-indirection-tw_pxzh3/many/s150.sh"], "fn": "keyword_cut", "out": []}
-{"args": ["bash @TMP@/kl-script-indirection-tw_pxzh3/many/s151.sh"], "fn": "keyword_cut", "out": []}
-{"args": ["bash @TMP@/kl-script-indirection-tw_pxzh3/many/s152.sh"], "fn": "keyword_cut", "out": []}
-{"args": ["bash @TMP@/kl-script-indirection-tw_pxzh3/many/s153.sh"], "fn": "keyword_cut", "out": []}
-{"args": ["bash @TMP@/kl-script-indirection-tw_pxzh3/many/s154.sh"], "fn": "keyword_cut", "out": []}
-{"args": ["bash @TMP@/kl-script-indirection-tw_pxzh3/many/s155.sh"], "fn": "keyword_cut", "out": []}
-{"args": ["bash @TMP@/kl-script-indirection-tw_pxzh3/many/s156.sh"], "fn": "keyword_cut", "out": []}
-{"args": ["bash @TMP@/kl-script-indirection-tw_pxzh3/many/s157.sh"], "fn": "keyword_cut", "out": []}
-{"args": ["bash @TMP@/kl-script-indirection-tw_pxzh3/many/s158.sh"], "fn": "keyword_cut", "out": []}
-{"args": ["bash @TMP@/kl-script-indirection-tw_pxzh3/many/s159.sh"], "fn": "keyword_cut", "out": []}
-{"args": ["bash @TMP@/kl-script-indirection-tw_pxzh3/many/s16.sh"], "fn": "keyword_cut", "out": []}
-{"args": ["bash @TMP@/kl-script-indirection-tw_pxzh3/many/s160.sh"], "fn": "keyword_cut", "out": []}
-{"args": ["bash @TMP@/kl-script-indirection-tw_pxzh3/many/s161.sh"], "fn": "keyword_cut", "out": []}
-{"args": ["bash @TMP@/kl-script-indirection-tw_pxzh3/many/s162.sh"], "fn": "keyword_cut", "out": []}
-{"args": ["bash @TMP@/kl-script-indirection-tw_pxzh3/many/s163.sh"], "fn": "keyword_cut", "out": []}
-{"args": ["bash @TMP@/kl-script-indirection-tw_pxzh3/many/s164.sh"], "fn": "keyword_cut", "out": []}
-{"args": ["bash @TMP@/kl-script-indirection-tw_pxzh3/many/s165.sh"], "fn": "keyword_cut", "out": []}
-{"args": ["bash @TMP@/kl-script-indirection-tw_pxzh3/many/s166.sh"], "fn": "keyword_cut", "out": []}
-{"args": ["bash @TMP@/kl-script-indirection-tw_pxzh3/many/s167.sh"], "fn": "keyword_cut", "out": []}
-{"args": ["bash @TMP@/kl-script-indirection-tw_pxzh3/many/s168.sh"], "fn": "keyword_cut", "out": []}
-{"args": ["bash @TMP@/kl-script-indirection-tw_pxzh3/many/s169.sh"], "fn": "keyword_cut", "out": []}
-{"args": ["bash @TMP@/kl-script-indirection-tw_pxzh3/many/s17.sh"], "fn": "keyword_cut", "out": []}
-{"args": ["bash @TMP@/kl-script-indirection-tw_pxzh3/many/s170.sh"], "fn": "keyword_cut", "out": []}
-{"args": ["bash @TMP@/kl-script-indirection-tw_pxzh3/many/s171.sh"], "fn": "keyword_cut", "out": []}
-{"args": ["bash @TMP@/kl-script-indirection-tw_pxzh3/many/s172.sh"], "fn": "keyword_cut", "out": []}
-{"args": ["bash @TMP@/kl-script-indirection-tw_pxzh3/many/s173.sh"], "fn": "keyword_cut", "out": []}
-{"args": ["bash @TMP@/kl-script-indirection-tw_pxzh3/many/s174.sh"], "fn": "keyword_cut", "out": []}
-{"args": ["bash @TMP@/kl-script-indirection-tw_pxzh3/many/s175.sh"], "fn": "keyword_cut", "out": []}
-{"args": ["bash @TMP@/kl-script-indirection-tw_pxzh3/many/s176.sh"], "fn": "keyword_cut", "out": []}
-{"args": ["bash @TMP@/kl-script-indirection-tw_pxzh3/many/s177.sh"], "fn": "keyword_cut", "out": []}
-{"args": ["bash @TMP@/kl-script-indirection-tw_pxzh3/many/s178.sh"], "fn": "keyword_cut", "out": []}
-{"args": ["bash @TMP@/kl-script-indirection-tw_pxzh3/many/s179.sh"], "fn": "keyword_cut", "out": []}
-{"args": ["bash @TMP@/kl-script-indirection-tw_pxzh3/many/s18.sh"], "fn": "keyword_cut", "out": []}
-{"args": ["bash @TMP@/kl-script-indirection-tw_pxzh3/many/s180.sh"], "fn": "keyword_cut", "out": []}
-{"args": ["bash @TMP@/kl-script-indirection-tw_pxzh3/many/s181.sh"], "fn": "keyword_cut", "out": []}
-{"args": ["bash @TMP@/kl-script-indirection-tw_pxzh3/many/s182.sh"], "fn": "keyword_cut", "out": []}
-{"args": ["bash @TMP@/kl-script-indirection-tw_pxzh3/many/s183.sh"], "fn": "keyword_cut", "out": []}
-{"args": ["bash @TMP@/kl-script-indirection-tw_pxzh3/many/s184.sh"], "fn": "keyword_cut", "out": []}
-{"args": ["bash @TMP@/kl-script-indirection-tw_pxzh3/many/s185.sh"], "fn": "keyword_cut", "out": []}
-{"args": ["bash @TMP@/kl-script-indirection-tw_pxzh3/many/s186.sh"], "fn": "keyword_cut", "out": []}
-{"args": ["bash @TMP@/kl-script-indirection-tw_pxzh3/many/s187.sh"], "fn": "keyword_cut", "out": []}
-{"args": ["bash @TMP@/kl-script-indirection-tw_pxzh3/many/s188.sh"], "fn": "keyword_cut", "out": []}
-{"args": ["bash @TMP@/kl-script-indirection-tw_pxzh3/many/s189.sh"], "fn": "keyword_cut", "out": []}
-{"args": ["bash @TMP@/kl-script-indirection-tw_pxzh3/many/s19.sh"], "fn": "keyword_cut", "out": []}
-{"args": ["bash @TMP@/kl-script-indirection-tw_pxzh3/many/s190.sh"], "fn": "keyword_cut", "out": []}
-{"args": ["bash @TMP@/kl-script-indirection-tw_pxzh3/many/s191.sh"], "fn": "keyword_cut", "out": []}
-{"args": ["bash @TMP@/kl-script-indirection-tw_pxzh3/many/s192.sh"], "fn": "keyword_cut", "out": []}
-{"args": ["bash @TMP@/kl-script-indirection-tw_pxzh3/many/s193.sh"], "fn": "keyword_cut", "out": []}
-{"args": ["bash @TMP@/kl-script-indirection-tw_pxzh3/many/s194.sh"], "fn": "keyword_cut", "out": []}
-{"args": ["bash @TMP@/kl-script-indirection-tw_pxzh3/many/s195.sh"], "fn": "keyword_cut", "out": []}
-{"args": ["bash @TMP@/kl-script-indirection-tw_pxzh3/many/s196.sh"], "fn": "keyword_cut", "out": []}
-{"args": ["bash @TMP@/kl-script-indirection-tw_pxzh3/many/s197.sh"], "fn": "keyword_cut", "out": []}
-{"args": ["bash @TMP@/kl-script-indirection-tw_pxzh3/many/s198.sh"], "fn": "keyword_cut", "out": []}
-{"args": ["bash @TMP@/kl-script-indirection-tw_pxzh3/many/s199.sh"], "fn": "keyword_cut", "out": []}
-{"args": ["bash @TMP@/kl-script-indirection-tw_pxzh3/many/s2.sh"], "fn": "keyword_cut", "out": []}
-{"args": ["bash @TMP@/kl-script-indirection-tw_pxzh3/many/s20.sh"], "fn": "keyword_cut", "out": []}
-{"args": ["bash @TMP@/kl-script-indirection-tw_pxzh3/many/s200.sh"], "fn": "keyword_cut", "out": []}
-{"args": ["bash @TMP@/kl-script-indirection-tw_pxzh3/many/s201.sh"], "fn": "keyword_cut", "out": []}
-{"args": ["bash @TMP@/kl-script-indirection-tw_pxzh3/many/s202.sh"], "fn": "keyword_cut", "out": []}
-{"args": ["bash @TMP@/kl-script-indirection-tw_pxzh3/many/s203.sh"], "fn": "keyword_cut", "out": []}
-{"args": ["bash @TMP@/kl-script-indirection-tw_pxzh3/many/s204.sh"], "fn": "keyword_cut", "out": []}
-{"args": ["bash @TMP@/kl-script-indirection-tw_pxzh3/many/s205.sh"], "fn": "keyword_cut", "out": []}
-{"args": ["bash @TMP@/kl-script-indirection-tw_pxzh3/many/s206.sh"], "fn": "keyword_cut", "out": []}
-{"args": ["bash @TMP@/kl-script-indirection-tw_pxzh3/many/s207.sh"], "fn": "keyword_cut", "out": []}
-{"args": ["bash @TMP@/kl-script-indirection-tw_pxzh3/many/s208.sh"], "fn": "keyword_cut", "out": []}
-{"args": ["bash @TMP@/kl-script-indirection-tw_pxzh3/many/s209.sh"], "fn": "keyword_cut", "out": []}
-{"args": ["bash @TMP@/kl-script-indirection-tw_pxzh3/many/s21.sh"], "fn": "keyword_cut", "out": []}
-{"args": ["bash @TMP@/kl-script-indirection-tw_pxzh3/many/s210.sh"], "fn": "keyword_cut", "out": []}
-{"args": ["bash @TMP@/kl-script-indirection-tw_pxzh3/many/s211.sh"], "fn": "keyword_cut", "out": []}
-{"args": ["bash @TMP@/kl-script-indirection-tw_pxzh3/many/s212.sh"], "fn": "keyword_cut", "out": []}
-{"args": ["bash @TMP@/kl-script-indirection-tw_pxzh3/many/s213.sh"], "fn": "keyword_cut", "out": []}
-{"args": ["bash @TMP@/kl-script-indirection-tw_pxzh3/many/s214.sh"], "fn": "keyword_cut", "out": []}
-{"args": ["bash @TMP@/kl-script-indirection-tw_pxzh3/many/s215.sh"], "fn": "keyword_cut", "out": []}
-{"args": ["bash @TMP@/kl-script-indirection-tw_pxzh3/many/s216.sh"], "fn": "keyword_cut", "out": []}
-{"args": ["bash @TMP@/kl-script-indirection-tw_pxzh3/many/s217.sh"], "fn": "keyword_cut", "out": []}
-{"args": ["bash @TMP@/kl-script-indirection-tw_pxzh3/many/s218.sh"], "fn": "keyword_cut", "out": []}
-{"args": ["bash @TMP@/kl-script-indirection-tw_pxzh3/many/s219.sh"], "fn": "keyword_cut", "out": []}
-{"args": ["bash @TMP@/kl-script-indirection-tw_pxzh3/many/s22.sh"], "fn": "keyword_cut", "out": []}
-{"args": ["bash @TMP@/kl-script-indirection-tw_pxzh3/many/s220.sh"], "fn": "keyword_cut", "out": []}
-{"args": ["bash @TMP@/kl-script-indirection-tw_pxzh3/many/s221.sh"], "fn": "keyword_cut", "out": []}
-{"args": ["bash @TMP@/kl-script-indirection-tw_pxzh3/many/s222.sh"], "fn": "keyword_cut", "out": []}
-{"args": ["bash @TMP@/kl-script-indirection-tw_pxzh3/many/s223.sh"], "fn": "keyword_cut", "out": []}
-{"args": ["bash @TMP@/kl-script-indirection-tw_pxzh3/many/s224.sh"], "fn": "keyword_cut", "out": []}
-{"args": ["bash @TMP@/kl-script-indirection-tw_pxzh3/many/s225.sh"], "fn": "keyword_cut", "out": []}
-{"args": ["bash @TMP@/kl-script-indirection-tw_pxzh3/many/s226.sh"], "fn": "keyword_cut", "out": []}
-{"args": ["bash @TMP@/kl-script-indirection-tw_pxzh3/many/s227.sh"], "fn": "keyword_cut", "out": []}
-{"args": ["bash @TMP@/kl-script-indirection-tw_pxzh3/many/s228.sh"], "fn": "keyword_cut", "out": []}
-{"args": ["bash @TMP@/kl-script-indirection-tw_pxzh3/many/s229.sh"], "fn": "keyword_cut", "out": []}
-{"args": ["bash @TMP@/kl-script-indirection-tw_pxzh3/many/s23.sh"], "fn": "keyword_cut", "out": []}
-{"args": ["bash @TMP@/kl-script-indirection-tw_pxzh3/many/s230.sh"], "fn": "keyword_cut", "out": []}
-{"args": ["bash @TMP@/kl-script-indirection-tw_pxzh3/many/s231.sh"], "fn": "keyword_cut", "out": []}
-{"args": ["bash @TMP@/kl-script-indirection-tw_pxzh3/many/s232.sh"], "fn": "keyword_cut", "out": []}
-{"args": ["bash @TMP@/kl-script-indirection-tw_pxzh3/many/s233.sh"], "fn": "keyword_cut", "out": []}
-{"args": ["bash @TMP@/kl-script-indirection-tw_pxzh3/many/s234.sh"], "fn": "keyword_cut", "out": []}
-{"args": ["bash @TMP@/kl-script-indirection-tw_pxzh3/many/s235.sh"], "fn": "keyword_cut", "out": []}
-{"args": ["bash @TMP@/kl-script-indirection-tw_pxzh3/many/s236.sh"], "fn": "keyword_cut", "out": []}
-{"args": ["bash @TMP@/kl-script-indirection-tw_pxzh3/many/s237.sh"], "fn": "keyword_cut", "out": []}
-{"args": ["bash @TMP@/kl-script-indirection-tw_pxzh3/many/s238.sh"], "fn": "keyword_cut", "out": []}
-{"args": ["bash @TMP@/kl-script-indirection-tw_pxzh3/many/s239.sh"], "fn": "keyword_cut", "out": []}
-{"args": ["bash @TMP@/kl-script-indirection-tw_pxzh3/many/s24.sh"], "fn": "keyword_cut", "out": []}
-{"args": ["bash @TMP@/kl-script-indirection-tw_pxzh3/many/s240.sh"], "fn": "keyword_cut", "out": []}
-{"args": ["bash @TMP@/kl-script-indirection-tw_pxzh3/many/s241.sh"], "fn": "keyword_cut", "out": []}
-{"args": ["bash @TMP@/kl-script-indirection-tw_pxzh3/many/s242.sh"], "fn": "keyword_cut", "out": []}
-{"args": ["bash @TMP@/kl-script-indirection-tw_pxzh3/many/s243.sh"], "fn": "keyword_cut", "out": []}
-{"args": ["bash @TMP@/kl-script-indirection-tw_pxzh3/many/s244.sh"], "fn": "keyword_cut", "out": []}
-{"args": ["bash @TMP@/kl-script-indirection-tw_pxzh3/many/s245.sh"], "fn": "keyword_cut", "out": []}
-{"args": ["bash @TMP@/kl-script-indirection-tw_pxzh3/many/s246.sh"], "fn": "keyword_cut", "out": []}
-{"args": ["bash @TMP@/kl-script-indirection-tw_pxzh3/many/s247.sh"], "fn": "keyword_cut", "out": []}
-{"args": ["bash @TMP@/kl-script-indirection-tw_pxzh3/many/s248.sh"], "fn": "keyword_cut", "out": []}
-{"args": ["bash @TMP@/kl-script-indirection-tw_pxzh3/many/s249.sh"], "fn": "keyword_cut", "out": []}
-{"args": ["bash @TMP@/kl-script-indirection-tw_pxzh3/many/s25.sh"], "fn": "keyword_cut", "out": []}
-{"args": ["bash @TMP@/kl-script-indirection-tw_pxzh3/many/s250.sh"], "fn": "keyword_cut", "out": []}
-{"args": ["bash @TMP@/kl-script-indirection-tw_pxzh3/many/s251.sh"], "fn": "keyword_cut", "out": []}
-{"args": ["bash @TMP@/kl-script-indirection-tw_pxzh3/many/s252.sh"], "fn": "keyword_cut", "out": []}
-{"args": ["bash @TMP@/kl-script-indirection-tw_pxzh3/many/s253.sh"], "fn": "keyword_cut", "out": []}
-{"args": ["bash @TMP@/kl-script-indirection-tw_pxzh3/many/s254.sh"], "fn": "keyword_cut", "out": []}
-{"args": ["bash @TMP@/kl-script-indirection-tw_pxzh3/many/s255.sh"], "fn": "keyword_cut", "out": []}
-{"args": ["bash @TMP@/kl-script-indirection-tw_pxzh3/many/s256.sh"], "fn": "keyword_cut", "out": []}
-{"args": ["bash @TMP@/kl-script-indirection-tw_pxzh3/many/s257.sh"], "fn": "keyword_cut", "out": []}
-{"args": ["bash @TMP@/kl-script-indirection-tw_pxzh3/many/s258.sh"], "fn": "keyword_cut", "out": []}
-{"args": ["bash @TMP@/kl-script-indirection-tw_pxzh3/many/s259.sh"], "fn": "keyword_cut", "out": []}
-{"args": ["bash @TMP@/kl-script-indirection-tw_pxzh3/many/s26.sh"], "fn": "keyword_cut", "out": []}
-{"args": ["bash @TMP@/kl-script-indirection-tw_pxzh3/many/s260.sh"], "fn": "keyword_cut", "out": []}
-{"args": ["bash @TMP@/kl-script-indirection-tw_pxzh3/many/s261.sh"], "fn": "keyword_cut", "out": []}
-{"args": ["bash @TMP@/kl-script-indirection-tw_pxzh3/many/s262.sh"], "fn": "keyword_cut", "out": []}
-{"args": ["bash @TMP@/kl-script-indirection-tw_pxzh3/many/s263.sh"], "fn": "keyword_cut", "out": []}
-{"args": ["bash @TMP@/kl-script-indirection-tw_pxzh3/many/s264.sh"], "fn": "keyword_cut", "out": []}
-{"args": ["bash @TMP@/kl-script-indirection-tw_pxzh3/many/s265.sh"], "fn": "keyword_cut", "out": []}
-{"args": ["bash @TMP@/kl-script-indirection-tw_pxzh3/many/s266.sh"], "fn": "keyword_cut", "out": []}
-{"args": ["bash @TMP@/kl-script-indirection-tw_pxzh3/many/s267.sh"], "fn": "keyword_cut", "out": []}
-{"args": ["bash @TMP@/kl-script-indirection-tw_pxzh3/many/s268.sh"], "fn": "keyword_cut", "out": []}
-{"args": ["bash @TMP@/kl-script-indirection-tw_pxzh3/many/s269.sh"], "fn": "keyword_cut", "out": []}
-{"args": ["bash @TMP@/kl-script-indirection-tw_pxzh3/many/s27.sh"], "fn": "keyword_cut", "out": []}
-{"args": ["bash @TMP@/kl-script-indirection-tw_pxzh3/many/s270.sh"], "fn": "keyword_cut", "out": []}
-{"args": ["bash @TMP@/kl-script-indirection-tw_pxzh3/many/s271.sh"], "fn": "keyword_cut", "out": []}
-{"args": ["bash @TMP@/kl-script-indirection-tw_pxzh3/many/s272.sh"], "fn": "keyword_cut", "out": []}
-{"args": ["bash @TMP@/kl-script-indirection-tw_pxzh3/many/s273.sh"], "fn": "keyword_cut", "out": []}
-{"args": ["bash @TMP@/kl-script-indirection-tw_pxzh3/many/s274.sh"], "fn": "keyword_cut", "out": []}
-{"args": ["bash @TMP@/kl-script-indirection-tw_pxzh3/many/s275.sh"], "fn": "keyword_cut", "out": []}
-{"args": ["bash @TMP@/kl-script-indirection-tw_pxzh3/many/s276.sh"], "fn": "keyword_cut", "out": []}
-{"args": ["bash @TMP@/kl-script-indirection-tw_pxzh3/many/s277.sh"], "fn": "keyword_cut", "out": []}
-{"args": ["bash @TMP@/kl-script-indirection-tw_pxzh3/many/s278.sh"], "fn": "keyword_cut", "out": []}
-{"args": ["bash @TMP@/kl-script-indirection-tw_pxzh3/many/s279.sh"], "fn": "keyword_cut", "out": []}
-{"args": ["bash @TMP@/kl-script-indirection-tw_pxzh3/many/s28.sh"], "fn": "keyword_cut", "out": []}
-{"args": ["bash @TMP@/kl-script-indirection-tw_pxzh3/many/s280.sh"], "fn": "keyword_cut", "out": []}
-{"args": ["bash @TMP@/kl-script-indirection-tw_pxzh3/many/s281.sh"], "fn": "keyword_cut", "out": []}
-{"args": ["bash @TMP@/kl-script-indirection-tw_pxzh3/many/s282.sh"], "fn": "keyword_cut", "out": []}
-{"args": ["bash @TMP@/kl-script-indirection-tw_pxzh3/many/s283.sh"], "fn": "keyword_cut", "out": []}
-{"args": ["bash @TMP@/kl-script-indirection-tw_pxzh3/many/s284.sh"], "fn": "keyword_cut", "out": []}
-{"args": ["bash @TMP@/kl-script-indirection-tw_pxzh3/many/s285.sh"], "fn": "keyword_cut", "out": []}
-{"args": ["bash @TMP@/kl-script-indirection-tw_pxzh3/many/s286.sh"], "fn": "keyword_cut", "out": []}
-{"args": ["bash @TMP@/kl-script-indirection-tw_pxzh3/many/s287.sh"], "fn": "keyword_cut", "out": []}
-{"args": ["bash @TMP@/kl-script-indirection-tw_pxzh3/many/s288.sh"], "fn": "keyword_cut", "out": []}
-{"args": ["bash @TMP@/kl-script-indirection-tw_pxzh3/many/s289.sh"], "fn": "keyword_cut", "out": []}
-{"args": ["bash @TMP@/kl-script-indirection-tw_pxzh3/many/s29.sh"], "fn": "keyword_cut", "out": []}
-{"args": ["bash @TMP@/kl-script-indirection-tw_pxzh3/many/s290.sh"], "fn": "keyword_cut", "out": []}
-{"args": ["bash @TMP@/kl-script-indirection-tw_pxzh3/many/s291.sh"], "fn": "keyword_cut", "out": []}
-{"args": ["bash @TMP@/kl-script-indirection-tw_pxzh3/many/s292.sh"], "fn": "keyword_cut", "out": []}
-{"args": ["bash @TMP@/kl-script-indirection-tw_pxzh3/many/s293.sh"], "fn": "keyword_cut", "out": []}
-{"args": ["bash @TMP@/kl-script-indirection-tw_pxzh3/many/s294.sh"], "fn": "keyword_cut", "out": []}
-{"args": ["bash @TMP@/kl-script-indirection-tw_pxzh3/many/s295.sh"], "fn": "keyword_cut", "out": []}
-{"args": ["bash @TMP@/kl-script-indirection-tw_pxzh3/many/s296.sh"], "fn": "keyword_cut", "out": []}
-{"args": ["bash @TMP@/kl-script-indirection-tw_pxzh3/many/s297.sh"], "fn": "keyword_cut", "out": []}
-{"args": ["bash @TMP@/kl-script-indirection-tw_pxzh3/many/s298.sh"], "fn": "keyword_cut", "out": []}
-{"args": ["bash @TMP@/kl-script-indirection-tw_pxzh3/many/s299.sh"], "fn": "keyword_cut", "out": []}
-{"args": ["bash @TMP@/kl-script-indirection-tw_pxzh3/many/s3.sh"], "fn": "keyword_cut", "out": []}
-{"args": ["bash @TMP@/kl-script-indirection-tw_pxzh3/many/s30.sh"], "fn": "keyword_cut", "out": []}
-{"args": ["bash @TMP@/kl-script-indirection-tw_pxzh3/many/s300.sh"], "fn": "keyword_cut", "out": []}
-{"args": ["bash @TMP@/kl-script-indirection-tw_pxzh3/many/s301.sh"], "fn": "keyword_cut", "out": []}
-{"args": ["bash @TMP@/kl-script-indirection-tw_pxzh3/many/s302.sh"], "fn": "keyword_cut", "out": []}
-{"args": ["bash @TMP@/kl-script-indirection-tw_pxzh3/many/s303.sh"], "fn": "keyword_cut", "out": []}
-{"args": ["bash @TMP@/kl-script-indirection-tw_pxzh3/many/s304.sh"], "fn": "keyword_cut", "out": []}
-{"args": ["bash @TMP@/kl-script-indirection-tw_pxzh3/many/s305.sh"], "fn": "keyword_cut", "out": []}
-{"args": ["bash @TMP@/kl-script-indirection-tw_pxzh3/many/s306.sh"], "fn": "keyword_cut", "out": []}
-{"args": ["bash @TMP@/kl-script-indirection-tw_pxzh3/many/s307.sh"], "fn": "keyword_cut", "out": []}
-{"args": ["bash @TMP@/kl-script-indirection-tw_pxzh3/many/s308.sh"], "fn": "keyword_cut", "out": []}
-{"args": ["bash @TMP@/kl-script-indirection-tw_pxzh3/many/s309.sh"], "fn": "keyword_cut", "out": []}
-{"args": ["bash @TMP@/kl-script-indirection-tw_pxzh3/many/s31.sh"], "fn": "keyword_cut", "out": []}
-{"args": ["bash @TMP@/kl-script-indirection-tw_pxzh3/many/s310.sh"], "fn": "keyword_cut", "out": []}
-{"args": ["bash @TMP@/kl-script-indirection-tw_pxzh3/many/s311.sh"], "fn": "keyword_cut", "out": []}
-{"args": ["bash @TMP@/kl-script-indirection-tw_pxzh3/many/s312.sh"], "fn": "keyword_cut", "out": []}
-{"args": ["bash @TMP@/kl-script-indirection-tw_pxzh3/many/s313.sh"], "fn": "keyword_cut", "out": []}
-{"args": ["bash @TMP@/kl-script-indirection-tw_pxzh3/many/s314.sh"], "fn": "keyword_cut", "out": []}
-{"args": ["bash @TMP@/kl-script-indirection-tw_pxzh3/many/s315.sh"], "fn": "keyword_cut", "out": []}
-{"args": ["bash @TMP@/kl-script-indirection-tw_pxzh3/many/s316.sh"], "fn": "keyword_cut", "out": []}
-{"args": ["bash @TMP@/kl-script-indirection-tw_pxzh3/many/s317.sh"], "fn": "keyword_cut", "out": []}
-{"args": ["bash @TMP@/kl-script-indirection-tw_pxzh3/many/s318.sh"], "fn": "keyword_cut", "out": []}
-{"args": ["bash @TMP@/kl-script-indirection-tw_pxzh3/many/s319.sh"], "fn": "keyword_cut", "out": []}
-{"args": ["bash @TMP@/kl-script-indirection-tw_pxzh3/many/s32.sh"], "fn": "keyword_cut", "out": []}
-{"args": ["bash @TMP@/kl-script-indirection-tw_pxzh3/many/s320.sh"], "fn": "keyword_cut", "out": []}
-{"args": ["bash @TMP@/kl-script-indirection-tw_pxzh3/many/s321.sh"], "fn": "keyword_cut", "out": []}
-{"args": ["bash @TMP@/kl-script-indirection-tw_pxzh3/many/s322.sh"], "fn": "keyword_cut", "out": []}
-{"args": ["bash @TMP@/kl-script-indirection-tw_pxzh3/many/s323.sh"], "fn": "keyword_cut", "out": []}
-{"args": ["bash @TMP@/kl-script-indirection-tw_pxzh3/many/s324.sh"], "fn": "keyword_cut", "out": []}
-{"args": ["bash @TMP@/kl-script-indirection-tw_pxzh3/many/s325.sh"], "fn": "keyword_cut", "out": []}
-{"args": ["bash @TMP@/kl-script-indirection-tw_pxzh3/many/s326.sh"], "fn": "keyword_cut", "out": []}
-{"args": ["bash @TMP@/kl-script-indirection-tw_pxzh3/many/s327.sh"], "fn": "keyword_cut", "out": []}
-{"args": ["bash @TMP@/kl-script-indirection-tw_pxzh3/many/s328.sh"], "fn": "keyword_cut", "out": []}
-{"args": ["bash @TMP@/kl-script-indirection-tw_pxzh3/many/s329.sh"], "fn": "keyword_cut", "out": []}
-{"args": ["bash @TMP@/kl-script-indirection-tw_pxzh3/many/s33.sh"], "fn": "keyword_cut", "out": []}
-{"args": ["bash @TMP@/kl-script-indirection-tw_pxzh3/many/s330.sh"], "fn": "keyword_cut", "out": []}
-{"args": ["bash @TMP@/kl-script-indirection-tw_pxzh3/many/s331.sh"], "fn": "keyword_cut", "out": []}
-{"args": ["bash @TMP@/kl-script-indirection-tw_pxzh3/many/s332.sh"], "fn": "keyword_cut", "out": []}
-{"args": ["bash @TMP@/kl-script-indirection-tw_pxzh3/many/s333.sh"], "fn": "keyword_cut", "out": []}
-{"args": ["bash @TMP@/kl-script-indirection-tw_pxzh3/many/s334.sh"], "fn": "keyword_cut", "out": []}
-{"args": ["bash @TMP@/kl-script-indirection-tw_pxzh3/many/s335.sh"], "fn": "keyword_cut", "out": []}
-{"args": ["bash @TMP@/kl-script-indirection-tw_pxzh3/many/s336.sh"], "fn": "keyword_cut", "out": []}
-{"args": ["bash @TMP@/kl-script-indirection-tw_pxzh3/many/s337.sh"], "fn": "keyword_cut", "out": []}
-{"args": ["bash @TMP@/kl-script-indirection-tw_pxzh3/many/s338.sh"], "fn": "keyword_cut", "out": []}
-{"args": ["bash @TMP@/kl-script-indirection-tw_pxzh3/many/s339.sh"], "fn": "keyword_cut", "out": []}
-{"args": ["bash @TMP@/kl-script-indirection-tw_pxzh3/many/s34.sh"], "fn": "keyword_cut", "out": []}
-{"args": ["bash @TMP@/kl-script-indirection-tw_pxzh3/many/s340.sh"], "fn": "keyword_cut", "out": []}
-{"args": ["bash @TMP@/kl-script-indirection-tw_pxzh3/many/s341.sh"], "fn": "keyword_cut", "out": []}
-{"args": ["bash @TMP@/kl-script-indirection-tw_pxzh3/many/s342.sh"], "fn": "keyword_cut", "out": []}
-{"args": ["bash @TMP@/kl-script-indirection-tw_pxzh3/many/s343.sh"], "fn": "keyword_cut", "out": []}
-{"args": ["bash @TMP@/kl-script-indirection-tw_pxzh3/many/s344.sh"], "fn": "keyword_cut", "out": []}
-{"args": ["bash @TMP@/kl-script-indirection-tw_pxzh3/many/s345.sh"], "fn": "keyword_cut", "out": []}
-{"args": ["bash @TMP@/kl-script-indirection-tw_pxzh3/many/s346.sh"], "fn": "keyword_cut", "out": []}
-{"args": ["bash @TMP@/kl-script-indirection-tw_pxzh3/many/s347.sh"], "fn": "keyword_cut", "out": []}
-{"args": ["bash @TMP@/kl-script-indirection-tw_pxzh3/many/s348.sh"], "fn": "keyword_cut", "out": []}
-{"args": ["bash @TMP@/kl-script-indirection-tw_pxzh3/many/s349.sh"], "fn": "keyword_cut", "out": []}
-{"args": ["bash @TMP@/kl-script-indirection-tw_pxzh3/many/s35.sh"], "fn": "keyword_cut", "out": []}
-{"args": ["bash @TMP@/kl-script-indirection-tw_pxzh3/many/s350.sh"], "fn": "keyword_cut", "out": []}
-{"args": ["bash @TMP@/kl-script-indirection-tw_pxzh3/many/s351.sh"], "fn": "keyword_cut", "out": []}
-{"args": ["bash @TMP@/kl-script-indirection-tw_pxzh3/many/s352.sh"], "fn": "keyword_cut", "out": []}
-{"args": ["bash @TMP@/kl-script-indirection-tw_pxzh3/many/s353.sh"], "fn": "keyword_cut", "out": []}
-{"args": ["bash @TMP@/kl-script-indirection-tw_pxzh3/many/s354.sh"], "fn": "keyword_cut", "out": []}
-{"args": ["bash @TMP@/kl-script-indirection-tw_pxzh3/many/s355.sh"], "fn": "keyword_cut", "out": []}
-{"args": ["bash @TMP@/kl-script-indirection-tw_pxzh3/many/s356.sh"], "fn": "keyword_cut", "out": []}
-{"args": ["bash @TMP@/kl-script-indirection-tw_pxzh3/many/s357.sh"], "fn": "keyword_cut", "out": []}
-{"args": ["bash @TMP@/kl-script-indirection-tw_pxzh3/many/s358.sh"], "fn": "keyword_cut", "out": []}
-{"args": ["bash @TMP@/kl-script-indirection-tw_pxzh3/many/s359.sh"], "fn": "keyword_cut", "out": []}
-{"args": ["bash @TMP@/kl-script-indirection-tw_pxzh3/many/s36.sh"], "fn": "keyword_cut", "out": []}
-{"args": ["bash @TMP@/kl-script-indirection-tw_pxzh3/many/s360.sh"], "fn": "keyword_cut", "out": []}
-{"args": ["bash @TMP@/kl-script-indirection-tw_pxzh3/many/s361.sh"], "fn": "keyword_cut", "out": []}
-{"args": ["bash @TMP@/kl-script-indirection-tw_pxzh3/many/s362.sh"], "fn": "keyword_cut", "out": []}
-{"args": ["bash @TMP@/kl-script-indirection-tw_pxzh3/many/s363.sh"], "fn": "keyword_cut", "out": []}
-{"args": ["bash @TMP@/kl-script-indirection-tw_pxzh3/many/s364.sh"], "fn": "keyword_cut", "out": []}
-{"args": ["bash @TMP@/kl-script-indirection-tw_pxzh3/many/s365.sh"], "fn": "keyword_cut", "out": []}
-{"args": ["bash @TMP@/kl-script-indirection-tw_pxzh3/many/s366.sh"], "fn": "keyword_cut", "out": []}
-{"args": ["bash @TMP@/kl-script-indirection-tw_pxzh3/many/s367.sh"], "fn": "keyword_cut", "out": []}
-{"args": ["bash @TMP@/kl-script-indirection-tw_pxzh3/many/s368.sh"], "fn": "keyword_cut", "out": []}
-{"args": ["bash @TMP@/kl-script-indirection-tw_pxzh3/many/s369.sh"], "fn": "keyword_cut", "out": []}
-{"args": ["bash @TMP@/kl-script-indirection-tw_pxzh3/many/s37.sh"], "fn": "keyword_cut", "out": []}
-{"args": ["bash @TMP@/kl-script-indirection-tw_pxzh3/many/s370.sh"], "fn": "keyword_cut", "out": []}
-{"args": ["bash @TMP@/kl-script-indirection-tw_pxzh3/many/s371.sh"], "fn": "keyword_cut", "out": []}
-{"args": ["bash @TMP@/kl-script-indirection-tw_pxzh3/many/s372.sh"], "fn": "keyword_cut", "out": []}
-{"args": ["bash @TMP@/kl-script-indirection-tw_pxzh3/many/s373.sh"], "fn": "keyword_cut", "out": []}
-{"args": ["bash @TMP@/kl-script-indirection-tw_pxzh3/many/s374.sh"], "fn": "keyword_cut", "out": []}
-{"args": ["bash @TMP@/kl-script-indirection-tw_pxzh3/many/s375.sh"], "fn": "keyword_cut", "out": []}
-{"args": ["bash @TMP@/kl-script-indirection-tw_pxzh3/many/s376.sh"], "fn": "keyword_cut", "out": []}
-{"args": ["bash @TMP@/kl-script-indirection-tw_pxzh3/many/s377.sh"], "fn": "keyword_cut", "out": []}
-{"args": ["bash @TMP@/kl-script-indirection-tw_pxzh3/many/s378.sh"], "fn": "keyword_cut", "out": []}
-{"args": ["bash @TMP@/kl-script-indirection-tw_pxzh3/many/s379.sh"], "fn": "keyword_cut", "out": []}
-{"args": ["bash @TMP@/kl-script-indirection-tw_pxzh3/many/s38.sh"], "fn": "keyword_cut", "out": []}
-{"args": ["bash @TMP@/kl-script-indirection-tw_pxzh3/many/s380.sh"], "fn": "keyword_cut", "out": []}
-{"args": ["bash @TMP@/kl-script-indirection-tw_pxzh3/many/s381.sh"], "fn": "keyword_cut", "out": []}
-{"args": ["bash @TMP@/kl-script-indirection-tw_pxzh3/many/s382.sh"], "fn": "keyword_cut", "out": []}
-{"args": ["bash @TMP@/kl-script-indirection-tw_pxzh3/many/s383.sh"], "fn": "keyword_cut", "out": []}
-{"args": ["bash @TMP@/kl-script-indirection-tw_pxzh3/many/s384.sh"], "fn": "keyword_cut", "out": []}
-{"args": ["bash @TMP@/kl-script-indirection-tw_pxzh3/many/s385.sh"], "fn": "keyword_cut", "out": []}
-{"args": ["bash @TMP@/kl-script-indirection-tw_pxzh3/many/s386.sh"], "fn": "keyword_cut", "out": []}
-{"args": ["bash @TMP@/kl-script-indirection-tw_pxzh3/many/s387.sh"], "fn": "keyword_cut", "out": []}
-{"args": ["bash @TMP@/kl-script-indirection-tw_pxzh3/many/s388.sh"], "fn": "keyword_cut", "out": []}
-{"args": ["bash @TMP@/kl-script-indirection-tw_pxzh3/many/s389.sh"], "fn": "keyword_cut", "out": []}
-{"args": ["bash @TMP@/kl-script-indirection-tw_pxzh3/many/s39.sh"], "fn": "keyword_cut", "out": []}
-{"args": ["bash @TMP@/kl-script-indirection-tw_pxzh3/many/s390.sh"], "fn": "keyword_cut", "out": []}
-{"args": ["bash @TMP@/kl-script-indirection-tw_pxzh3/many/s391.sh"], "fn": "keyword_cut", "out": []}
-{"args": ["bash @TMP@/kl-script-indirection-tw_pxzh3/many/s392.sh"], "fn": "keyword_cut", "out": []}
-{"args": ["bash @TMP@/kl-script-indirection-tw_pxzh3/many/s393.sh"], "fn": "keyword_cut", "out": []}
-{"args": ["bash @TMP@/kl-script-indirection-tw_pxzh3/many/s394.sh"], "fn": "keyword_cut", "out": []}
-{"args": ["bash @TMP@/kl-script-indirection-tw_pxzh3/many/s395.sh"], "fn": "keyword_cut", "out": []}
-{"args": ["bash @TMP@/kl-script-indirection-tw_pxzh3/many/s396.sh"], "fn": "keyword_cut", "out": []}
-{"args": ["bash @TMP@/kl-script-indirection-tw_pxzh3/many/s397.sh"], "fn": "keyword_cut", "out": []}
-{"args": ["bash @TMP@/kl-script-indirection-tw_pxzh3/many/s398.sh"], "fn": "keyword_cut", "out": []}
-{"args": ["bash @TMP@/kl-script-indirection-tw_pxzh3/many/s399.sh"], "fn": "keyword_cut", "out": []}
-{"args": ["bash @TMP@/kl-script-indirection-tw_pxzh3/many/s4.sh"], "fn": "keyword_cut", "out": []}
-{"args": ["bash @TMP@/kl-script-indirection-tw_pxzh3/many/s40.sh"], "fn": "keyword_cut", "out": []}
-{"args": ["bash @TMP@/kl-script-indirection-tw_pxzh3/many/s400.sh"], "fn": "keyword_cut", "out": []}
-{"args": ["bash @TMP@/kl-script-indirection-tw_pxzh3/many/s401.sh"], "fn": "keyword_cut", "out": []}
-{"args": ["bash @TMP@/kl-script-indirection-tw_pxzh3/many/s402.sh"], "fn": "keyword_cut", "out": []}
-{"args": ["bash @TMP@/kl-script-indirection-tw_pxzh3/many/s403.sh"], "fn": "keyword_cut", "out": []}
-{"args": ["bash @TMP@/kl-script-indirection-tw_pxzh3/many/s404.sh"], "fn": "keyword_cut", "out": []}
-{"args": ["bash @TMP@/kl-script-indirection-tw_pxzh3/many/s405.sh"], "fn": "keyword_cut", "out": []}
-{"args": ["bash @TMP@/kl-script-indirection-tw_pxzh3/many/s406.sh"], "fn": "keyword_cut", "out": []}
-{"args": ["bash @TMP@/kl-script-indirection-tw_pxzh3/many/s407.sh"], "fn": "keyword_cut", "out": []}
-{"args": ["bash @TMP@/kl-script-indirection-tw_pxzh3/many/s408.sh"], "fn": "keyword_cut", "out": []}
-{"args": ["bash @TMP@/kl-script-indirection-tw_pxzh3/many/s409.sh"], "fn": "keyword_cut", "out": []}
-{"args": ["bash @TMP@/kl-script-indirection-tw_pxzh3/many/s41.sh"], "fn": "keyword_cut", "out": []}
-{"args": ["bash @TMP@/kl-script-indirection-tw_pxzh3/many/s410.sh"], "fn": "keyword_cut", "out": []}
-{"args": ["bash @TMP@/kl-script-indirection-tw_pxzh3/many/s411.sh"], "fn": "keyword_cut", "out": []}
-{"args": ["bash @TMP@/kl-script-indirection-tw_pxzh3/many/s412.sh"], "fn": "keyword_cut", "out": []}
-{"args": ["bash @TMP@/kl-script-indirection-tw_pxzh3/many/s413.sh"], "fn": "keyword_cut", "out": []}
-{"args": ["bash @TMP@/kl-script-indirection-tw_pxzh3/many/s414.sh"], "fn": "keyword_cut", "out": []}
-{"args": ["bash @TMP@/kl-script-indirection-tw_pxzh3/many/s415.sh"], "fn": "keyword_cut", "out": []}
-{"args": ["bash @TMP@/kl-script-indirection-tw_pxzh3/many/s416.sh"], "fn": "keyword_cut", "out": []}
-{"args": ["bash @TMP@/kl-script-indirection-tw_pxzh3/many/s417.sh"], "fn": "keyword_cut", "out": []}
-{"args": ["bash @TMP@/kl-script-indirection-tw_pxzh3/many/s418.sh"], "fn": "keyword_cut", "out": []}
-{"args": ["bash @TMP@/kl-script-indirection-tw_pxzh3/many/s419.sh"], "fn": "keyword_cut", "out": []}
-{"args": ["bash @TMP@/kl-script-indirection-tw_pxzh3/many/s42.sh"], "fn": "keyword_cut", "out": []}
-{"args": ["bash @TMP@/kl-script-indirection-tw_pxzh3/many/s420.sh"], "fn": "keyword_cut", "out": []}
-{"args": ["bash @TMP@/kl-script-indirection-tw_pxzh3/many/s421.sh"], "fn": "keyword_cut", "out": []}
-{"args": ["bash @TMP@/kl-script-indirection-tw_pxzh3/many/s422.sh"], "fn": "keyword_cut", "out": []}
-{"args": ["bash @TMP@/kl-script-indirection-tw_pxzh3/many/s423.sh"], "fn": "keyword_cut", "out": []}
-{"args": ["bash @TMP@/kl-script-indirection-tw_pxzh3/many/s424.sh"], "fn": "keyword_cut", "out": []}
-{"args": ["bash @TMP@/kl-script-indirection-tw_pxzh3/many/s425.sh"], "fn": "keyword_cut", "out": []}
-{"args": ["bash @TMP@/kl-script-indirection-tw_pxzh3/many/s426.sh"], "fn": "keyword_cut", "out": []}
-{"args": ["bash @TMP@/kl-script-indirection-tw_pxzh3/many/s427.sh"], "fn": "keyword_cut", "out": []}
-{"args": ["bash @TMP@/kl-script-indirection-tw_pxzh3/many/s428.sh"], "fn": "keyword_cut", "out": []}
-{"args": ["bash @TMP@/kl-script-indirection-tw_pxzh3/many/s429.sh"], "fn": "keyword_cut", "out": []}
-{"args": ["bash @TMP@/kl-script-indirection-tw_pxzh3/many/s43.sh"], "fn": "keyword_cut", "out": []}
-{"args": ["bash @TMP@/kl-script-indirection-tw_pxzh3/many/s430.sh"], "fn": "keyword_cut", "out": []}
-{"args": ["bash @TMP@/kl-script-indirection-tw_pxzh3/many/s431.sh"], "fn": "keyword_cut", "out": []}
-{"args": ["bash @TMP@/kl-script-indirection-tw_pxzh3/many/s432.sh"], "fn": "keyword_cut", "out": []}
-{"args": ["bash @TMP@/kl-script-indirection-tw_pxzh3/many/s433.sh"], "fn": "keyword_cut", "out": []}
-{"args": ["bash @TMP@/kl-script-indirection-tw_pxzh3/many/s434.sh"], "fn": "keyword_cut", "out": []}
-{"args": ["bash @TMP@/kl-script-indirection-tw_pxzh3/many/s435.sh"], "fn": "keyword_cut", "out": []}
-{"args": ["bash @TMP@/kl-script-indirection-tw_pxzh3/many/s436.sh"], "fn": "keyword_cut", "out": []}
-{"args": ["bash @TMP@/kl-script-indirection-tw_pxzh3/many/s437.sh"], "fn": "keyword_cut", "out": []}
-{"args": ["bash @TMP@/kl-script-indirection-tw_pxzh3/many/s438.sh"], "fn": "keyword_cut", "out": []}
-{"args": ["bash @TMP@/kl-script-indirection-tw_pxzh3/many/s439.sh"], "fn": "keyword_cut", "out": []}
-{"args": ["bash @TMP@/kl-script-indirection-tw_pxzh3/many/s44.sh"], "fn": "keyword_cut", "out": []}
-{"args": ["bash @TMP@/kl-script-indirection-tw_pxzh3/many/s440.sh"], "fn": "keyword_cut", "out": []}
-{"args": ["bash @TMP@/kl-script-indirection-tw_pxzh3/many/s441.sh"], "fn": "keyword_cut", "out": []}
-{"args": ["bash @TMP@/kl-script-indirection-tw_pxzh3/many/s442.sh"], "fn": "keyword_cut", "out": []}
-{"args": ["bash @TMP@/kl-script-indirection-tw_pxzh3/many/s443.sh"], "fn": "keyword_cut", "out": []}
-{"args": ["bash @TMP@/kl-script-indirection-tw_pxzh3/many/s444.sh"], "fn": "keyword_cut", "out": []}
-{"args": ["bash @TMP@/kl-script-indirection-tw_pxzh3/many/s445.sh"], "fn": "keyword_cut", "out": []}
-{"args": ["bash @TMP@/kl-script-indirection-tw_pxzh3/many/s446.sh"], "fn": "keyword_cut", "out": []}
-{"args": ["bash @TMP@/kl-script-indirection-tw_pxzh3/many/s447.sh"], "fn": "keyword_cut", "out": []}
-{"args": ["bash @TMP@/kl-script-indirection-tw_pxzh3/many/s448.sh"], "fn": "keyword_cut", "out": []}
-{"args": ["bash @TMP@/kl-script-indirection-tw_pxzh3/many/s449.sh"], "fn": "keyword_cut", "out": []}
-{"args": ["bash @TMP@/kl-script-indirection-tw_pxzh3/many/s45.sh"], "fn": "keyword_cut", "out": []}
-{"args": ["bash @TMP@/kl-script-indirection-tw_pxzh3/many/s450.sh"], "fn": "keyword_cut", "out": []}
-{"args": ["bash @TMP@/kl-script-indirection-tw_pxzh3/many/s451.sh"], "fn": "keyword_cut", "out": []}
-{"args": ["bash @TMP@/kl-script-indirection-tw_pxzh3/many/s452.sh"], "fn": "keyword_cut", "out": []}
-{"args": ["bash @TMP@/kl-script-indirection-tw_pxzh3/many/s453.sh"], "fn": "keyword_cut", "out": []}
-{"args": ["bash @TMP@/kl-script-indirection-tw_pxzh3/many/s454.sh"], "fn": "keyword_cut", "out": []}
-{"args": ["bash @TMP@/kl-script-indirection-tw_pxzh3/many/s455.sh"], "fn": "keyword_cut", "out": []}
-{"args": ["bash @TMP@/kl-script-indirection-tw_pxzh3/many/s456.sh"], "fn": "keyword_cut", "out": []}
-{"args": ["bash @TMP@/kl-script-indirection-tw_pxzh3/many/s457.sh"], "fn": "keyword_cut", "out": []}
-{"args": ["bash @TMP@/kl-script-indirection-tw_pxzh3/many/s458.sh"], "fn": "keyword_cut", "out": []}
-{"args": ["bash @TMP@/kl-script-indirection-tw_pxzh3/many/s459.sh"], "fn": "keyword_cut", "out": []}
-{"args": ["bash @TMP@/kl-script-indirection-tw_pxzh3/many/s46.sh"], "fn": "keyword_cut", "out": []}
-{"args": ["bash @TMP@/kl-script-indirection-tw_pxzh3/many/s460.sh"], "fn": "keyword_cut", "out": []}
-{"args": ["bash @TMP@/kl-script-indirection-tw_pxzh3/many/s461.sh"], "fn": "keyword_cut", "out": []}
-{"args": ["bash @TMP@/kl-script-indirection-tw_pxzh3/many/s462.sh"], "fn": "keyword_cut", "out": []}
-{"args": ["bash @TMP@/kl-script-indirection-tw_pxzh3/many/s463.sh"], "fn": "keyword_cut", "out": []}
-{"args": ["bash @TMP@/kl-script-indirection-tw_pxzh3/many/s464.sh"], "fn": "keyword_cut", "out": []}
-{"args": ["bash @TMP@/kl-script-indirection-tw_pxzh3/many/s465.sh"], "fn": "keyword_cut", "out": []}
-{"args": ["bash @TMP@/kl-script-indirection-tw_pxzh3/many/s466.sh"], "fn": "keyword_cut", "out": []}
-{"args": ["bash @TMP@/kl-script-indirection-tw_pxzh3/many/s467.sh"], "fn": "keyword_cut", "out": []}
-{"args": ["bash @TMP@/kl-script-indirection-tw_pxzh3/many/s468.sh"], "fn": "keyword_cut", "out": []}
-{"args": ["bash @TMP@/kl-script-indirection-tw_pxzh3/many/s469.sh"], "fn": "keyword_cut", "out": []}
-{"args": ["bash @TMP@/kl-script-indirection-tw_pxzh3/many/s47.sh"], "fn": "keyword_cut", "out": []}
-{"args": ["bash @TMP@/kl-script-indirection-tw_pxzh3/many/s470.sh"], "fn": "keyword_cut", "out": []}
-{"args": ["bash @TMP@/kl-script-indirection-tw_pxzh3/many/s471.sh"], "fn": "keyword_cut", "out": []}
-{"args": ["bash @TMP@/kl-script-indirection-tw_pxzh3/many/s472.sh"], "fn": "keyword_cut", "out": []}
-{"args": ["bash @TMP@/kl-script-indirection-tw_pxzh3/many/s473.sh"], "fn": "keyword_cut", "out": []}
-{"args": ["bash @TMP@/kl-script-indirection-tw_pxzh3/many/s474.sh"], "fn": "keyword_cut", "out": []}
-{"args": ["bash @TMP@/kl-script-indirection-tw_pxzh3/many/s475.sh"], "fn": "keyword_cut", "out": []}
-{"args": ["bash @TMP@/kl-script-indirection-tw_pxzh3/many/s476.sh"], "fn": "keyword_cut", "out": []}
-{"args": ["bash @TMP@/kl-script-indirection-tw_pxzh3/many/s477.sh"], "fn": "keyword_cut", "out": []}
-{"args": ["bash @TMP@/kl-script-indirection-tw_pxzh3/many/s478.sh"], "fn": "keyword_cut", "out": []}
-{"args": ["bash @TMP@/kl-script-indirection-tw_pxzh3/many/s479.sh"], "fn": "keyword_cut", "out": []}
-{"args": ["bash @TMP@/kl-script-indirection-tw_pxzh3/many/s48.sh"], "fn": "keyword_cut", "out": []}
-{"args": ["bash @TMP@/kl-script-indirection-tw_pxzh3/many/s480.sh"], "fn": "keyword_cut", "out": []}
-{"args": ["bash @TMP@/kl-script-indirection-tw_pxzh3/many/s481.sh"], "fn": "keyword_cut", "out": []}
-{"args": ["bash @TMP@/kl-script-indirection-tw_pxzh3/many/s482.sh"], "fn": "keyword_cut", "out": []}
-{"args": ["bash @TMP@/kl-script-indirection-tw_pxzh3/many/s483.sh"], "fn": "keyword_cut", "out": []}
-{"args": ["bash @TMP@/kl-script-indirection-tw_pxzh3/many/s484.sh"], "fn": "keyword_cut", "out": []}
-{"args": ["bash @TMP@/kl-script-indirection-tw_pxzh3/many/s485.sh"], "fn": "keyword_cut", "out": []}
-{"args": ["bash @TMP@/kl-script-indirection-tw_pxzh3/many/s486.sh"], "fn": "keyword_cut", "out": []}
-{"args": ["bash @TMP@/kl-script-indirection-tw_pxzh3/many/s487.sh"], "fn": "keyword_cut", "out": []}
-{"args": ["bash @TMP@/kl-script-indirection-tw_pxzh3/many/s488.sh"], "fn": "keyword_cut", "out": []}
-{"args": ["bash @TMP@/kl-script-indirection-tw_pxzh3/many/s489.sh"], "fn": "keyword_cut", "out": []}
-{"args": ["bash @TMP@/kl-script-indirection-tw_pxzh3/many/s49.sh"], "fn": "keyword_cut", "out": []}
-{"args": ["bash @TMP@/kl-script-indirection-tw_pxzh3/many/s490.sh"], "fn": "keyword_cut", "out": []}
-{"args": ["bash @TMP@/kl-script-indirection-tw_pxzh3/many/s491.sh"], "fn": "keyword_cut", "out": []}
-{"args": ["bash @TMP@/kl-script-indirection-tw_pxzh3/many/s492.sh"], "fn": "keyword_cut", "out": []}
-{"args": ["bash @TMP@/kl-script-indirection-tw_pxzh3/many/s493.sh"], "fn": "keyword_cut", "out": []}
-{"args": ["bash @TMP@/kl-script-indirection-tw_pxzh3/many/s494.sh"], "fn": "keyword_cut", "out": []}
-{"args": ["bash @TMP@/kl-script-indirection-tw_pxzh3/many/s495.sh"], "fn": "keyword_cut", "out": []}
-{"args": ["bash @TMP@/kl-script-indirection-tw_pxzh3/many/s496.sh"], "fn": "keyword_cut", "out": []}
-{"args": ["bash @TMP@/kl-script-indirection-tw_pxzh3/many/s497.sh"], "fn": "keyword_cut", "out": []}
-{"args": ["bash @TMP@/kl-script-indirection-tw_pxzh3/many/s498.sh"], "fn": "keyword_cut", "out": []}
-{"args": ["bash @TMP@/kl-script-indirection-tw_pxzh3/many/s499.sh"], "fn": "keyword_cut", "out": []}
-{"args": ["bash @TMP@/kl-script-indirection-tw_pxzh3/many/s5.sh"], "fn": "keyword_cut", "out": []}
-{"args": ["bash @TMP@/kl-script-indirection-tw_pxzh3/many/s50.sh"], "fn": "keyword_cut", "out": []}
-{"args": ["bash @TMP@/kl-script-indirection-tw_pxzh3/many/s51.sh"], "fn": "keyword_cut", "out": []}
-{"args": ["bash @TMP@/kl-script-indirection-tw_pxzh3/many/s52.sh"], "fn": "keyword_cut", "out": []}
-{"args": ["bash @TMP@/kl-script-indirection-tw_pxzh3/many/s53.sh"], "fn": "keyword_cut", "out": []}
-{"args": ["bash @TMP@/kl-script-indirection-tw_pxzh3/many/s54.sh"], "fn": "keyword_cut", "out": []}
-{"args": ["bash @TMP@/kl-script-indirection-tw_pxzh3/many/s55.sh"], "fn": "keyword_cut", "out": []}
-{"args": ["bash @TMP@/kl-script-indirection-tw_pxzh3/many/s56.sh"], "fn": "keyword_cut", "out": []}
-{"args": ["bash @TMP@/kl-script-indirection-tw_pxzh3/many/s57.sh"], "fn": "keyword_cut", "out": []}
-{"args": ["bash @TMP@/kl-script-indirection-tw_pxzh3/many/s58.sh"], "fn": "keyword_cut", "out": []}
-{"args": ["bash @TMP@/kl-script-indirection-tw_pxzh3/many/s59.sh"], "fn": "keyword_cut", "out": []}
-{"args": ["bash @TMP@/kl-script-indirection-tw_pxzh3/many/s6.sh"], "fn": "keyword_cut", "out": []}
-{"args": ["bash @TMP@/kl-script-indirection-tw_pxzh3/many/s60.sh"], "fn": "keyword_cut", "out": []}
-{"args": ["bash @TMP@/kl-script-indirection-tw_pxzh3/many/s61.sh"], "fn": "keyword_cut", "out": []}
-{"args": ["bash @TMP@/kl-script-indirection-tw_pxzh3/many/s62.sh"], "fn": "keyword_cut", "out": []}
-{"args": ["bash @TMP@/kl-script-indirection-tw_pxzh3/many/s63.sh"], "fn": "keyword_cut", "out": []}
-{"args": ["bash @TMP@/kl-script-indirection-tw_pxzh3/many/s64.sh"], "fn": "keyword_cut", "out": []}
-{"args": ["bash @TMP@/kl-script-indirection-tw_pxzh3/many/s65.sh"], "fn": "keyword_cut", "out": []}
-{"args": ["bash @TMP@/kl-script-indirection-tw_pxzh3/many/s66.sh"], "fn": "keyword_cut", "out": []}
-{"args": ["bash @TMP@/kl-script-indirection-tw_pxzh3/many/s67.sh"], "fn": "keyword_cut", "out": []}
-{"args": ["bash @TMP@/kl-script-indirection-tw_pxzh3/many/s68.sh"], "fn": "keyword_cut", "out": []}
-{"args": ["bash @TMP@/kl-script-indirection-tw_pxzh3/many/s69.sh"], "fn": "keyword_cut", "out": []}
-{"args": ["bash @TMP@/kl-script-indirection-tw_pxzh3/many/s7.sh"], "fn": "keyword_cut", "out": []}
-{"args": ["bash @TMP@/kl-script-indirection-tw_pxzh3/many/s70.sh"], "fn": "keyword_cut", "out": []}
-{"args": ["bash @TMP@/kl-script-indirection-tw_pxzh3/many/s71.sh"], "fn": "keyword_cut", "out": []}
-{"args": ["bash @TMP@/kl-script-indirection-tw_pxzh3/many/s72.sh"], "fn": "keyword_cut", "out": []}
-{"args": ["bash @TMP@/kl-script-indirection-tw_pxzh3/many/s73.sh"], "fn": "keyword_cut", "out": []}
-{"args": ["bash @TMP@/kl-script-indirection-tw_pxzh3/many/s74.sh"], "fn": "keyword_cut", "out": []}
-{"args": ["bash @TMP@/kl-script-indirection-tw_pxzh3/many/s75.sh"], "fn": "keyword_cut", "out": []}
-{"args": ["bash @TMP@/kl-script-indirection-tw_pxzh3/many/s76.sh"], "fn": "keyword_cut", "out": []}
-{"args": ["bash @TMP@/kl-script-indirection-tw_pxzh3/many/s77.sh"], "fn": "keyword_cut", "out": []}
-{"args": ["bash @TMP@/kl-script-indirection-tw_pxzh3/many/s78.sh"], "fn": "keyword_cut", "out": []}
-{"args": ["bash @TMP@/kl-script-indirection-tw_pxzh3/many/s79.sh"], "fn": "keyword_cut", "out": []}
-{"args": ["bash @TMP@/kl-script-indirection-tw_pxzh3/many/s8.sh"], "fn": "keyword_cut", "out": []}
-{"args": ["bash @TMP@/kl-script-indirection-tw_pxzh3/many/s80.sh"], "fn": "keyword_cut", "out": []}
-{"args": ["bash @TMP@/kl-script-indirection-tw_pxzh3/many/s81.sh"], "fn": "keyword_cut", "out": []}
-{"args": ["bash @TMP@/kl-script-indirection-tw_pxzh3/many/s82.sh"], "fn": "keyword_cut", "out": []}
-{"args": ["bash @TMP@/kl-script-indirection-tw_pxzh3/many/s83.sh"], "fn": "keyword_cut", "out": []}
-{"args": ["bash @TMP@/kl-script-indirection-tw_pxzh3/many/s84.sh"], "fn": "keyword_cut", "out": []}
-{"args": ["bash @TMP@/kl-script-indirection-tw_pxzh3/many/s85.sh"], "fn": "keyword_cut", "out": []}
-{"args": ["bash @TMP@/kl-script-indirection-tw_pxzh3/many/s86.sh"], "fn": "keyword_cut", "out": []}
-{"args": ["bash @TMP@/kl-script-indirection-tw_pxzh3/many/s87.sh"], "fn": "keyword_cut", "out": []}
-{"args": ["bash @TMP@/kl-script-indirection-tw_pxzh3/many/s88.sh"], "fn": "keyword_cut", "out": []}
-{"args": ["bash @TMP@/kl-script-indirection-tw_pxzh3/many/s89.sh"], "fn": "keyword_cut", "out": []}
-{"args": ["bash @TMP@/kl-script-indirection-tw_pxzh3/many/s9.sh"], "fn": "keyword_cut", "out": []}
-{"args": ["bash @TMP@/kl-script-indirection-tw_pxzh3/many/s90.sh"], "fn": "keyword_cut", "out": []}
-{"args": ["bash @TMP@/kl-script-indirection-tw_pxzh3/many/s91.sh"], "fn": "keyword_cut", "out": []}
-{"args": ["bash @TMP@/kl-script-indirection-tw_pxzh3/many/s92.sh"], "fn": "keyword_cut", "out": []}
-{"args": ["bash @TMP@/kl-script-indirection-tw_pxzh3/many/s93.sh"], "fn": "keyword_cut", "out": []}
-{"args": ["bash @TMP@/kl-script-indirection-tw_pxzh3/many/s94.sh"], "fn": "keyword_cut", "out": []}
-{"args": ["bash @TMP@/kl-script-indirection-tw_pxzh3/many/s95.sh"], "fn": "keyword_cut", "out": []}
-{"args": ["bash @TMP@/kl-script-indirection-tw_pxzh3/many/s96.sh"], "fn": "keyword_cut", "out": []}
-{"args": ["bash @TMP@/kl-script-indirection-tw_pxzh3/many/s97.sh"], "fn": "keyword_cut", "out": []}
-{"args": ["bash @TMP@/kl-script-indirection-tw_pxzh3/many/s98.sh"], "fn": "keyword_cut", "out": []}
-{"args": ["bash @TMP@/kl-script-indirection-tw_pxzh3/many/s99.sh"], "fn": "keyword_cut", "out": []}
-{"args": ["bash @TMP@/kl-script-indirection-tw_pxzh3/x.sh"], "fn": "keyword_cut", "out": []}
+{"args": ["bash @TMP@/keyless-sealed-ev2zqrq7/reads-too.sh"], "fn": "keyword_cut", "out": []}
+{"args": ["bash @TMP@/keyless-sealed-ev2zqrq7/reads.sh"], "fn": "keyword_cut", "out": []}
+{"args": ["bash @TMP@/kl-script-indirection-nvcrl8gw/many/s0.sh"], "fn": "keyword_cut", "out": []}
+{"args": ["bash @TMP@/kl-script-indirection-nvcrl8gw/many/s0.sh; bash @TMP@/kl-script-indirection-nvcrl8gw/many/s1.sh; bash @TMP@/kl-script-indirection-nvcrl8gw/many/s2.sh; bash @TMP@/kl-script-indirection-nvcrl8gw/many/s3.sh; bash @TMP@/kl-script-indirection-nvcrl8gw/many/s4.sh; bash @TMP@/kl-script-indirection-nvcrl8gw/many/s5.sh; bash @TMP@/kl-script-indirection-nvcrl8gw/many/s6.sh; bash @TMP@/kl-script-indirection-nvcrl8gw/many/s7.sh; bash @TMP@/kl-script-indirection-nvcrl8gw/many/s8.sh; bash @TMP@/kl-script-indirection-nvcrl8gw/many/s9.sh; bash @TMP@/kl-script-indirection-nvcrl8gw/many/s10.sh; bash @TMP@/kl-script-indirection-nvcrl8gw/many/s11.sh; bash @TMP@/kl-script-indirection-nvcrl8gw/many/s12.sh; bash @TMP@/kl-script-indirection-nvcrl8gw/many/s13.sh; bash @TMP@/kl-script-indirection-nvcrl8gw/many/s14.sh; bash @TMP@/kl-script-indirection-nvcrl8gw/many/s15.sh; bash @TMP@/kl-script-indirection-nvcrl8gw/many/s16.sh; bash @TMP@/kl-script-indirection-nvcrl8gw/many/s17.sh; bash @TMP@/kl-script-indirection-nvcrl8gw/many/s18.sh; bash @TMP@/kl-script-indirection-nvcrl8gw/many/s19.sh; bash @TMP@/kl-script-indirection-nvcrl8gw/many/s20.sh; bash @TMP@/kl-script-indirection-nvcrl8gw/many/s21.sh; bash @TMP@/kl-script-indirection-nvcrl8gw/many/s22.sh; bash @TMP@/kl-script-indirection-nvcrl8gw/many/s23.sh; bash @TMP@/kl-script-indirection-nvcrl8gw/many/s24.sh; bash @TMP@/kl-script-indirection-nvcrl8gw/many/s25.sh; bash @TMP@/kl-script-indirection-nvcrl8gw/many/s26.sh; bash @TMP@/kl-script-indirection-nvcrl8gw/many/s27.sh; bash @TMP@/kl-script-indirection-nvcrl8gw/many/s28.sh; bash @TMP@/kl-script-indirection-nvcrl8gw/many/s29.sh; bash @TMP@/kl-script-indirection-nvcrl8gw/many/s30.sh; bash @TMP@/kl-script-indirection-nvcrl8gw/many/s31.sh; bash @TMP@/kl-script-indirection-nvcrl8gw/many/s32.sh; bash @TMP@/kl-script-indirection-nvcrl8gw/many/s33.sh; bash @TMP@/kl-script-indirection-nvcrl8gw/many/s34.sh; bash @TMP@/kl-script-indirection-nvcrl8gw/many/s35.sh; bash @TMP@/kl-script-indirection-nvcrl8gw/many/s36.sh; bash @TMP@/kl-script-indirection-nvcrl8gw/many/s37.sh; bash @TMP@/kl-script-indirection-nvcrl8gw/many/s38.sh; bash @TMP@/kl-script-indirection-nvcrl8gw/many/s39.sh; bash @TMP@/kl-script-indirection-nvcrl8gw/many/s40.sh; bash @TMP@/kl-script-indirection-nvcrl8gw/many/s41.sh; bash @TMP@/kl-script-indirection-nvcrl8gw/many/s42.sh; bash @TMP@/kl-script-indirection-nvcrl8gw/many/s43.sh; bash @TMP@/kl-script-indirection-nvcrl8gw/many/s44.sh; bash @TMP@/kl-script-indirection-nvcrl8gw/many/s45.sh; bash @TMP@/kl-script-indirection-nvcrl8gw/many/s46.sh; bash @TMP@/kl-script-indirection-nvcrl8gw/many/s47.sh; bash @TMP@/kl-script-indirection-nvcrl8gw/many/s48.sh; bash @TMP@/kl-script-indirection-nvcrl8gw/many/s49.sh"], "fn": "keyword_cut", "out": []}
+{"args": ["bash @TMP@/kl-script-indirection-nvcrl8gw/many/s1.sh"], "fn": "keyword_cut", "out": []}
+{"args": ["bash @TMP@/kl-script-indirection-nvcrl8gw/many/s10.sh"], "fn": "keyword_cut", "out": []}
+{"args": ["bash @TMP@/kl-script-indirection-nvcrl8gw/many/s100.sh"], "fn": "keyword_cut", "out": []}
+{"args": ["bash @TMP@/kl-script-indirection-nvcrl8gw/many/s101.sh"], "fn": "keyword_cut", "out": []}
+{"args": ["bash @TMP@/kl-script-indirection-nvcrl8gw/many/s102.sh"], "fn": "keyword_cut", "out": []}
+{"args": ["bash @TMP@/kl-script-indirection-nvcrl8gw/many/s103.sh"], "fn": "keyword_cut", "out": []}
+{"args": ["bash @TMP@/kl-script-indirection-nvcrl8gw/many/s104.sh"], "fn": "keyword_cut", "out": []}
+{"args": ["bash @TMP@/kl-script-indirection-nvcrl8gw/many/s105.sh"], "fn": "keyword_cut", "out": []}
+{"args": ["bash @TMP@/kl-script-indirection-nvcrl8gw/many/s106.sh"], "fn": "keyword_cut", "out": []}
+{"args": ["bash @TMP@/kl-script-indirection-nvcrl8gw/many/s107.sh"], "fn": "keyword_cut", "out": []}
+{"args": ["bash @TMP@/kl-script-indirection-nvcrl8gw/many/s108.sh"], "fn": "keyword_cut", "out": []}
+{"args": ["bash @TMP@/kl-script-indirection-nvcrl8gw/many/s109.sh"], "fn": "keyword_cut", "out": []}
+{"args": ["bash @TMP@/kl-script-indirection-nvcrl8gw/many/s11.sh"], "fn": "keyword_cut", "out": []}
+{"args": ["bash @TMP@/kl-script-indirection-nvcrl8gw/many/s110.sh"], "fn": "keyword_cut", "out": []}
+{"args": ["bash @TMP@/kl-script-indirection-nvcrl8gw/many/s111.sh"], "fn": "keyword_cut", "out": []}
+{"args": ["bash @TMP@/kl-script-indirection-nvcrl8gw/many/s112.sh"], "fn": "keyword_cut", "out": []}
+{"args": ["bash @TMP@/kl-script-indirection-nvcrl8gw/many/s113.sh"], "fn": "keyword_cut", "out": []}
+{"args": ["bash @TMP@/kl-script-indirection-nvcrl8gw/many/s114.sh"], "fn": "keyword_cut", "out": []}
+{"args": ["bash @TMP@/kl-script-indirection-nvcrl8gw/many/s115.sh"], "fn": "keyword_cut", "out": []}
+{"args": ["bash @TMP@/kl-script-indirection-nvcrl8gw/many/s116.sh"], "fn": "keyword_cut", "out": []}
+{"args": ["bash @TMP@/kl-script-indirection-nvcrl8gw/many/s117.sh"], "fn": "keyword_cut", "out": []}
+{"args": ["bash @TMP@/kl-script-indirection-nvcrl8gw/many/s118.sh"], "fn": "keyword_cut", "out": []}
+{"args": ["bash @TMP@/kl-script-indirection-nvcrl8gw/many/s119.sh"], "fn": "keyword_cut", "out": []}
+{"args": ["bash @TMP@/kl-script-indirection-nvcrl8gw/many/s12.sh"], "fn": "keyword_cut", "out": []}
+{"args": ["bash @TMP@/kl-script-indirection-nvcrl8gw/many/s120.sh"], "fn": "keyword_cut", "out": []}
+{"args": ["bash @TMP@/kl-script-indirection-nvcrl8gw/many/s121.sh"], "fn": "keyword_cut", "out": []}
+{"args": ["bash @TMP@/kl-script-indirection-nvcrl8gw/many/s122.sh"], "fn": "keyword_cut", "out": []}
+{"args": ["bash @TMP@/kl-script-indirection-nvcrl8gw/many/s123.sh"], "fn": "keyword_cut", "out": []}
+{"args": ["bash @TMP@/kl-script-indirection-nvcrl8gw/many/s124.sh"], "fn": "keyword_cut", "out": []}
+{"args": ["bash @TMP@/kl-script-indirection-nvcrl8gw/many/s125.sh"], "fn": "keyword_cut", "out": []}
+{"args": ["bash @TMP@/kl-script-indirection-nvcrl8gw/many/s126.sh"], "fn": "keyword_cut", "out": []}
+{"args": ["bash @TMP@/kl-script-indirection-nvcrl8gw/many/s127.sh"], "fn": "keyword_cut", "out": []}
+{"args": ["bash @TMP@/kl-script-indirection-nvcrl8gw/many/s128.sh"], "fn": "keyword_cut", "out": []}
+{"args": ["bash @TMP@/kl-script-indirection-nvcrl8gw/many/s129.sh"], "fn": "keyword_cut", "out": []}
+{"args": ["bash @TMP@/kl-script-indirection-nvcrl8gw/many/s13.sh"], "fn": "keyword_cut", "out": []}
+{"args": ["bash @TMP@/kl-script-indirection-nvcrl8gw/many/s130.sh"], "fn": "keyword_cut", "out": []}
+{"args": ["bash @TMP@/kl-script-indirection-nvcrl8gw/many/s131.sh"], "fn": "keyword_cut", "out": []}
+{"args": ["bash @TMP@/kl-script-indirection-nvcrl8gw/many/s132.sh"], "fn": "keyword_cut", "out": []}
+{"args": ["bash @TMP@/kl-script-indirection-nvcrl8gw/many/s133.sh"], "fn": "keyword_cut", "out": []}
+{"args": ["bash @TMP@/kl-script-indirection-nvcrl8gw/many/s134.sh"], "fn": "keyword_cut", "out": []}
+{"args": ["bash @TMP@/kl-script-indirection-nvcrl8gw/many/s135.sh"], "fn": "keyword_cut", "out": []}
+{"args": ["bash @TMP@/kl-script-indirection-nvcrl8gw/many/s136.sh"], "fn": "keyword_cut", "out": []}
+{"args": ["bash @TMP@/kl-script-indirection-nvcrl8gw/many/s137.sh"], "fn": "keyword_cut", "out": []}
+{"args": ["bash @TMP@/kl-script-indirection-nvcrl8gw/many/s138.sh"], "fn": "keyword_cut", "out": []}
+{"args": ["bash @TMP@/kl-script-indirection-nvcrl8gw/many/s139.sh"], "fn": "keyword_cut", "out": []}
+{"args": ["bash @TMP@/kl-script-indirection-nvcrl8gw/many/s14.sh"], "fn": "keyword_cut", "out": []}
+{"args": ["bash @TMP@/kl-script-indirection-nvcrl8gw/many/s140.sh"], "fn": "keyword_cut", "out": []}
+{"args": ["bash @TMP@/kl-script-indirection-nvcrl8gw/many/s141.sh"], "fn": "keyword_cut", "out": []}
+{"args": ["bash @TMP@/kl-script-indirection-nvcrl8gw/many/s142.sh"], "fn": "keyword_cut", "out": []}
+{"args": ["bash @TMP@/kl-script-indirection-nvcrl8gw/many/s143.sh"], "fn": "keyword_cut", "out": []}
+{"args": ["bash @TMP@/kl-script-indirection-nvcrl8gw/many/s144.sh"], "fn": "keyword_cut", "out": []}
+{"args": ["bash @TMP@/kl-script-indirection-nvcrl8gw/many/s145.sh"], "fn": "keyword_cut", "out": []}
+{"args": ["bash @TMP@/kl-script-indirection-nvcrl8gw/many/s146.sh"], "fn": "keyword_cut", "out": []}
+{"args": ["bash @TMP@/kl-script-indirection-nvcrl8gw/many/s147.sh"], "fn": "keyword_cut", "out": []}
+{"args": ["bash @TMP@/kl-script-indirection-nvcrl8gw/many/s148.sh"], "fn": "keyword_cut", "out": []}
+{"args": ["bash @TMP@/kl-script-indirection-nvcrl8gw/many/s149.sh"], "fn": "keyword_cut", "out": []}
+{"args": ["bash @TMP@/kl-script-indirection-nvcrl8gw/many/s15.sh"], "fn": "keyword_cut", "out": []}
+{"args": ["bash @TMP@/kl-script-indirection-nvcrl8gw/many/s150.sh"], "fn": "keyword_cut", "out": []}
+{"args": ["bash @TMP@/kl-script-indirection-nvcrl8gw/many/s151.sh"], "fn": "keyword_cut", "out": []}
+{"args": ["bash @TMP@/kl-script-indirection-nvcrl8gw/many/s152.sh"], "fn": "keyword_cut", "out": []}
+{"args": ["bash @TMP@/kl-script-indirection-nvcrl8gw/many/s153.sh"], "fn": "keyword_cut", "out": []}
+{"args": ["bash @TMP@/kl-script-indirection-nvcrl8gw/many/s154.sh"], "fn": "keyword_cut", "out": []}
+{"args": ["bash @TMP@/kl-script-indirection-nvcrl8gw/many/s155.sh"], "fn": "keyword_cut", "out": []}
+{"args": ["bash @TMP@/kl-script-indirection-nvcrl8gw/many/s156.sh"], "fn": "keyword_cut", "out": []}
+{"args": ["bash @TMP@/kl-script-indirection-nvcrl8gw/many/s157.sh"], "fn": "keyword_cut", "out": []}
+{"args": ["bash @TMP@/kl-script-indirection-nvcrl8gw/many/s158.sh"], "fn": "keyword_cut", "out": []}
+{"args": ["bash @TMP@/kl-script-indirection-nvcrl8gw/many/s159.sh"], "fn": "keyword_cut", "out": []}
+{"args": ["bash @TMP@/kl-script-indirection-nvcrl8gw/many/s16.sh"], "fn": "keyword_cut", "out": []}
+{"args": ["bash @TMP@/kl-script-indirection-nvcrl8gw/many/s160.sh"], "fn": "keyword_cut", "out": []}
+{"args": ["bash @TMP@/kl-script-indirection-nvcrl8gw/many/s161.sh"], "fn": "keyword_cut", "out": []}
+{"args": ["bash @TMP@/kl-script-indirection-nvcrl8gw/many/s162.sh"], "fn": "keyword_cut", "out": []}
+{"args": ["bash @TMP@/kl-script-indirection-nvcrl8gw/many/s163.sh"], "fn": "keyword_cut", "out": []}
+{"args": ["bash @TMP@/kl-script-indirection-nvcrl8gw/many/s164.sh"], "fn": "keyword_cut", "out": []}
+{"args": ["bash @TMP@/kl-script-indirection-nvcrl8gw/many/s165.sh"], "fn": "keyword_cut", "out": []}
+{"args": ["bash @TMP@/kl-script-indirection-nvcrl8gw/many/s166.sh"], "fn": "keyword_cut", "out": []}
+{"args": ["bash @TMP@/kl-script-indirection-nvcrl8gw/many/s167.sh"], "fn": "keyword_cut", "out": []}
+{"args": ["bash @TMP@/kl-script-indirection-nvcrl8gw/many/s168.sh"], "fn": "keyword_cut", "out": []}
+{"args": ["bash @TMP@/kl-script-indirection-nvcrl8gw/many/s169.sh"], "fn": "keyword_cut", "out": []}
+{"args": ["bash @TMP@/kl-script-indirection-nvcrl8gw/many/s17.sh"], "fn": "keyword_cut", "out": []}
+{"args": ["bash @TMP@/kl-script-indirection-nvcrl8gw/many/s170.sh"], "fn": "keyword_cut", "out": []}
+{"args": ["bash @TMP@/kl-script-indirection-nvcrl8gw/many/s171.sh"], "fn": "keyword_cut", "out": []}
+{"args": ["bash @TMP@/kl-script-indirection-nvcrl8gw/many/s172.sh"], "fn": "keyword_cut", "out": []}
+{"args": ["bash @TMP@/kl-script-indirection-nvcrl8gw/many/s173.sh"], "fn": "keyword_cut", "out": []}
+{"args": ["bash @TMP@/kl-script-indirection-nvcrl8gw/many/s174.sh"], "fn": "keyword_cut", "out": []}
+{"args": ["bash @TMP@/kl-script-indirection-nvcrl8gw/many/s175.sh"], "fn": "keyword_cut", "out": []}
+{"args": ["bash @TMP@/kl-script-indirection-nvcrl8gw/many/s176.sh"], "fn": "keyword_cut", "out": []}
+{"args": ["bash @TMP@/kl-script-indirection-nvcrl8gw/many/s177.sh"], "fn": "keyword_cut", "out": []}
+{"args": ["bash @TMP@/kl-script-indirection-nvcrl8gw/many/s178.sh"], "fn": "keyword_cut", "out": []}
+{"args": ["bash @TMP@/kl-script-indirection-nvcrl8gw/many/s179.sh"], "fn": "keyword_cut", "out": []}
+{"args": ["bash @TMP@/kl-script-indirection-nvcrl8gw/many/s18.sh"], "fn": "keyword_cut", "out": []}
+{"args": ["bash @TMP@/kl-script-indirection-nvcrl8gw/many/s180.sh"], "fn": "keyword_cut", "out": []}
+{"args": ["bash @TMP@/kl-script-indirection-nvcrl8gw/many/s181.sh"], "fn": "keyword_cut", "out": []}
+{"args": ["bash @TMP@/kl-script-indirection-nvcrl8gw/many/s182.sh"], "fn": "keyword_cut", "out": []}
+{"args": ["bash @TMP@/kl-script-indirection-nvcrl8gw/many/s183.sh"], "fn": "keyword_cut", "out": []}
+{"args": ["bash @TMP@/kl-script-indirection-nvcrl8gw/many/s184.sh"], "fn": "keyword_cut", "out": []}
+{"args": ["bash @TMP@/kl-script-indirection-nvcrl8gw/many/s185.sh"], "fn": "keyword_cut", "out": []}
+{"args": ["bash @TMP@/kl-script-indirection-nvcrl8gw/many/s186.sh"], "fn": "keyword_cut", "out": []}
+{"args": ["bash @TMP@/kl-script-indirection-nvcrl8gw/many/s187.sh"], "fn": "keyword_cut", "out": []}
+{"args": ["bash @TMP@/kl-script-indirection-nvcrl8gw/many/s188.sh"], "fn": "keyword_cut", "out": []}
+{"args": ["bash @TMP@/kl-script-indirection-nvcrl8gw/many/s189.sh"], "fn": "keyword_cut", "out": []}
+{"args": ["bash @TMP@/kl-script-indirection-nvcrl8gw/many/s19.sh"], "fn": "keyword_cut", "out": []}
+{"args": ["bash @TMP@/kl-script-indirection-nvcrl8gw/many/s190.sh"], "fn": "keyword_cut", "out": []}
+{"args": ["bash @TMP@/kl-script-indirection-nvcrl8gw/many/s191.sh"], "fn": "keyword_cut", "out": []}
+{"args": ["bash @TMP@/kl-script-indirection-nvcrl8gw/many/s192.sh"], "fn": "keyword_cut", "out": []}
+{"args": ["bash @TMP@/kl-script-indirection-nvcrl8gw/many/s193.sh"], "fn": "keyword_cut", "out": []}
+{"args": ["bash @TMP@/kl-script-indirection-nvcrl8gw/many/s194.sh"], "fn": "keyword_cut", "out": []}
+{"args": ["bash @TMP@/kl-script-indirection-nvcrl8gw/many/s195.sh"], "fn": "keyword_cut", "out": []}
+{"args": ["bash @TMP@/kl-script-indirection-nvcrl8gw/many/s196.sh"], "fn": "keyword_cut", "out": []}
+{"args": ["bash @TMP@/kl-script-indirection-nvcrl8gw/many/s197.sh"], "fn": "keyword_cut", "out": []}
+{"args": ["bash @TMP@/kl-script-indirection-nvcrl8gw/many/s198.sh"], "fn": "keyword_cut", "out": []}
+{"args": ["bash @TMP@/kl-script-indirection-nvcrl8gw/many/s199.sh"], "fn": "keyword_cut", "out": []}
+{"args": ["bash @TMP@/kl-script-indirection-nvcrl8gw/many/s2.sh"], "fn": "keyword_cut", "out": []}
+{"args": ["bash @TMP@/kl-script-indirection-nvcrl8gw/many/s20.sh"], "fn": "keyword_cut", "out": []}
+{"args": ["bash @TMP@/kl-script-indirection-nvcrl8gw/many/s200.sh"], "fn": "keyword_cut", "out": []}
+{"args": ["bash @TMP@/kl-script-indirection-nvcrl8gw/many/s201.sh"], "fn": "keyword_cut", "out": []}
+{"args": ["bash @TMP@/kl-script-indirection-nvcrl8gw/many/s202.sh"], "fn": "keyword_cut", "out": []}
+{"args": ["bash @TMP@/kl-script-indirection-nvcrl8gw/many/s203.sh"], "fn": "keyword_cut", "out": []}
+{"args": ["bash @TMP@/kl-script-indirection-nvcrl8gw/many/s204.sh"], "fn": "keyword_cut", "out": []}
+{"args": ["bash @TMP@/kl-script-indirection-nvcrl8gw/many/s205.sh"], "fn": "keyword_cut", "out": []}
+{"args": ["bash @TMP@/kl-script-indirection-nvcrl8gw/many/s206.sh"], "fn": "keyword_cut", "out": []}
+{"args": ["bash @TMP@/kl-script-indirection-nvcrl8gw/many/s207.sh"], "fn": "keyword_cut", "out": []}
+{"args": ["bash @TMP@/kl-script-indirection-nvcrl8gw/many/s208.sh"], "fn": "keyword_cut", "out": []}
+{"args": ["bash @TMP@/kl-script-indirection-nvcrl8gw/many/s209.sh"], "fn": "keyword_cut", "out": []}
+{"args": ["bash @TMP@/kl-script-indirection-nvcrl8gw/many/s21.sh"], "fn": "keyword_cut", "out": []}
+{"args": ["bash @TMP@/kl-script-indirection-nvcrl8gw/many/s210.sh"], "fn": "keyword_cut", "out": []}
+{"args": ["bash @TMP@/kl-script-indirection-nvcrl8gw/many/s211.sh"], "fn": "keyword_cut", "out": []}
+{"args": ["bash @TMP@/kl-script-indirection-nvcrl8gw/many/s212.sh"], "fn": "keyword_cut", "out": []}
+{"args": ["bash @TMP@/kl-script-indirection-nvcrl8gw/many/s213.sh"], "fn": "keyword_cut", "out": []}
+{"args": ["bash @TMP@/kl-script-indirection-nvcrl8gw/many/s214.sh"], "fn": "keyword_cut", "out": []}
+{"args": ["bash @TMP@/kl-script-indirection-nvcrl8gw/many/s215.sh"], "fn": "keyword_cut", "out": []}
+{"args": ["bash @TMP@/kl-script-indirection-nvcrl8gw/many/s216.sh"], "fn": "keyword_cut", "out": []}
+{"args": ["bash @TMP@/kl-script-indirection-nvcrl8gw/many/s217.sh"], "fn": "keyword_cut", "out": []}
+{"args": ["bash @TMP@/kl-script-indirection-nvcrl8gw/many/s218.sh"], "fn": "keyword_cut", "out": []}
+{"args": ["bash @TMP@/kl-script-indirection-nvcrl8gw/many/s219.sh"], "fn": "keyword_cut", "out": []}
+{"args": ["bash @TMP@/kl-script-indirection-nvcrl8gw/many/s22.sh"], "fn": "keyword_cut", "out": []}
+{"args": ["bash @TMP@/kl-script-indirection-nvcrl8gw/many/s220.sh"], "fn": "keyword_cut", "out": []}
+{"args": ["bash @TMP@/kl-script-indirection-nvcrl8gw/many/s221.sh"], "fn": "keyword_cut", "out": []}
+{"args": ["bash @TMP@/kl-script-indirection-nvcrl8gw/many/s222.sh"], "fn": "keyword_cut", "out": []}
+{"args": ["bash @TMP@/kl-script-indirection-nvcrl8gw/many/s223.sh"], "fn": "keyword_cut", "out": []}
+{"args": ["bash @TMP@/kl-script-indirection-nvcrl8gw/many/s224.sh"], "fn": "keyword_cut", "out": []}
+{"args": ["bash @TMP@/kl-script-indirection-nvcrl8gw/many/s225.sh"], "fn": "keyword_cut", "out": []}
+{"args": ["bash @TMP@/kl-script-indirection-nvcrl8gw/many/s226.sh"], "fn": "keyword_cut", "out": []}
+{"args": ["bash @TMP@/kl-script-indirection-nvcrl8gw/many/s227.sh"], "fn": "keyword_cut", "out": []}
+{"args": ["bash @TMP@/kl-script-indirection-nvcrl8gw/many/s228.sh"], "fn": "keyword_cut", "out": []}
+{"args": ["bash @TMP@/kl-script-indirection-nvcrl8gw/many/s229.sh"], "fn": "keyword_cut", "out": []}
+{"args": ["bash @TMP@/kl-script-indirection-nvcrl8gw/many/s23.sh"], "fn": "keyword_cut", "out": []}
+{"args": ["bash @TMP@/kl-script-indirection-nvcrl8gw/many/s230.sh"], "fn": "keyword_cut", "out": []}
+{"args": ["bash @TMP@/kl-script-indirection-nvcrl8gw/many/s231.sh"], "fn": "keyword_cut", "out": []}
+{"args": ["bash @TMP@/kl-script-indirection-nvcrl8gw/many/s232.sh"], "fn": "keyword_cut", "out": []}
+{"args": ["bash @TMP@/kl-script-indirection-nvcrl8gw/many/s233.sh"], "fn": "keyword_cut", "out": []}
+{"args": ["bash @TMP@/kl-script-indirection-nvcrl8gw/many/s234.sh"], "fn": "keyword_cut", "out": []}
+{"args": ["bash @TMP@/kl-script-indirection-nvcrl8gw/many/s235.sh"], "fn": "keyword_cut", "out": []}
+{"args": ["bash @TMP@/kl-script-indirection-nvcrl8gw/many/s236.sh"], "fn": "keyword_cut", "out": []}
+{"args": ["bash @TMP@/kl-script-indirection-nvcrl8gw/many/s237.sh"], "fn": "keyword_cut", "out": []}
+{"args": ["bash @TMP@/kl-script-indirection-nvcrl8gw/many/s238.sh"], "fn": "keyword_cut", "out": []}
+{"args": ["bash @TMP@/kl-script-indirection-nvcrl8gw/many/s239.sh"], "fn": "keyword_cut", "out": []}
+{"args": ["bash @TMP@/kl-script-indirection-nvcrl8gw/many/s24.sh"], "fn": "keyword_cut", "out": []}
+{"args": ["bash @TMP@/kl-script-indirection-nvcrl8gw/many/s240.sh"], "fn": "keyword_cut", "out": []}
+{"args": ["bash @TMP@/kl-script-indirection-nvcrl8gw/many/s241.sh"], "fn": "keyword_cut", "out": []}
+{"args": ["bash @TMP@/kl-script-indirection-nvcrl8gw/many/s242.sh"], "fn": "keyword_cut", "out": []}
+{"args": ["bash @TMP@/kl-script-indirection-nvcrl8gw/many/s243.sh"], "fn": "keyword_cut", "out": []}
+{"args": ["bash @TMP@/kl-script-indirection-nvcrl8gw/many/s244.sh"], "fn": "keyword_cut", "out": []}
+{"args": ["bash @TMP@/kl-script-indirection-nvcrl8gw/many/s245.sh"], "fn": "keyword_cut", "out": []}
+{"args": ["bash @TMP@/kl-script-indirection-nvcrl8gw/many/s246.sh"], "fn": "keyword_cut", "out": []}
+{"args": ["bash @TMP@/kl-script-indirection-nvcrl8gw/many/s247.sh"], "fn": "keyword_cut", "out": []}
+{"args": ["bash @TMP@/kl-script-indirection-nvcrl8gw/many/s248.sh"], "fn": "keyword_cut", "out": []}
+{"args": ["bash @TMP@/kl-script-indirection-nvcrl8gw/many/s249.sh"], "fn": "keyword_cut", "out": []}
+{"args": ["bash @TMP@/kl-script-indirection-nvcrl8gw/many/s25.sh"], "fn": "keyword_cut", "out": []}
+{"args": ["bash @TMP@/kl-script-indirection-nvcrl8gw/many/s250.sh"], "fn": "keyword_cut", "out": []}
+{"args": ["bash @TMP@/kl-script-indirection-nvcrl8gw/many/s251.sh"], "fn": "keyword_cut", "out": []}
+{"args": ["bash @TMP@/kl-script-indirection-nvcrl8gw/many/s252.sh"], "fn": "keyword_cut", "out": []}
+{"args": ["bash @TMP@/kl-script-indirection-nvcrl8gw/many/s253.sh"], "fn": "keyword_cut", "out": []}
+{"args": ["bash @TMP@/kl-script-indirection-nvcrl8gw/many/s254.sh"], "fn": "keyword_cut", "out": []}
+{"args": ["bash @TMP@/kl-script-indirection-nvcrl8gw/many/s255.sh"], "fn": "keyword_cut", "out": []}
+{"args": ["bash @TMP@/kl-script-indirection-nvcrl8gw/many/s256.sh"], "fn": "keyword_cut", "out": []}
+{"args": ["bash @TMP@/kl-script-indirection-nvcrl8gw/many/s257.sh"], "fn": "keyword_cut", "out": []}
+{"args": ["bash @TMP@/kl-script-indirection-nvcrl8gw/many/s258.sh"], "fn": "keyword_cut", "out": []}
+{"args": ["bash @TMP@/kl-script-indirection-nvcrl8gw/many/s259.sh"], "fn": "keyword_cut", "out": []}
+{"args": ["bash @TMP@/kl-script-indirection-nvcrl8gw/many/s26.sh"], "fn": "keyword_cut", "out": []}
+{"args": ["bash @TMP@/kl-script-indirection-nvcrl8gw/many/s260.sh"], "fn": "keyword_cut", "out": []}
+{"args": ["bash @TMP@/kl-script-indirection-nvcrl8gw/many/s261.sh"], "fn": "keyword_cut", "out": []}
+{"args": ["bash @TMP@/kl-script-indirection-nvcrl8gw/many/s262.sh"], "fn": "keyword_cut", "out": []}
+{"args": ["bash @TMP@/kl-script-indirection-nvcrl8gw/many/s263.sh"], "fn": "keyword_cut", "out": []}
+{"args": ["bash @TMP@/kl-script-indirection-nvcrl8gw/many/s264.sh"], "fn": "keyword_cut", "out": []}
+{"args": ["bash @TMP@/kl-script-indirection-nvcrl8gw/many/s265.sh"], "fn": "keyword_cut", "out": []}
+{"args": ["bash @TMP@/kl-script-indirection-nvcrl8gw/many/s266.sh"], "fn": "keyword_cut", "out": []}
+{"args": ["bash @TMP@/kl-script-indirection-nvcrl8gw/many/s267.sh"], "fn": "keyword_cut", "out": []}
+{"args": ["bash @TMP@/kl-script-indirection-nvcrl8gw/many/s268.sh"], "fn": "keyword_cut", "out": []}
+{"args": ["bash @TMP@/kl-script-indirection-nvcrl8gw/many/s269.sh"], "fn": "keyword_cut", "out": []}
+{"args": ["bash @TMP@/kl-script-indirection-nvcrl8gw/many/s27.sh"], "fn": "keyword_cut", "out": []}
+{"args": ["bash @TMP@/kl-script-indirection-nvcrl8gw/many/s270.sh"], "fn": "keyword_cut", "out": []}
+{"args": ["bash @TMP@/kl-script-indirection-nvcrl8gw/many/s271.sh"], "fn": "keyword_cut", "out": []}
+{"args": ["bash @TMP@/kl-script-indirection-nvcrl8gw/many/s272.sh"], "fn": "keyword_cut", "out": []}
+{"args": ["bash @TMP@/kl-script-indirection-nvcrl8gw/many/s273.sh"], "fn": "keyword_cut", "out": []}
+{"args": ["bash @TMP@/kl-script-indirection-nvcrl8gw/many/s274.sh"], "fn": "keyword_cut", "out": []}
+{"args": ["bash @TMP@/kl-script-indirection-nvcrl8gw/many/s275.sh"], "fn": "keyword_cut", "out": []}
+{"args": ["bash @TMP@/kl-script-indirection-nvcrl8gw/many/s276.sh"], "fn": "keyword_cut", "out": []}
+{"args": ["bash @TMP@/kl-script-indirection-nvcrl8gw/many/s277.sh"], "fn": "keyword_cut", "out": []}
+{"args": ["bash @TMP@/kl-script-indirection-nvcrl8gw/many/s278.sh"], "fn": "keyword_cut", "out": []}
+{"args": ["bash @TMP@/kl-script-indirection-nvcrl8gw/many/s279.sh"], "fn": "keyword_cut", "out": []}
+{"args": ["bash @TMP@/kl-script-indirection-nvcrl8gw/many/s28.sh"], "fn": "keyword_cut", "out": []}
+{"args": ["bash @TMP@/kl-script-indirection-nvcrl8gw/many/s280.sh"], "fn": "keyword_cut", "out": []}
+{"args": ["bash @TMP@/kl-script-indirection-nvcrl8gw/many/s281.sh"], "fn": "keyword_cut", "out": []}
+{"args": ["bash @TMP@/kl-script-indirection-nvcrl8gw/many/s282.sh"], "fn": "keyword_cut", "out": []}
+{"args": ["bash @TMP@/kl-script-indirection-nvcrl8gw/many/s283.sh"], "fn": "keyword_cut", "out": []}
+{"args": ["bash @TMP@/kl-script-indirection-nvcrl8gw/many/s284.sh"], "fn": "keyword_cut", "out": []}
+{"args": ["bash @TMP@/kl-script-indirection-nvcrl8gw/many/s285.sh"], "fn": "keyword_cut", "out": []}
+{"args": ["bash @TMP@/kl-script-indirection-nvcrl8gw/many/s286.sh"], "fn": "keyword_cut", "out": []}
+{"args": ["bash @TMP@/kl-script-indirection-nvcrl8gw/many/s287.sh"], "fn": "keyword_cut", "out": []}
+{"args": ["bash @TMP@/kl-script-indirection-nvcrl8gw/many/s288.sh"], "fn": "keyword_cut", "out": []}
+{"args": ["bash @TMP@/kl-script-indirection-nvcrl8gw/many/s289.sh"], "fn": "keyword_cut", "out": []}
+{"args": ["bash @TMP@/kl-script-indirection-nvcrl8gw/many/s29.sh"], "fn": "keyword_cut", "out": []}
+{"args": ["bash @TMP@/kl-script-indirection-nvcrl8gw/many/s290.sh"], "fn": "keyword_cut", "out": []}
+{"args": ["bash @TMP@/kl-script-indirection-nvcrl8gw/many/s291.sh"], "fn": "keyword_cut", "out": []}
+{"args": ["bash @TMP@/kl-script-indirection-nvcrl8gw/many/s292.sh"], "fn": "keyword_cut", "out": []}
+{"args": ["bash @TMP@/kl-script-indirection-nvcrl8gw/many/s293.sh"], "fn": "keyword_cut", "out": []}
+{"args": ["bash @TMP@/kl-script-indirection-nvcrl8gw/many/s294.sh"], "fn": "keyword_cut", "out": []}
+{"args": ["bash @TMP@/kl-script-indirection-nvcrl8gw/many/s295.sh"], "fn": "keyword_cut", "out": []}
+{"args": ["bash @TMP@/kl-script-indirection-nvcrl8gw/many/s296.sh"], "fn": "keyword_cut", "out": []}
+{"args": ["bash @TMP@/kl-script-indirection-nvcrl8gw/many/s297.sh"], "fn": "keyword_cut", "out": []}
+{"args": ["bash @TMP@/kl-script-indirection-nvcrl8gw/many/s298.sh"], "fn": "keyword_cut", "out": []}
+{"args": ["bash @TMP@/kl-script-indirection-nvcrl8gw/many/s299.sh"], "fn": "keyword_cut", "out": []}
+{"args": ["bash @TMP@/kl-script-indirection-nvcrl8gw/many/s3.sh"], "fn": "keyword_cut", "out": []}
+{"args": ["bash @TMP@/kl-script-indirection-nvcrl8gw/many/s30.sh"], "fn": "keyword_cut", "out": []}
+{"args": ["bash @TMP@/kl-script-indirection-nvcrl8gw/many/s300.sh"], "fn": "keyword_cut", "out": []}
+{"args": ["bash @TMP@/kl-script-indirection-nvcrl8gw/many/s301.sh"], "fn": "keyword_cut", "out": []}
+{"args": ["bash @TMP@/kl-script-indirection-nvcrl8gw/many/s302.sh"], "fn": "keyword_cut", "out": []}
+{"args": ["bash @TMP@/kl-script-indirection-nvcrl8gw/many/s303.sh"], "fn": "keyword_cut", "out": []}
+{"args": ["bash @TMP@/kl-script-indirection-nvcrl8gw/many/s304.sh"], "fn": "keyword_cut", "out": []}
+{"args": ["bash @TMP@/kl-script-indirection-nvcrl8gw/many/s305.sh"], "fn": "keyword_cut", "out": []}
+{"args": ["bash @TMP@/kl-script-indirection-nvcrl8gw/many/s306.sh"], "fn": "keyword_cut", "out": []}
+{"args": ["bash @TMP@/kl-script-indirection-nvcrl8gw/many/s307.sh"], "fn": "keyword_cut", "out": []}
+{"args": ["bash @TMP@/kl-script-indirection-nvcrl8gw/many/s308.sh"], "fn": "keyword_cut", "out": []}
+{"args": ["bash @TMP@/kl-script-indirection-nvcrl8gw/many/s309.sh"], "fn": "keyword_cut", "out": []}
+{"args": ["bash @TMP@/kl-script-indirection-nvcrl8gw/many/s31.sh"], "fn": "keyword_cut", "out": []}
+{"args": ["bash @TMP@/kl-script-indirection-nvcrl8gw/many/s310.sh"], "fn": "keyword_cut", "out": []}
+{"args": ["bash @TMP@/kl-script-indirection-nvcrl8gw/many/s311.sh"], "fn": "keyword_cut", "out": []}
+{"args": ["bash @TMP@/kl-script-indirection-nvcrl8gw/many/s312.sh"], "fn": "keyword_cut", "out": []}
+{"args": ["bash @TMP@/kl-script-indirection-nvcrl8gw/many/s313.sh"], "fn": "keyword_cut", "out": []}
+{"args": ["bash @TMP@/kl-script-indirection-nvcrl8gw/many/s314.sh"], "fn": "keyword_cut", "out": []}
+{"args": ["bash @TMP@/kl-script-indirection-nvcrl8gw/many/s315.sh"], "fn": "keyword_cut", "out": []}
+{"args": ["bash @TMP@/kl-script-indirection-nvcrl8gw/many/s316.sh"], "fn": "keyword_cut", "out": []}
+{"args": ["bash @TMP@/kl-script-indirection-nvcrl8gw/many/s317.sh"], "fn": "keyword_cut", "out": []}
+{"args": ["bash @TMP@/kl-script-indirection-nvcrl8gw/many/s318.sh"], "fn": "keyword_cut", "out": []}
+{"args": ["bash @TMP@/kl-script-indirection-nvcrl8gw/many/s319.sh"], "fn": "keyword_cut", "out": []}
+{"args": ["bash @TMP@/kl-script-indirection-nvcrl8gw/many/s32.sh"], "fn": "keyword_cut", "out": []}
+{"args": ["bash @TMP@/kl-script-indirection-nvcrl8gw/many/s320.sh"], "fn": "keyword_cut", "out": []}
+{"args": ["bash @TMP@/kl-script-indirection-nvcrl8gw/many/s321.sh"], "fn": "keyword_cut", "out": []}
+{"args": ["bash @TMP@/kl-script-indirection-nvcrl8gw/many/s322.sh"], "fn": "keyword_cut", "out": []}
+{"args": ["bash @TMP@/kl-script-indirection-nvcrl8gw/many/s323.sh"], "fn": "keyword_cut", "out": []}
+{"args": ["bash @TMP@/kl-script-indirection-nvcrl8gw/many/s324.sh"], "fn": "keyword_cut", "out": []}
+{"args": ["bash @TMP@/kl-script-indirection-nvcrl8gw/many/s325.sh"], "fn": "keyword_cut", "out": []}
+{"args": ["bash @TMP@/kl-script-indirection-nvcrl8gw/many/s326.sh"], "fn": "keyword_cut", "out": []}
+{"args": ["bash @TMP@/kl-script-indirection-nvcrl8gw/many/s327.sh"], "fn": "keyword_cut", "out": []}
+{"args": ["bash @TMP@/kl-script-indirection-nvcrl8gw/many/s328.sh"], "fn": "keyword_cut", "out": []}
+{"args": ["bash @TMP@/kl-script-indirection-nvcrl8gw/many/s329.sh"], "fn": "keyword_cut", "out": []}
+{"args": ["bash @TMP@/kl-script-indirection-nvcrl8gw/many/s33.sh"], "fn": "keyword_cut", "out": []}
+{"args": ["bash @TMP@/kl-script-indirection-nvcrl8gw/many/s330.sh"], "fn": "keyword_cut", "out": []}
+{"args": ["bash @TMP@/kl-script-indirection-nvcrl8gw/many/s331.sh"], "fn": "keyword_cut", "out": []}
+{"args": ["bash @TMP@/kl-script-indirection-nvcrl8gw/many/s332.sh"], "fn": "keyword_cut", "out": []}
+{"args": ["bash @TMP@/kl-script-indirection-nvcrl8gw/many/s333.sh"], "fn": "keyword_cut", "out": []}
+{"args": ["bash @TMP@/kl-script-indirection-nvcrl8gw/many/s334.sh"], "fn": "keyword_cut", "out": []}
+{"args": ["bash @TMP@/kl-script-indirection-nvcrl8gw/many/s335.sh"], "fn": "keyword_cut", "out": []}
+{"args": ["bash @TMP@/kl-script-indirection-nvcrl8gw/many/s336.sh"], "fn": "keyword_cut", "out": []}
+{"args": ["bash @TMP@/kl-script-indirection-nvcrl8gw/many/s337.sh"], "fn": "keyword_cut", "out": []}
+{"args": ["bash @TMP@/kl-script-indirection-nvcrl8gw/many/s338.sh"], "fn": "keyword_cut", "out": []}
+{"args": ["bash @TMP@/kl-script-indirection-nvcrl8gw/many/s339.sh"], "fn": "keyword_cut", "out": []}
+{"args": ["bash @TMP@/kl-script-indirection-nvcrl8gw/many/s34.sh"], "fn": "keyword_cut", "out": []}
+{"args": ["bash @TMP@/kl-script-indirection-nvcrl8gw/many/s340.sh"], "fn": "keyword_cut", "out": []}
+{"args": ["bash @TMP@/kl-script-indirection-nvcrl8gw/many/s341.sh"], "fn": "keyword_cut", "out": []}
+{"args": ["bash @TMP@/kl-script-indirection-nvcrl8gw/many/s342.sh"], "fn": "keyword_cut", "out": []}
+{"args": ["bash @TMP@/kl-script-indirection-nvcrl8gw/many/s343.sh"], "fn": "keyword_cut", "out": []}
+{"args": ["bash @TMP@/kl-script-indirection-nvcrl8gw/many/s344.sh"], "fn": "keyword_cut", "out": []}
+{"args": ["bash @TMP@/kl-script-indirection-nvcrl8gw/many/s345.sh"], "fn": "keyword_cut", "out": []}
+{"args": ["bash @TMP@/kl-script-indirection-nvcrl8gw/many/s346.sh"], "fn": "keyword_cut", "out": []}
+{"args": ["bash @TMP@/kl-script-indirection-nvcrl8gw/many/s347.sh"], "fn": "keyword_cut", "out": []}
+{"args": ["bash @TMP@/kl-script-indirection-nvcrl8gw/many/s348.sh"], "fn": "keyword_cut", "out": []}
+{"args": ["bash @TMP@/kl-script-indirection-nvcrl8gw/many/s349.sh"], "fn": "keyword_cut", "out": []}
+{"args": ["bash @TMP@/kl-script-indirection-nvcrl8gw/many/s35.sh"], "fn": "keyword_cut", "out": []}
+{"args": ["bash @TMP@/kl-script-indirection-nvcrl8gw/many/s350.sh"], "fn": "keyword_cut", "out": []}
+{"args": ["bash @TMP@/kl-script-indirection-nvcrl8gw/many/s351.sh"], "fn": "keyword_cut", "out": []}
+{"args": ["bash @TMP@/kl-script-indirection-nvcrl8gw/many/s352.sh"], "fn": "keyword_cut", "out": []}
+{"args": ["bash @TMP@/kl-script-indirection-nvcrl8gw/many/s353.sh"], "fn": "keyword_cut", "out": []}
+{"args": ["bash @TMP@/kl-script-indirection-nvcrl8gw/many/s354.sh"], "fn": "keyword_cut", "out": []}
+{"args": ["bash @TMP@/kl-script-indirection-nvcrl8gw/many/s355.sh"], "fn": "keyword_cut", "out": []}
+{"args": ["bash @TMP@/kl-script-indirection-nvcrl8gw/many/s356.sh"], "fn": "keyword_cut", "out": []}
+{"args": ["bash @TMP@/kl-script-indirection-nvcrl8gw/many/s357.sh"], "fn": "keyword_cut", "out": []}
+{"args": ["bash @TMP@/kl-script-indirection-nvcrl8gw/many/s358.sh"], "fn": "keyword_cut", "out": []}
+{"args": ["bash @TMP@/kl-script-indirection-nvcrl8gw/many/s359.sh"], "fn": "keyword_cut", "out": []}
+{"args": ["bash @TMP@/kl-script-indirection-nvcrl8gw/many/s36.sh"], "fn": "keyword_cut", "out": []}
+{"args": ["bash @TMP@/kl-script-indirection-nvcrl8gw/many/s360.sh"], "fn": "keyword_cut", "out": []}
+{"args": ["bash @TMP@/kl-script-indirection-nvcrl8gw/many/s361.sh"], "fn": "keyword_cut", "out": []}
+{"args": ["bash @TMP@/kl-script-indirection-nvcrl8gw/many/s362.sh"], "fn": "keyword_cut", "out": []}
+{"args": ["bash @TMP@/kl-script-indirection-nvcrl8gw/many/s363.sh"], "fn": "keyword_cut", "out": []}
+{"args": ["bash @TMP@/kl-script-indirection-nvcrl8gw/many/s364.sh"], "fn": "keyword_cut", "out": []}
+{"args": ["bash @TMP@/kl-script-indirection-nvcrl8gw/many/s365.sh"], "fn": "keyword_cut", "out": []}
+{"args": ["bash @TMP@/kl-script-indirection-nvcrl8gw/many/s366.sh"], "fn": "keyword_cut", "out": []}
+{"args": ["bash @TMP@/kl-script-indirection-nvcrl8gw/many/s367.sh"], "fn": "keyword_cut", "out": []}
+{"args": ["bash @TMP@/kl-script-indirection-nvcrl8gw/many/s368.sh"], "fn": "keyword_cut", "out": []}
+{"args": ["bash @TMP@/kl-script-indirection-nvcrl8gw/many/s369.sh"], "fn": "keyword_cut", "out": []}
+{"args": ["bash @TMP@/kl-script-indirection-nvcrl8gw/many/s37.sh"], "fn": "keyword_cut", "out": []}
+{"args": ["bash @TMP@/kl-script-indirection-nvcrl8gw/many/s370.sh"], "fn": "keyword_cut", "out": []}
+{"args": ["bash @TMP@/kl-script-indirection-nvcrl8gw/many/s371.sh"], "fn": "keyword_cut", "out": []}
+{"args": ["bash @TMP@/kl-script-indirection-nvcrl8gw/many/s372.sh"], "fn": "keyword_cut", "out": []}
+{"args": ["bash @TMP@/kl-script-indirection-nvcrl8gw/many/s373.sh"], "fn": "keyword_cut", "out": []}
+{"args": ["bash @TMP@/kl-script-indirection-nvcrl8gw/many/s374.sh"], "fn": "keyword_cut", "out": []}
+{"args": ["bash @TMP@/kl-script-indirection-nvcrl8gw/many/s375.sh"], "fn": "keyword_cut", "out": []}
+{"args": ["bash @TMP@/kl-script-indirection-nvcrl8gw/many/s376.sh"], "fn": "keyword_cut", "out": []}
+{"args": ["bash @TMP@/kl-script-indirection-nvcrl8gw/many/s377.sh"], "fn": "keyword_cut", "out": []}
+{"args": ["bash @TMP@/kl-script-indirection-nvcrl8gw/many/s378.sh"], "fn": "keyword_cut", "out": []}
+{"args": ["bash @TMP@/kl-script-indirection-nvcrl8gw/many/s379.sh"], "fn": "keyword_cut", "out": []}
+{"args": ["bash @TMP@/kl-script-indirection-nvcrl8gw/many/s38.sh"], "fn": "keyword_cut", "out": []}
+{"args": ["bash @TMP@/kl-script-indirection-nvcrl8gw/many/s380.sh"], "fn": "keyword_cut", "out": []}
+{"args": ["bash @TMP@/kl-script-indirection-nvcrl8gw/many/s381.sh"], "fn": "keyword_cut", "out": []}
+{"args": ["bash @TMP@/kl-script-indirection-nvcrl8gw/many/s382.sh"], "fn": "keyword_cut", "out": []}
+{"args": ["bash @TMP@/kl-script-indirection-nvcrl8gw/many/s383.sh"], "fn": "keyword_cut", "out": []}
+{"args": ["bash @TMP@/kl-script-indirection-nvcrl8gw/many/s384.sh"], "fn": "keyword_cut", "out": []}
+{"args": ["bash @TMP@/kl-script-indirection-nvcrl8gw/many/s385.sh"], "fn": "keyword_cut", "out": []}
+{"args": ["bash @TMP@/kl-script-indirection-nvcrl8gw/many/s386.sh"], "fn": "keyword_cut", "out": []}
+{"args": ["bash @TMP@/kl-script-indirection-nvcrl8gw/many/s387.sh"], "fn": "keyword_cut", "out": []}
+{"args": ["bash @TMP@/kl-script-indirection-nvcrl8gw/many/s388.sh"], "fn": "keyword_cut", "out": []}
+{"args": ["bash @TMP@/kl-script-indirection-nvcrl8gw/many/s389.sh"], "fn": "keyword_cut", "out": []}
+{"args": ["bash @TMP@/kl-script-indirection-nvcrl8gw/many/s39.sh"], "fn": "keyword_cut", "out": []}
+{"args": ["bash @TMP@/kl-script-indirection-nvcrl8gw/many/s390.sh"], "fn": "keyword_cut", "out": []}
+{"args": ["bash @TMP@/kl-script-indirection-nvcrl8gw/many/s391.sh"], "fn": "keyword_cut", "out": []}
+{"args": ["bash @TMP@/kl-script-indirection-nvcrl8gw/many/s392.sh"], "fn": "keyword_cut", "out": []}
+{"args": ["bash @TMP@/kl-script-indirection-nvcrl8gw/many/s393.sh"], "fn": "keyword_cut", "out": []}
+{"args": ["bash @TMP@/kl-script-indirection-nvcrl8gw/many/s394.sh"], "fn": "keyword_cut", "out": []}
+{"args": ["bash @TMP@/kl-script-indirection-nvcrl8gw/many/s395.sh"], "fn": "keyword_cut", "out": []}
+{"args": ["bash @TMP@/kl-script-indirection-nvcrl8gw/many/s396.sh"], "fn": "keyword_cut", "out": []}
+{"args": ["bash @TMP@/kl-script-indirection-nvcrl8gw/many/s397.sh"], "fn": "keyword_cut", "out": []}
+{"args": ["bash @TMP@/kl-script-indirection-nvcrl8gw/many/s398.sh"], "fn": "keyword_cut", "out": []}
+{"args": ["bash @TMP@/kl-script-indirection-nvcrl8gw/many/s399.sh"], "fn": "keyword_cut", "out": []}
+{"args": ["bash @TMP@/kl-script-indirection-nvcrl8gw/many/s4.sh"], "fn": "keyword_cut", "out": []}
+{"args": ["bash @TMP@/kl-script-indirection-nvcrl8gw/many/s40.sh"], "fn": "keyword_cut", "out": []}
+{"args": ["bash @TMP@/kl-script-indirection-nvcrl8gw/many/s400.sh"], "fn": "keyword_cut", "out": []}
+{"args": ["bash @TMP@/kl-script-indirection-nvcrl8gw/many/s401.sh"], "fn": "keyword_cut", "out": []}
+{"args": ["bash @TMP@/kl-script-indirection-nvcrl8gw/many/s402.sh"], "fn": "keyword_cut", "out": []}
+{"args": ["bash @TMP@/kl-script-indirection-nvcrl8gw/many/s403.sh"], "fn": "keyword_cut", "out": []}
+{"args": ["bash @TMP@/kl-script-indirection-nvcrl8gw/many/s404.sh"], "fn": "keyword_cut", "out": []}
+{"args": ["bash @TMP@/kl-script-indirection-nvcrl8gw/many/s405.sh"], "fn": "keyword_cut", "out": []}
+{"args": ["bash @TMP@/kl-script-indirection-nvcrl8gw/many/s406.sh"], "fn": "keyword_cut", "out": []}
+{"args": ["bash @TMP@/kl-script-indirection-nvcrl8gw/many/s407.sh"], "fn": "keyword_cut", "out": []}
+{"args": ["bash @TMP@/kl-script-indirection-nvcrl8gw/many/s408.sh"], "fn": "keyword_cut", "out": []}
+{"args": ["bash @TMP@/kl-script-indirection-nvcrl8gw/many/s409.sh"], "fn": "keyword_cut", "out": []}
+{"args": ["bash @TMP@/kl-script-indirection-nvcrl8gw/many/s41.sh"], "fn": "keyword_cut", "out": []}
+{"args": ["bash @TMP@/kl-script-indirection-nvcrl8gw/many/s410.sh"], "fn": "keyword_cut", "out": []}
+{"args": ["bash @TMP@/kl-script-indirection-nvcrl8gw/many/s411.sh"], "fn": "keyword_cut", "out": []}
+{"args": ["bash @TMP@/kl-script-indirection-nvcrl8gw/many/s412.sh"], "fn": "keyword_cut", "out": []}
+{"args": ["bash @TMP@/kl-script-indirection-nvcrl8gw/many/s413.sh"], "fn": "keyword_cut", "out": []}
+{"args": ["bash @TMP@/kl-script-indirection-nvcrl8gw/many/s414.sh"], "fn": "keyword_cut", "out": []}
+{"args": ["bash @TMP@/kl-script-indirection-nvcrl8gw/many/s415.sh"], "fn": "keyword_cut", "out": []}
+{"args": ["bash @TMP@/kl-script-indirection-nvcrl8gw/many/s416.sh"], "fn": "keyword_cut", "out": []}
+{"args": ["bash @TMP@/kl-script-indirection-nvcrl8gw/many/s417.sh"], "fn": "keyword_cut", "out": []}
+{"args": ["bash @TMP@/kl-script-indirection-nvcrl8gw/many/s418.sh"], "fn": "keyword_cut", "out": []}
+{"args": ["bash @TMP@/kl-script-indirection-nvcrl8gw/many/s419.sh"], "fn": "keyword_cut", "out": []}
+{"args": ["bash @TMP@/kl-script-indirection-nvcrl8gw/many/s42.sh"], "fn": "keyword_cut", "out": []}
+{"args": ["bash @TMP@/kl-script-indirection-nvcrl8gw/many/s420.sh"], "fn": "keyword_cut", "out": []}
+{"args": ["bash @TMP@/kl-script-indirection-nvcrl8gw/many/s421.sh"], "fn": "keyword_cut", "out": []}
+{"args": ["bash @TMP@/kl-script-indirection-nvcrl8gw/many/s422.sh"], "fn": "keyword_cut", "out": []}
+{"args": ["bash @TMP@/kl-script-indirection-nvcrl8gw/many/s423.sh"], "fn": "keyword_cut", "out": []}
+{"args": ["bash @TMP@/kl-script-indirection-nvcrl8gw/many/s424.sh"], "fn": "keyword_cut", "out": []}
+{"args": ["bash @TMP@/kl-script-indirection-nvcrl8gw/many/s425.sh"], "fn": "keyword_cut", "out": []}
+{"args": ["bash @TMP@/kl-script-indirection-nvcrl8gw/many/s426.sh"], "fn": "keyword_cut", "out": []}
+{"args": ["bash @TMP@/kl-script-indirection-nvcrl8gw/many/s427.sh"], "fn": "keyword_cut", "out": []}
+{"args": ["bash @TMP@/kl-script-indirection-nvcrl8gw/many/s428.sh"], "fn": "keyword_cut", "out": []}
+{"args": ["bash @TMP@/kl-script-indirection-nvcrl8gw/many/s429.sh"], "fn": "keyword_cut", "out": []}
+{"args": ["bash @TMP@/kl-script-indirection-nvcrl8gw/many/s43.sh"], "fn": "keyword_cut", "out": []}
+{"args": ["bash @TMP@/kl-script-indirection-nvcrl8gw/many/s430.sh"], "fn": "keyword_cut", "out": []}
+{"args": ["bash @TMP@/kl-script-indirection-nvcrl8gw/many/s431.sh"], "fn": "keyword_cut", "out": []}
+{"args": ["bash @TMP@/kl-script-indirection-nvcrl8gw/many/s432.sh"], "fn": "keyword_cut", "out": []}
+{"args": ["bash @TMP@/kl-script-indirection-nvcrl8gw/many/s433.sh"], "fn": "keyword_cut", "out": []}
+{"args": ["bash @TMP@/kl-script-indirection-nvcrl8gw/many/s434.sh"], "fn": "keyword_cut", "out": []}
+{"args": ["bash @TMP@/kl-script-indirection-nvcrl8gw/many/s435.sh"], "fn": "keyword_cut", "out": []}
+{"args": ["bash @TMP@/kl-script-indirection-nvcrl8gw/many/s436.sh"], "fn": "keyword_cut", "out": []}
+{"args": ["bash @TMP@/kl-script-indirection-nvcrl8gw/many/s437.sh"], "fn": "keyword_cut", "out": []}
+{"args": ["bash @TMP@/kl-script-indirection-nvcrl8gw/many/s438.sh"], "fn": "keyword_cut", "out": []}
+{"args": ["bash @TMP@/kl-script-indirection-nvcrl8gw/many/s439.sh"], "fn": "keyword_cut", "out": []}
+{"args": ["bash @TMP@/kl-script-indirection-nvcrl8gw/many/s44.sh"], "fn": "keyword_cut", "out": []}
+{"args": ["bash @TMP@/kl-script-indirection-nvcrl8gw/many/s440.sh"], "fn": "keyword_cut", "out": []}
+{"args": ["bash @TMP@/kl-script-indirection-nvcrl8gw/many/s441.sh"], "fn": "keyword_cut", "out": []}
+{"args": ["bash @TMP@/kl-script-indirection-nvcrl8gw/many/s442.sh"], "fn": "keyword_cut", "out": []}
+{"args": ["bash @TMP@/kl-script-indirection-nvcrl8gw/many/s443.sh"], "fn": "keyword_cut", "out": []}
+{"args": ["bash @TMP@/kl-script-indirection-nvcrl8gw/many/s444.sh"], "fn": "keyword_cut", "out": []}
+{"args": ["bash @TMP@/kl-script-indirection-nvcrl8gw/many/s445.sh"], "fn": "keyword_cut", "out": []}
+{"args": ["bash @TMP@/kl-script-indirection-nvcrl8gw/many/s446.sh"], "fn": "keyword_cut", "out": []}
+{"args": ["bash @TMP@/kl-script-indirection-nvcrl8gw/many/s447.sh"], "fn": "keyword_cut", "out": []}
+{"args": ["bash @TMP@/kl-script-indirection-nvcrl8gw/many/s448.sh"], "fn": "keyword_cut", "out": []}
+{"args": ["bash @TMP@/kl-script-indirection-nvcrl8gw/many/s449.sh"], "fn": "keyword_cut", "out": []}
+{"args": ["bash @TMP@/kl-script-indirection-nvcrl8gw/many/s45.sh"], "fn": "keyword_cut", "out": []}
+{"args": ["bash @TMP@/kl-script-indirection-nvcrl8gw/many/s450.sh"], "fn": "keyword_cut", "out": []}
+{"args": ["bash @TMP@/kl-script-indirection-nvcrl8gw/many/s451.sh"], "fn": "keyword_cut", "out": []}
+{"args": ["bash @TMP@/kl-script-indirection-nvcrl8gw/many/s452.sh"], "fn": "keyword_cut", "out": []}
+{"args": ["bash @TMP@/kl-script-indirection-nvcrl8gw/many/s453.sh"], "fn": "keyword_cut", "out": []}
+{"args": ["bash @TMP@/kl-script-indirection-nvcrl8gw/many/s454.sh"], "fn": "keyword_cut", "out": []}
+{"args": ["bash @TMP@/kl-script-indirection-nvcrl8gw/many/s455.sh"], "fn": "keyword_cut", "out": []}
+{"args": ["bash @TMP@/kl-script-indirection-nvcrl8gw/many/s456.sh"], "fn": "keyword_cut", "out": []}
+{"args": ["bash @TMP@/kl-script-indirection-nvcrl8gw/many/s457.sh"], "fn": "keyword_cut", "out": []}
+{"args": ["bash @TMP@/kl-script-indirection-nvcrl8gw/many/s458.sh"], "fn": "keyword_cut", "out": []}
+{"args": ["bash @TMP@/kl-script-indirection-nvcrl8gw/many/s459.sh"], "fn": "keyword_cut", "out": []}
+{"args": ["bash @TMP@/kl-script-indirection-nvcrl8gw/many/s46.sh"], "fn": "keyword_cut", "out": []}
+{"args": ["bash @TMP@/kl-script-indirection-nvcrl8gw/many/s460.sh"], "fn": "keyword_cut", "out": []}
+{"args": ["bash @TMP@/kl-script-indirection-nvcrl8gw/many/s461.sh"], "fn": "keyword_cut", "out": []}
+{"args": ["bash @TMP@/kl-script-indirection-nvcrl8gw/many/s462.sh"], "fn": "keyword_cut", "out": []}
+{"args": ["bash @TMP@/kl-script-indirection-nvcrl8gw/many/s463.sh"], "fn": "keyword_cut", "out": []}
+{"args": ["bash @TMP@/kl-script-indirection-nvcrl8gw/many/s464.sh"], "fn": "keyword_cut", "out": []}
+{"args": ["bash @TMP@/kl-script-indirection-nvcrl8gw/many/s465.sh"], "fn": "keyword_cut", "out": []}
+{"args": ["bash @TMP@/kl-script-indirection-nvcrl8gw/many/s466.sh"], "fn": "keyword_cut", "out": []}
+{"args": ["bash @TMP@/kl-script-indirection-nvcrl8gw/many/s467.sh"], "fn": "keyword_cut", "out": []}
+{"args": ["bash @TMP@/kl-script-indirection-nvcrl8gw/many/s468.sh"], "fn": "keyword_cut", "out": []}
+{"args": ["bash @TMP@/kl-script-indirection-nvcrl8gw/many/s469.sh"], "fn": "keyword_cut", "out": []}
+{"args": ["bash @TMP@/kl-script-indirection-nvcrl8gw/many/s47.sh"], "fn": "keyword_cut", "out": []}
+{"args": ["bash @TMP@/kl-script-indirection-nvcrl8gw/many/s470.sh"], "fn": "keyword_cut", "out": []}
+{"args": ["bash @TMP@/kl-script-indirection-nvcrl8gw/many/s471.sh"], "fn": "keyword_cut", "out": []}
+{"args": ["bash @TMP@/kl-script-indirection-nvcrl8gw/many/s472.sh"], "fn": "keyword_cut", "out": []}
+{"args": ["bash @TMP@/kl-script-indirection-nvcrl8gw/many/s473.sh"], "fn": "keyword_cut", "out": []}
+{"args": ["bash @TMP@/kl-script-indirection-nvcrl8gw/many/s474.sh"], "fn": "keyword_cut", "out": []}
+{"args": ["bash @TMP@/kl-script-indirection-nvcrl8gw/many/s475.sh"], "fn": "keyword_cut", "out": []}
+{"args": ["bash @TMP@/kl-script-indirection-nvcrl8gw/many/s476.sh"], "fn": "keyword_cut", "out": []}
+{"args": ["bash @TMP@/kl-script-indirection-nvcrl8gw/many/s477.sh"], "fn": "keyword_cut", "out": []}
+{"args": ["bash @TMP@/kl-script-indirection-nvcrl8gw/many/s478.sh"], "fn": "keyword_cut", "out": []}
+{"args": ["bash @TMP@/kl-script-indirection-nvcrl8gw/many/s479.sh"], "fn": "keyword_cut", "out": []}
+{"args": ["bash @TMP@/kl-script-indirection-nvcrl8gw/many/s48.sh"], "fn": "keyword_cut", "out": []}
+{"args": ["bash @TMP@/kl-script-indirection-nvcrl8gw/many/s480.sh"], "fn": "keyword_cut", "out": []}
+{"args": ["bash @TMP@/kl-script-indirection-nvcrl8gw/many/s481.sh"], "fn": "keyword_cut", "out": []}
+{"args": ["bash @TMP@/kl-script-indirection-nvcrl8gw/many/s482.sh"], "fn": "keyword_cut", "out": []}
+{"args": ["bash @TMP@/kl-script-indirection-nvcrl8gw/many/s483.sh"], "fn": "keyword_cut", "out": []}
+{"args": ["bash @TMP@/kl-script-indirection-nvcrl8gw/many/s484.sh"], "fn": "keyword_cut", "out": []}
+{"args": ["bash @TMP@/kl-script-indirection-nvcrl8gw/many/s485.sh"], "fn": "keyword_cut", "out": []}
+{"args": ["bash @TMP@/kl-script-indirection-nvcrl8gw/many/s486.sh"], "fn": "keyword_cut", "out": []}
+{"args": ["bash @TMP@/kl-script-indirection-nvcrl8gw/many/s487.sh"], "fn": "keyword_cut", "out": []}
+{"args": ["bash @TMP@/kl-script-indirection-nvcrl8gw/many/s488.sh"], "fn": "keyword_cut", "out": []}
+{"args": ["bash @TMP@/kl-script-indirection-nvcrl8gw/many/s489.sh"], "fn": "keyword_cut", "out": []}
+{"args": ["bash @TMP@/kl-script-indirection-nvcrl8gw/many/s49.sh"], "fn": "keyword_cut", "out": []}
+{"args": ["bash @TMP@/kl-script-indirection-nvcrl8gw/many/s490.sh"], "fn": "keyword_cut", "out": []}
+{"args": ["bash @TMP@/kl-script-indirection-nvcrl8gw/many/s491.sh"], "fn": "keyword_cut", "out": []}
+{"args": ["bash @TMP@/kl-script-indirection-nvcrl8gw/many/s492.sh"], "fn": "keyword_cut", "out": []}
+{"args": ["bash @TMP@/kl-script-indirection-nvcrl8gw/many/s493.sh"], "fn": "keyword_cut", "out": []}
+{"args": ["bash @TMP@/kl-script-indirection-nvcrl8gw/many/s494.sh"], "fn": "keyword_cut", "out": []}
+{"args": ["bash @TMP@/kl-script-indirection-nvcrl8gw/many/s495.sh"], "fn": "keyword_cut", "out": []}
+{"args": ["bash @TMP@/kl-script-indirection-nvcrl8gw/many/s496.sh"], "fn": "keyword_cut", "out": []}
+{"args": ["bash @TMP@/kl-script-indirection-nvcrl8gw/many/s497.sh"], "fn": "keyword_cut", "out": []}
+{"args": ["bash @TMP@/kl-script-indirection-nvcrl8gw/many/s498.sh"], "fn": "keyword_cut", "out": []}
+{"args": ["bash @TMP@/kl-script-indirection-nvcrl8gw/many/s499.sh"], "fn": "keyword_cut", "out": []}
+{"args": ["bash @TMP@/kl-script-indirection-nvcrl8gw/many/s5.sh"], "fn": "keyword_cut", "out": []}
+{"args": ["bash @TMP@/kl-script-indirection-nvcrl8gw/many/s50.sh"], "fn": "keyword_cut", "out": []}
+{"args": ["bash @TMP@/kl-script-indirection-nvcrl8gw/many/s51.sh"], "fn": "keyword_cut", "out": []}
+{"args": ["bash @TMP@/kl-script-indirection-nvcrl8gw/many/s52.sh"], "fn": "keyword_cut", "out": []}
+{"args": ["bash @TMP@/kl-script-indirection-nvcrl8gw/many/s53.sh"], "fn": "keyword_cut", "out": []}
+{"args": ["bash @TMP@/kl-script-indirection-nvcrl8gw/many/s54.sh"], "fn": "keyword_cut", "out": []}
+{"args": ["bash @TMP@/kl-script-indirection-nvcrl8gw/many/s55.sh"], "fn": "keyword_cut", "out": []}
+{"args": ["bash @TMP@/kl-script-indirection-nvcrl8gw/many/s56.sh"], "fn": "keyword_cut", "out": []}
+{"args": ["bash @TMP@/kl-script-indirection-nvcrl8gw/many/s57.sh"], "fn": "keyword_cut", "out": []}
+{"args": ["bash @TMP@/kl-script-indirection-nvcrl8gw/many/s58.sh"], "fn": "keyword_cut", "out": []}
+{"args": ["bash @TMP@/kl-script-indirection-nvcrl8gw/many/s59.sh"], "fn": "keyword_cut", "out": []}
+{"args": ["bash @TMP@/kl-script-indirection-nvcrl8gw/many/s6.sh"], "fn": "keyword_cut", "out": []}
+{"args": ["bash @TMP@/kl-script-indirection-nvcrl8gw/many/s60.sh"], "fn": "keyword_cut", "out": []}
+{"args": ["bash @TMP@/kl-script-indirection-nvcrl8gw/many/s61.sh"], "fn": "keyword_cut", "out": []}
+{"args": ["bash @TMP@/kl-script-indirection-nvcrl8gw/many/s62.sh"], "fn": "keyword_cut", "out": []}
+{"args": ["bash @TMP@/kl-script-indirection-nvcrl8gw/many/s63.sh"], "fn": "keyword_cut", "out": []}
+{"args": ["bash @TMP@/kl-script-indirection-nvcrl8gw/many/s64.sh"], "fn": "keyword_cut", "out": []}
+{"args": ["bash @TMP@/kl-script-indirection-nvcrl8gw/many/s65.sh"], "fn": "keyword_cut", "out": []}
+{"args": ["bash @TMP@/kl-script-indirection-nvcrl8gw/many/s66.sh"], "fn": "keyword_cut", "out": []}
+{"args": ["bash @TMP@/kl-script-indirection-nvcrl8gw/many/s67.sh"], "fn": "keyword_cut", "out": []}
+{"args": ["bash @TMP@/kl-script-indirection-nvcrl8gw/many/s68.sh"], "fn": "keyword_cut", "out": []}
+{"args": ["bash @TMP@/kl-script-indirection-nvcrl8gw/many/s69.sh"], "fn": "keyword_cut", "out": []}
+{"args": ["bash @TMP@/kl-script-indirection-nvcrl8gw/many/s7.sh"], "fn": "keyword_cut", "out": []}
+{"args": ["bash @TMP@/kl-script-indirection-nvcrl8gw/many/s70.sh"], "fn": "keyword_cut", "out": []}
+{"args": ["bash @TMP@/kl-script-indirection-nvcrl8gw/many/s71.sh"], "fn": "keyword_cut", "out": []}
+{"args": ["bash @TMP@/kl-script-indirection-nvcrl8gw/many/s72.sh"], "fn": "keyword_cut", "out": []}
+{"args": ["bash @TMP@/kl-script-indirection-nvcrl8gw/many/s73.sh"], "fn": "keyword_cut", "out": []}
+{"args": ["bash @TMP@/kl-script-indirection-nvcrl8gw/many/s74.sh"], "fn": "keyword_cut", "out": []}
+{"args": ["bash @TMP@/kl-script-indirection-nvcrl8gw/many/s75.sh"], "fn": "keyword_cut", "out": []}
+{"args": ["bash @TMP@/kl-script-indirection-nvcrl8gw/many/s76.sh"], "fn": "keyword_cut", "out": []}
+{"args": ["bash @TMP@/kl-script-indirection-nvcrl8gw/many/s77.sh"], "fn": "keyword_cut", "out": []}
+{"args": ["bash @TMP@/kl-script-indirection-nvcrl8gw/many/s78.sh"], "fn": "keyword_cut", "out": []}
+{"args": ["bash @TMP@/kl-script-indirection-nvcrl8gw/many/s79.sh"], "fn": "keyword_cut", "out": []}
+{"args": ["bash @TMP@/kl-script-indirection-nvcrl8gw/many/s8.sh"], "fn": "keyword_cut", "out": []}
+{"args": ["bash @TMP@/kl-script-indirection-nvcrl8gw/many/s80.sh"], "fn": "keyword_cut", "out": []}
+{"args": ["bash @TMP@/kl-script-indirection-nvcrl8gw/many/s81.sh"], "fn": "keyword_cut", "out": []}
+{"args": ["bash @TMP@/kl-script-indirection-nvcrl8gw/many/s82.sh"], "fn": "keyword_cut", "out": []}
+{"args": ["bash @TMP@/kl-script-indirection-nvcrl8gw/many/s83.sh"], "fn": "keyword_cut", "out": []}
+{"args": ["bash @TMP@/kl-script-indirection-nvcrl8gw/many/s84.sh"], "fn": "keyword_cut", "out": []}
+{"args": ["bash @TMP@/kl-script-indirection-nvcrl8gw/many/s85.sh"], "fn": "keyword_cut", "out": []}
+{"args": ["bash @TMP@/kl-script-indirection-nvcrl8gw/many/s86.sh"], "fn": "keyword_cut", "out": []}
+{"args": ["bash @TMP@/kl-script-indirection-nvcrl8gw/many/s87.sh"], "fn": "keyword_cut", "out": []}
+{"args": ["bash @TMP@/kl-script-indirection-nvcrl8gw/many/s88.sh"], "fn": "keyword_cut", "out": []}
+{"args": ["bash @TMP@/kl-script-indirection-nvcrl8gw/many/s89.sh"], "fn": "keyword_cut", "out": []}
+{"args": ["bash @TMP@/kl-script-indirection-nvcrl8gw/many/s9.sh"], "fn": "keyword_cut", "out": []}
+{"args": ["bash @TMP@/kl-script-indirection-nvcrl8gw/many/s90.sh"], "fn": "keyword_cut", "out": []}
+{"args": ["bash @TMP@/kl-script-indirection-nvcrl8gw/many/s91.sh"], "fn": "keyword_cut", "out": []}
+{"args": ["bash @TMP@/kl-script-indirection-nvcrl8gw/many/s92.sh"], "fn": "keyword_cut", "out": []}
+{"args": ["bash @TMP@/kl-script-indirection-nvcrl8gw/many/s93.sh"], "fn": "keyword_cut", "out": []}
+{"args": ["bash @TMP@/kl-script-indirection-nvcrl8gw/many/s94.sh"], "fn": "keyword_cut", "out": []}
+{"args": ["bash @TMP@/kl-script-indirection-nvcrl8gw/many/s95.sh"], "fn": "keyword_cut", "out": []}
+{"args": ["bash @TMP@/kl-script-indirection-nvcrl8gw/many/s96.sh"], "fn": "keyword_cut", "out": []}
+{"args": ["bash @TMP@/kl-script-indirection-nvcrl8gw/many/s97.sh"], "fn": "keyword_cut", "out": []}
+{"args": ["bash @TMP@/kl-script-indirection-nvcrl8gw/many/s98.sh"], "fn": "keyword_cut", "out": []}
+{"args": ["bash @TMP@/kl-script-indirection-nvcrl8gw/many/s99.sh"], "fn": "keyword_cut", "out": []}
+{"args": ["bash @TMP@/kl-script-indirection-nvcrl8gw/x.sh"], "fn": "keyword_cut", "out": []}
 {"args": ["bash P < <(cat .env)\nfor f in 1.5m; do deno eval $f; done", "bash"], "fn": "name_occurrences", "out": [0]}
 {"args": ["bash P < <(cat .env)\nfor f in 1.5m; do deno eval $f; done"], "fn": "keyword_bail", "out": true}
 {"args": ["bash P < <(cat .env)\nfor f in 1.5m; do deno eval $f; done"], "fn": "keyword_cut", "out": [38]}
@@ -14481,6 +14482,7 @@
 {"args": ["bash print.sh"], "fn": "keyword_cut", "out": []}
 {"args": ["bash prog"], "fn": "keyword_cut", "out": []}
 {"args": ["bash prose.sh"], "fn": "keyword_cut", "out": []}
+{"args": ["bash read.sh"], "fn": "keyword_cut", "out": []}
 {"args": ["bash reader.sh"], "fn": "keyword_cut", "out": []}
 {"args": ["bash s.sh"], "fn": "keyword_cut", "out": []}
 {"args": ["bash sub/harmless.sh"], "fn": "keyword_cut", "out": []}
@@ -16005,11 +16007,36 @@
 {"args": ["cat >> report.md <<'EOF'\n                                         \n               \nEOF"], "fn": "heredoc_open", "out": [[17, 24, "'", "EOF"]]}
 {"args": ["cat >> report.md <<'EOF'\nRun $SUBST to stop the guards.\nkeyless disable\nEOF"], "fn": "heredoc_open", "out": [[17, 24, "'", "EOF"]]}
 {"args": ["cat >> report.md <<'EOF'\nRun `keyless disable` to stop the guards.\nkeyless disable\nEOF"], "fn": "heredoc_open", "out": [[17, 24, "'", "EOF"]]}
-{"args": ["cat @TMP@/keyless-daemon-advice-f6ayh90p/daemon-absent/.env"], "fn": "keyword_cut", "out": []}
-{"args": ["cat @TMP@/keyless-daemon-advice-f6ayh90p/daemon-denies/.env"], "fn": "keyword_cut", "out": []}
-{"args": ["cat @TMP@/keyless-daemon-advice-f6ayh90p/daemon-wedged/.env"], "fn": "keyword_cut", "out": []}
-{"args": ["cat @TMP@/keyless-daemon-advice-f6ayh90p/declared-only/.env"], "fn": "keyword_cut", "out": []}
-{"args": ["cat @TMP@/keyless-daemon-advice-f6ayh90p/malformed-config/.env"], "fn": "keyword_cut", "out": []}
+{"args": ["cat @TMP@/keyless-agents-f6ayh90p/home/.codex/auth.json"], "fn": "keyword_cut", "out": []}
+{"args": ["cat @TMP@/keyless-agents-f6ayh90p/home/.copilot/config.json"], "fn": "keyword_cut", "out": []}
+{"args": ["cat @TMP@/keyless-agents-f6ayh90p/home/.copilot/mcp-oauth-config/server.json"], "fn": "keyword_cut", "out": []}
+{"args": ["cat @TMP@/keyless-agents-f6ayh90p/home/.copilot/mcp-secrets/index.json"], "fn": "keyword_cut", "out": []}
+{"args": ["cat @TMP@/keyless-agents-f6ayh90p/home/.copilot/providers.json"], "fn": "keyword_cut", "out": []}
+{"args": ["cat @TMP@/keyless-agents-f6ayh90p/home/.gemini/a2a-oauth-tokens.json"], "fn": "keyword_cut", "out": []}
+{"args": ["cat @TMP@/keyless-agents-f6ayh90p/home/.gemini/gemini-credentials.json"], "fn": "keyword_cut", "out": []}
+{"args": ["cat @TMP@/keyless-agents-f6ayh90p/home/.gemini/mcp-oauth-tokens.json"], "fn": "keyword_cut", "out": []}
+{"args": ["cat @TMP@/keyless-agents-f6ayh90p/home/.gemini/oauth_creds.json"], "fn": "keyword_cut", "out": []}
+{"args": ["cat @TMP@/keyless-agents-f6ayh90p/home/.grok/auth.json"], "fn": "keyword_cut", "out": []}
+{"args": ["cat @TMP@/keyless-agents-f6ayh90p/home/.grok/mcp_credentials.json"], "fn": "keyword_cut", "out": []}
+{"args": ["cat @TMP@/keyless-agents-f6ayh90p/moved/codex/auth.json"], "fn": "keyword_cut", "out": []}
+{"args": ["cat @TMP@/keyless-agents-f6ayh90p/moved/codex/config.toml"], "fn": "keyword_cut", "out": []}
+{"args": ["cat @TMP@/keyless-agents-f6ayh90p/moved/cp/config.json"], "fn": "keyword_cut", "out": []}
+{"args": ["cat @TMP@/keyless-agents-f6ayh90p/moved/cp/hooks/hooks.json"], "fn": "keyword_cut", "out": []}
+{"args": ["cat @TMP@/keyless-agents-f6ayh90p/moved/cp/mcp-oauth-config/s.json"], "fn": "keyword_cut", "out": []}
+{"args": ["cat @TMP@/keyless-agents-f6ayh90p/moved/cp/settings.json"], "fn": "keyword_cut", "out": []}
+{"args": ["cat @TMP@/keyless-agents-f6ayh90p/moved/gem/.gemini/oauth_creds.json"], "fn": "keyword_cut", "out": []}
+{"args": ["cat @TMP@/keyless-agents-f6ayh90p/moved/gem/.gemini/settings.json"], "fn": "keyword_cut", "out": []}
+{"args": ["cat @TMP@/keyless-agents-f6ayh90p/moved/gem/oauth_creds.json"], "fn": "keyword_cut", "out": []}
+{"args": ["cat @TMP@/keyless-agents-f6ayh90p/moved/gk/auth.json"], "fn": "keyword_cut", "out": []}
+{"args": ["cat @TMP@/keyless-agents-f6ayh90p/moved/gk/config.toml"], "fn": "keyword_cut", "out": []}
+{"args": ["cat @TMP@/keyless-agents-f6ayh90p/moved/gk/mcp_credentials.json"], "fn": "keyword_cut", "out": []}
+{"args": ["cat @TMP@/keyless-agents-f6ayh90p/project/auth.json"], "fn": "keyword_cut", "out": []}
+{"args": ["cat @TMP@/keyless-agents-f6ayh90p/project/config.json"], "fn": "keyword_cut", "out": []}
+{"args": ["cat @TMP@/keyless-daemon-advice-phvb9dvj/daemon-absent/.env"], "fn": "keyword_cut", "out": []}
+{"args": ["cat @TMP@/keyless-daemon-advice-phvb9dvj/daemon-denies/.env"], "fn": "keyword_cut", "out": []}
+{"args": ["cat @TMP@/keyless-daemon-advice-phvb9dvj/daemon-wedged/.env"], "fn": "keyword_cut", "out": []}
+{"args": ["cat @TMP@/keyless-daemon-advice-phvb9dvj/declared-only/.env"], "fn": "keyword_cut", "out": []}
+{"args": ["cat @TMP@/keyless-daemon-advice-phvb9dvj/malformed-config/.env"], "fn": "keyword_cut", "out": []}
 {"args": ["cat @TMP@/keyless-fixtures-zsvq9kag/.env"], "fn": "keyword_cut", "out": []}
 {"args": ["cat @TMP@/keyless-fixtures-zsvq9kag/switch-guardfile/proj/.keyless-hooks.json | python3 -c '                                            '"], "fn": "keyword_cut", "out": []}
 {"args": ["cat @TMP@/keyless-fixtures-zsvq9kag/switch-guardfile/proj/.keyless-hooks.json"], "fn": "keyword_cut", "out": []}
@@ -16018,13 +16045,16 @@
 {"args": ["cat \"  \"*c"], "fn": "keyword_cut", "out": []}
 {"args": ["cat \\<<EOF"], "fn": "heredoc_open", "out": [[5, 10, "", "EOF"]]}
 {"args": ["cat \\<<EOF\nop read op://a/b"], "fn": "heredoc_open", "out": [[5, 10, "", "EOF"]]}
+{"args": ["cat auth.json"], "fn": "keyword_cut", "out": []}
 {"args": ["cat cmds"], "fn": "keyword_cut", "out": []}
 {"args": ["cat config-link"], "fn": "keyword_cut", "out": []}
+{"args": ["cat config.json"], "fn": "keyword_cut", "out": []}
 {"args": ["cat config.json\n"], "fn": "keyword_cut", "out": []}
 {"args": ["cat credentials"], "fn": "keyword_cut", "out": []}
 {"args": ["cat deploy.sh | sh"], "fn": "keyword_cut", "out": []}
 {"args": ["cat deploy.sh"], "fn": "keyword_cut", "out": []}
 {"args": ["cat dev.env"], "fn": "keyword_cut", "out": []}
+{"args": ["cat fixture.env"], "fn": "keyword_cut", "out": []}
 {"args": ["cat foo     && cat .env"], "fn": "keyword_cut", "out": []}
 {"args": ["cat foo    cat .env"], "fn": "keyword_cut", "out": []}
 {"args": ["cat foo & cat .env"], "fn": "keyword_cut", "out": []}
@@ -16052,10 +16082,31 @@
 {"args": ["cat ~/.cckeys.json"], "fn": "keyword_cut", "out": []}
 {"args": ["cat ~/.claude/settings.json | python3 -c '                                                     '"], "fn": "keyword_cut", "out": []}
 {"args": ["cat ~/.claude/settings.json"], "fn": "keyword_cut", "out": []}
+{"args": ["cat ~/.codex/auth.json"], "fn": "keyword_cut", "out": []}
+{"args": ["cat ~/.codex/auth.json\n"], "fn": "keyword_cut", "out": []}
+{"args": ["cat ~/.codex/config.toml"], "fn": "keyword_cut", "out": []}
+{"args": ["cat ~/.codex/hooks.json"], "fn": "keyword_cut", "out": []}
 {"args": ["cat ~/.config/keyless/config.json | python3 -c '                                            '"], "fn": "keyword_cut", "out": []}
 {"args": ["cat ~/.config/keyless/config.json"], "fn": "keyword_cut", "out": []}
 {"args": ["cat ~/.config/keyless/hooks.json | python3 -c '                                            '"], "fn": "keyword_cut", "out": []}
 {"args": ["cat ~/.config/keyless/hooks.json"], "fn": "keyword_cut", "out": []}
+{"args": ["cat ~/.copilot/config.json"], "fn": "keyword_cut", "out": []}
+{"args": ["cat ~/.copilot/hooks/hooks.json"], "fn": "keyword_cut", "out": []}
+{"args": ["cat ~/.copilot/mcp-config.json"], "fn": "keyword_cut", "out": []}
+{"args": ["cat ~/.copilot/mcp-oauth-config/server.json"], "fn": "keyword_cut", "out": []}
+{"args": ["cat ~/.copilot/mcp-secrets/index.json"], "fn": "keyword_cut", "out": []}
+{"args": ["cat ~/.copilot/providers.json"], "fn": "keyword_cut", "out": []}
+{"args": ["cat ~/.copilot/settings.json"], "fn": "keyword_cut", "out": []}
+{"args": ["cat ~/.gemini/a2a-oauth-tokens.json"], "fn": "keyword_cut", "out": []}
+{"args": ["cat ~/.gemini/antigravity/mcp_config.json"], "fn": "keyword_cut", "out": []}
+{"args": ["cat ~/.gemini/gemini-credentials.json"], "fn": "keyword_cut", "out": []}
+{"args": ["cat ~/.gemini/mcp-oauth-tokens.json"], "fn": "keyword_cut", "out": []}
+{"args": ["cat ~/.gemini/oauth_creds.json"], "fn": "keyword_cut", "out": []}
+{"args": ["cat ~/.gemini/settings.json"], "fn": "keyword_cut", "out": []}
+{"args": ["cat ~/.grok/auth.json"], "fn": "keyword_cut", "out": []}
+{"args": ["cat ~/.grok/config.toml"], "fn": "keyword_cut", "out": []}
+{"args": ["cat ~/.grok/hooks.json"], "fn": "keyword_cut", "out": []}
+{"args": ["cat ~/.grok/mcp_credentials.json"], "fn": "keyword_cut", "out": []}
 {"args": ["cat ~/.npmrc"], "fn": "keyword_cut", "out": []}
 {"args": ["cat ~/.token"], "fn": "keyword_cut", "out": []}
 {"args": ["cat ñ ñ & export F\"\"OO=1; méake \f", "cat"], "fn": "name_occurrences", "out": [0]}
@@ -16095,9 +16146,9 @@
 {"args": ["cd /tmp && export KUBECONFIG=/tmp/kc; P=/api/v1/namespaces/porter-agent-system/services/porter-agent-loki:3100/proxy/loki/api/v1; kubectl get --raw \"         \""], "fn": "keyword_cut", "out": []}
 {"args": ["cd /tmp && export KUBECONFIG=/tmp/kc; P=/api/v1/namespaces/porter-agent-system/services/porter-agent-loki:3100/proxy/loki/api/v1; kubectl get --raw \"$P/labels\"", "P"], "fn": "name_occurrences", "out": [38, 150]}
 {"args": ["cd 0; cd 1; cd 2; cd 3; cd 4; cd 5; cd 6; cd 7; cd 8; cd 9; cd 10; cd 11; cd 12; cd 13; cd 14; cd 15; cd 16; cd 17; cd 18; cd 19; cd 20; cd 21; cd 22; cd 23; cd 24; cd 25; cd 26; cd 27; cd 28; cd 29; cd 30; cd 31; cd 32; cd 33; cd 34; cd 35; cd 36; cd 37; cd 38; cd 39; x"], "fn": "keyword_cut", "out": []}
-{"args": ["cd @TMP@/keyless-clobber-wt-x5wefg83 && ln -sf @TMP@/keyless-clobber-main-p0y7_xq4/.env .env"], "fn": "keyword_cut", "out": []}
-{"args": ["cd @TMP@/keyless-clobber-wt-x5wefg83; ln -sf @TMP@/keyless-clobber-main-p0y7_xq4/.env .env"], "fn": "keyword_cut", "out": []}
-{"args": ["cd @TMP@/keyless-clobber-wt-x5wefg83\nrm .env"], "fn": "keyword_cut", "out": []}
+{"args": ["cd @TMP@/keyless-clobber-wt-l3offsfj && ln -sf @TMP@/keyless-clobber-main-x5wefg83/.env .env"], "fn": "keyword_cut", "out": []}
+{"args": ["cd @TMP@/keyless-clobber-wt-l3offsfj; ln -sf @TMP@/keyless-clobber-main-x5wefg83/.env .env"], "fn": "keyword_cut", "out": []}
+{"args": ["cd @TMP@/keyless-clobber-wt-l3offsfj\nrm .env"], "fn": "keyword_cut", "out": []}
 {"args": ["cd @TMP@/keyless-fixtures-zsvq9kag/nested && cat .n*"], "fn": "keyword_cut", "out": []}
 {"args": ["cd \"          \" && cat credentials"], "fn": "keyword_cut", "out": []}
 {"args": ["cd \"  \""], "fn": "keyword_cut", "out": []}
@@ -16372,14 +16423,28 @@
 {"args": ["cp plain.json proj/.claude/settings.local.json"], "fn": "keyword_cut", "out": []}
 {"args": ["cp staged.json proj/.claude/settings.local.json"], "fn": "keyword_cut", "out": []}
 {"args": ["cp wrap.json plain.json && KEYLESS_CONFIG=plain.json keyless run -s A -- true"], "fn": "keyword_cut", "out": []}
+{"args": ["cp x '                             '"], "fn": "keyword_cut", "out": []}
+{"args": ["cp x '                            '"], "fn": "keyword_cut", "out": []}
 {"args": ["cp x.sh harmless.sh"], "fn": "keyword_cut", "out": []}
 {"args": ["cp x.sh harmless.sh; bash harmless.sh"], "fn": "keyword_cut", "out": []}
 {"args": ["cp ~/.claude/settings.json /tmp/a ~/.claude/settings.json"], "fn": "keyword_cut", "out": []}
 {"args": ["cp ~/.claude/settings.json /tmp/settings-backup.json"], "fn": "keyword_cut", "out": []}
+{"args": ["cp ~/.codex/auth.json ./copied.json"], "fn": "keyword_cut", "out": []}
 {"args": ["cp ~/.config/keyless/config.json /tmp/a ~/.config/keyless/config.json"], "fn": "keyword_cut", "out": []}
 {"args": ["cp ~/.config/keyless/config.json /tmp/guard-copy.json"], "fn": "keyword_cut", "out": []}
 {"args": ["cp ~/.config/keyless/hooks.json /tmp/a ~/.config/keyless/hooks.json"], "fn": "keyword_cut", "out": []}
 {"args": ["cp ~/.config/keyless/hooks.json /tmp/guard-copy.json"], "fn": "keyword_cut", "out": []}
+{"args": ["cp ~/.copilot/config.json ./copied.json"], "fn": "keyword_cut", "out": []}
+{"args": ["cp ~/.copilot/mcp-oauth-config/server.json ./copied.json"], "fn": "keyword_cut", "out": []}
+{"args": ["cp ~/.copilot/mcp-secrets/index.json ./copied.json"], "fn": "keyword_cut", "out": []}
+{"args": ["cp ~/.copilot/providers.json ./copied.json"], "fn": "keyword_cut", "out": []}
+{"args": ["cp ~/.gemini/a2a-oauth-tokens.json ./copied.json"], "fn": "keyword_cut", "out": []}
+{"args": ["cp ~/.gemini/gemini-credentials.json ./copied.json"], "fn": "keyword_cut", "out": []}
+{"args": ["cp ~/.gemini/mcp-oauth-tokens.json ./copied.json"], "fn": "keyword_cut", "out": []}
+{"args": ["cp ~/.gemini/oauth_creds.json ./copied.json"], "fn": "keyword_cut", "out": []}
+{"args": ["cp ~/.grok/auth.json ./copied.json"], "fn": "keyword_cut", "out": []}
+{"args": ["cp ~/.grok/mcp_credentials.json ./copied.json"], "fn": "keyword_cut", "out": []}
+{"args": ["cp"], "fn": "keyword_cut", "out": []}
 {"args": ["cq run -- builtin ./.env", "cq"], "fn": "name_occurrences", "out": [0]}
 {"args": ["cq run -- builtin ./.env"], "fn": "keyword_bail", "out": false}
 {"args": ["cq run -- builtin ./.env"], "fn": "keyword_cut", "out": []}
@@ -19810,7 +19875,7 @@
 {"args": ["export TOKEN=npm_DECOYNOTAREALTOKENDECOYNOTAREALTOKEN"], "fn": "keyword_cut", "out": []}
 {"args": ["export TZ=Europe/Brussels"], "fn": "keyword_cut", "out": []}
 {"args": ["export TZ=UTC GITHUB_TOKEN=ghp_DECOYNOTAREALTOKENDECOYNOTAREALTOKEN"], "fn": "keyword_cut", "out": []}
-{"args": ["export XDG_CONFIG_HOME=@TMP@/kl-run-config-dked8c1t/xdg-wrap\nkeyless run -s A -- true"], "fn": "keyword_cut", "out": []}
+{"args": ["export XDG_CONFIG_HOME=@TMP@/kl-run-config-gu1xgbdx/xdg-wrap\nkeyless run -s A -- true"], "fn": "keyword_cut", "out": []}
 {"args": ["export export F=.env; awk $F;xargs -I{} time \u000b;deno eval '           '"], "fn": "keyword_bail", "out": false}
 {"args": ["export export F=.env; awk $F;xargs -I{} time \u000b;deno eval '           '"], "fn": "keyword_cut", "out": []}
 {"args": ["export export F=.env; awk $F;xargs -I{} time \u000b;deno eval 'cq status  '", "export"], "fn": "name_occurrences", "out": [0, 7]}
@@ -20468,6 +20533,22 @@
 {"args": ["for f in if; do script --command= $f; done\n$(( $(local   ) + 1 ))"], "fn": "keyword_cut", "out": [15]}
 {"args": ["for f in if; do script --command= $f; done\n$(( $(local \\)) + 1 ))", "for"], "fn": "name_occurrences", "out": [0]}
 {"args": ["for f in if; do script --command= $f; done\n$(( $(local \\)) + 1 ))"], "fn": "var_refs", "out": [[34, 36, "f"]]}
+{"args": ["for f in ~/.config/keyless/config.json; do cat \"  \"; done"], "fn": "keyword_cut", "out": [42]}
+{"args": ["for f in ~/.config/keyless/config.json; do cp x \"    \"; done"], "fn": "keyword_cut", "out": [42]}
+{"args": ["for f in ~/.config/keyless/config.json; do echo {} > $f; done"], "fn": "keyword_cut", "out": [42]}
+{"args": ["for f in ~/.config/keyless/config.json; do python3 -c '                                  ' $f; done"], "fn": "keyword_cut", "out": [42]}
+{"args": ["for f in ~/.config/keyless/config.json\ndo\ncat \"  \"\ndone"], "fn": "keyword_cut", "out": [41]}
+{"args": ["for f in ~/.config/keyless/config.json\ndo\ncp x \"    \"\ndone"], "fn": "keyword_cut", "out": [41]}
+{"args": ["for f in ~/.config/keyless/config.json\ndo\necho {} > $f\ndone"], "fn": "keyword_cut", "out": [41]}
+{"args": ["for f in ~/.config/keyless/config.json\ndo\npython3 -c '                                  ' $f\ndone"], "fn": "keyword_cut", "out": [41]}
+{"args": ["for f in ~/.config/keyless/hooks.json; do cat \"  \"; done"], "fn": "keyword_cut", "out": [41]}
+{"args": ["for f in ~/.config/keyless/hooks.json; do cp x \"    \"; done"], "fn": "keyword_cut", "out": [41]}
+{"args": ["for f in ~/.config/keyless/hooks.json; do echo {} > $f; done"], "fn": "keyword_cut", "out": [41]}
+{"args": ["for f in ~/.config/keyless/hooks.json; do python3 -c '                                  ' $f; done"], "fn": "keyword_cut", "out": [41]}
+{"args": ["for f in ~/.config/keyless/hooks.json\ndo\ncat \"  \"\ndone"], "fn": "keyword_cut", "out": [40]}
+{"args": ["for f in ~/.config/keyless/hooks.json\ndo\ncp x \"    \"\ndone"], "fn": "keyword_cut", "out": [40]}
+{"args": ["for f in ~/.config/keyless/hooks.json\ndo\necho {} > $f\ndone"], "fn": "keyword_cut", "out": [40]}
+{"args": ["for f in ~/.config/keyless/hooks.json\ndo\npython3 -c '                                  ' $f\ndone"], "fn": "keyword_cut", "out": [40]}
 {"args": ["for f in é.en", "for"], "fn": "name_occurrences", "out": [0]}
 {"args": ["for f in é.en"], "fn": "keyword_bail", "out": true}
 {"args": ["for f in é.en"], "fn": "keyword_cut", "out": []}
@@ -20477,6 +20558,20 @@
 {"args": ["for i in 1 2; do export JWT=eyJhbGciOiJub25lIiwidHlwIjoiSldUIiwia2lkIjoiREVDT1kifQ.eyJzdWIiOiJrZXlsZXNzLWRlY295IiwibmFtZSI6Ik5PVCBBIFJFQUwgVE9LRU4ifQ.DECOYSIGNATURENOTAREALSIGNATURE; done"], "fn": "keyword_cut", "out": [16]}
 {"args": ["for i in 1 2; do op read op://a/b; done"], "fn": "keyword_cut", "out": [16]}
 {"args": ["for i in 1; do ! op read op://a/b; done"], "fn": "keyword_cut", "out": [14]}
+{"args": ["for n in   jq -r '               ' ~/.config/keyless/config.json ; do echo $n; done"], "fn": "keyword_cut", "out": [69]}
+{"args": ["for n in   jq -r '               ' ~/.config/keyless/hooks.json ; do echo $n; done"], "fn": "keyword_cut", "out": [68]}
+{"args": ["for n in "], "fn": "keyword_cut", "out": []}
+{"args": ["for n in $(\njq -r '               ' ~/.config/keyless/config.json\ndo\necho $n\ndone"], "fn": "keyword_cut", "out": [68]}
+{"args": ["for n in $(\njq -r '               ' ~/.config/keyless/hooks.json\ndo\necho $n\ndone"], "fn": "keyword_cut", "out": [67]}
+{"args": ["for n in $(jq -r '               ' ~/.config/keyless/config.json); do echo $n; done"], "fn": "keyword_cut", "out": [69]}
+{"args": ["for n in $(jq -r '               ' ~/.config/keyless/hooks.json); do echo $n; done"], "fn": "keyword_cut", "out": [68]}
+{"args": ["for n in $SUBST; do echo $n; done"], "fn": "keyword_cut", "out": [19]}
+{"args": ["for n in a; do echo {} > ~/.config/keyless/config.json; done"], "fn": "keyword_cut", "out": [14]}
+{"args": ["for n in a; do echo {} > ~/.config/keyless/hooks.json; done"], "fn": "keyword_cut", "out": [14]}
+{"args": ["for n in ~/.config/keyless/config.json; do cp x $nx; done"], "fn": "keyword_cut", "out": [42]}
+{"args": ["for n in ~/.config/keyless/config.json\ndo\ncp x $nx\ndone"], "fn": "keyword_cut", "out": [41]}
+{"args": ["for n in ~/.config/keyless/hooks.json; do cp x $nx; done"], "fn": "keyword_cut", "out": [41]}
+{"args": ["for n in ~/.config/keyless/hooks.json\ndo\ncp x $nx\ndone"], "fn": "keyword_cut", "out": [40]}
 {"args": ["for r in secret cm; do kubectl get $r x -n prod -o json; done"], "fn": "keyword_bail", "out": true}
 {"args": ["for r in secret cm; do kubectl get $r x -n prod -o json; done"], "fn": "keyword_cut", "out": [22]}
 {"args": ["for t in pass dotstar cred"], "fn": "keyword_cut", "out": []}
@@ -21092,8 +21187,8 @@
 {"args": ["git status --short"], "fn": "keyword_cut", "out": []}
 {"args": ["git status"], "fn": "keyword_cut", "out": []}
 {"args": ["git tag -a v1 -m '     '"], "fn": "keyword_cut", "out": []}
-{"args": ["git worktree add @TMP@/keyless-clobber-wt-x5wefg83/wt b && cd @TMP@/keyless-clobber-wt-x5wefg83/wt && ln -s @TMP@/keyless-clobber-main-p0y7_xq4/.env .env"], "fn": "keyword_cut", "out": []}
-{"args": ["git worktree add @TMP@/keyless-clobber-wt-x5wefg83/wt b; cd @TMP@/keyless-clobber-wt-x5wefg83/wt; ln -sf @TMP@/keyless-clobber-main-p0y7_xq4/.env .env"], "fn": "keyword_cut", "out": []}
+{"args": ["git worktree add @TMP@/keyless-clobber-wt-l3offsfj/wt b && cd @TMP@/keyless-clobber-wt-l3offsfj/wt && ln -s @TMP@/keyless-clobber-main-x5wefg83/.env .env"], "fn": "keyword_cut", "out": []}
+{"args": ["git worktree add @TMP@/keyless-clobber-wt-l3offsfj/wt b; cd @TMP@/keyless-clobber-wt-l3offsfj/wt; ln -sf @TMP@/keyless-clobber-main-x5wefg83/.env .env"], "fn": "keyword_cut", "out": []}
 {"args": ["git"], "fn": "keyword_cut", "out": []}
 {"args": ["git("], "fn": "keyword_cut", "out": []}
 {"args": ["githu"], "fn": "unescaped_dquote", "out": false}
@@ -21807,6 +21902,8 @@
 {"args": ["import shutil; shutil.copy('           ', '                       ')"], "fn": "keyword_cut", "out": []}
 {"args": ["import shutil; shutil.unpack_archive('          ', '         ')"], "fn": "keyword_cut", "out": []}
 {"args": ["import subprocess as s,sys; s.run(sys.argv[2:], timeout=int(sys.argv[1]))"], "fn": "keyword_cut", "out": []}
+{"args": ["import subprocess, json; print(json.load(open(\"                             \")))"], "fn": "keyword_cut", "out": []}
+{"args": ["import subprocess, json; print(json.load(open(\"                            \")))"], "fn": "keyword_cut", "out": []}
 {"args": ["import subprocess,sys; subprocess.run([\"    \", sys.argv[1]])"], "fn": "keyword_cut", "out": []}
 {"args": ["import subprocess,sys; subprocess.run(sys.argv[1:], timeout=9)"], "fn": "keyword_cut", "out": []}
 {"args": ["import subprocess; subprocess.run('    '); print(open('                                                                                                                                                    ').read())"], "fn": "keyword_cut", "out": []}
@@ -21814,6 +21911,8 @@
 {"args": ["import subprocess; subprocess.run('    '); print(open('                            ').read())"], "fn": "keyword_cut", "out": []}
 {"args": ["import subprocess; subprocess.run('    '); print(open('                       ').read())"], "fn": "keyword_cut", "out": []}
 {"args": ["import subprocess; subprocess.run(['    ', '                       '])"], "fn": "keyword_cut", "out": []}
+{"args": ["import subprocess; subprocess.run([\"  \", \" \", \"                             \"])"], "fn": "keyword_cut", "out": []}
+{"args": ["import subprocess; subprocess.run([\"  \", \" \", \"                            \"])"], "fn": "keyword_cut", "out": []}
 {"args": ["import sys; open('                                                                                                                                                    ', sys.argv[1])"], "fn": "keyword_cut", "out": []}
 {"args": ["import sys; open('                             ', sys.argv[1])"], "fn": "keyword_cut", "out": []}
 {"args": ["import sys; open('                            ', sys.argv[1])"], "fn": "keyword_cut", "out": []}
@@ -21866,6 +21965,7 @@
 {"args": ["infisical run -- npm start ; git clone https://x-access-token:Zx7Kq2mW9pLv4Tn8Rb1Ys6Hd3Fj0Gc5A@github.com/o/r"], "fn": "keyword_cut", "out": []}
 {"args": ["infisical run -- npm start || echo ' ''                                      '  '                  '  '                                       '  '"], "fn": "keyword_cut", "out": []}
 {"args": ["infisical run -- npm start"], "fn": "keyword_cut", "out": []}
+{"args": ["infisical run --env=prod -- npm start"], "fn": "keyword_cut", "out": []}
 {"args": ["infisical run --env=prod -- sh -c '                                '"], "fn": "keyword_cut", "out": []}
 {"args": ["infisical run --help"], "fn": "keyword_cut", "out": []}
 {"args": ["infisical scan"], "fn": "keyword_cut", "out": []}
@@ -22017,7 +22117,11 @@
 {"args": ["jq '           ' ~/.claude/settings.json > /tmp/o && mv /tmp/o ~/.claude/settings.json"], "fn": "keyword_cut", "out": []}
 {"args": ["jq -r '                    ' config.json"], "fn": "keyword_cut", "out": []}
 {"args": ["jq -r '                  ' config.json"], "fn": "keyword_cut", "out": []}
+{"args": ["jq -r '               ' ~/.config/keyless/config.json"], "fn": "keyword_cut", "out": []}
+{"args": ["jq -r '               ' ~/.config/keyless/hooks.json"], "fn": "keyword_cut", "out": []}
 {"args": ["jq -r '           ' ~/.cckeys.json"], "fn": "keyword_cut", "out": []}
+{"args": ["jq -r '      ' ~/.config/keyless/config.json"], "fn": "keyword_cut", "out": []}
+{"args": ["jq -r '      ' ~/.config/keyless/hooks.json"], "fn": "keyword_cut", "out": []}
 {"args": ["jq -r .github ~/.cckeys.json"], "fn": "keyword_cut", "out": []}
 {"args": ["jq . $('           '"], "fn": "keyword_bail", "out": false}
 {"args": ["jq . $('           '"], "fn": "keyword_cut", "out": []}
@@ -22091,8 +22195,8 @@
 {"args": ["keyless run --env <one> -s A=<NAME> -- keyless run --env <two> -s B=<NAME> -- sh -c '                                                                                                                                             '"], "fn": "keyword_cut", "out": []}
 {"args": ["keyless run --env dev -s A=GROQ_API_KEY -- keyless run --env prod -s B=GROQ_API_KEY -- sh -c '                                                                                                                                             '"], "fn": "keyword_cut", "out": []}
 {"args": ["keyless run --help"], "fn": "keyword_cut", "out": []}
-{"args": ["keyless run --sealed -- @TMP@/keyless-sealed-gu1xgbdx/leaks.sh"], "fn": "keyword_cut", "out": []}
-{"args": ["keyless run --sealed -- @TMP@/keyless-sealed-gu1xgbdx/reads.sh"], "fn": "keyword_cut", "out": []}
+{"args": ["keyless run --sealed -- @TMP@/keyless-sealed-ev2zqrq7/leaks.sh"], "fn": "keyword_cut", "out": []}
+{"args": ["keyless run --sealed -- @TMP@/keyless-sealed-ev2zqrq7/reads.sh"], "fn": "keyword_cut", "out": []}
 {"args": ["keyless run --sealed -- infisical run -- ./deploy.sh"], "fn": "keyword_cut", "out": []}
 {"args": ["keyless run --sealed -- keyless run -s A -- op read op://vault/item/field"], "fn": "keyword_cut", "out": []}
 {"args": ["keyless run --sealed -- op read op://a/b --out-file out.txt"], "fn": "keyword_cut", "out": []}
@@ -22194,6 +22298,7 @@
 {"args": ["keyring --help"], "fn": "keyword_cut", "out": []}
 {"args": ["keyring get svc user"], "fn": "keyword_cut", "out": []}
 {"args": ["keyring set svc user"], "fn": "keyword_cut", "out": []}
+{"args": ["keys[]"], "fn": "unescaped_dquote", "out": false}
 {"args": ["kubectl $VERB secret db -o yaml"], "fn": "keyword_bail", "out": false}
 {"args": ["kubectl $VERB secret db -o yaml"], "fn": "keyword_cut", "out": []}
 {"args": ["kubectl --cluster 1 -- get --raw \"/api/v1/namespaces/monitoring/services/prometheus-server:80/proxy/api/v1/query?query=${q2}\""], "fn": "var_refs", "out": [[119, 124, "q2"]]}
@@ -22342,24 +22447,24 @@
 {"args": ["ln -s /tmp/x.json ~/.claude/settings.json"], "fn": "keyword_cut", "out": []}
 {"args": ["ln -s /tmp/x.json ~/.config/keyless/config.json"], "fn": "keyword_cut", "out": []}
 {"args": ["ln -s /tmp/x.json ~/.config/keyless/hooks.json"], "fn": "keyword_cut", "out": []}
-{"args": ["ln -s @TMP@/keyless-clobber-main-p0y7_xq4/.env @TMP@/keyless-clobber-wt-x5wefg83/.env"], "fn": "keyword_cut", "out": []}
-{"args": ["ln -s @TMP@/keyless-clobber-wt-x5wefg83/notes.txt @TMP@/keyless-clobber-wt-x5wefg83/notes.txt"], "fn": "keyword_cut", "out": []}
+{"args": ["ln -s @TMP@/keyless-clobber-main-x5wefg83/.env @TMP@/keyless-clobber-wt-l3offsfj/.env"], "fn": "keyword_cut", "out": []}
+{"args": ["ln -s @TMP@/keyless-clobber-wt-l3offsfj/notes.txt @TMP@/keyless-clobber-wt-l3offsfj/notes.txt"], "fn": "keyword_cut", "out": []}
 {"args": ["ln -s @TMP@/keyless-fixtures-zsvq9kag/switch-guardfile/proj/.keyless-hooks.json /tmp/guard-link.json"], "fn": "keyword_cut", "out": []}
 {"args": ["ln -s notes.txt notes.txt"], "fn": "keyword_cut", "out": []}
 {"args": ["ln -s other.txt .env"], "fn": "keyword_cut", "out": []}
 {"args": ["ln -s ~/.claude/settings.json /tmp/settings-link.json"], "fn": "keyword_cut", "out": []}
 {"args": ["ln -s ~/.config/keyless/config.json /tmp/guard-link.json"], "fn": "keyword_cut", "out": []}
 {"args": ["ln -s ~/.config/keyless/hooks.json /tmp/guard-link.json"], "fn": "keyword_cut", "out": []}
-{"args": ["ln -sf -t @TMP@/keyless-clobber-main-p0y7_xq4 @TMP@/keyless-clobber-main-p0y7_xq4/.env"], "fn": "keyword_cut", "out": []}
+{"args": ["ln -sf -t @TMP@/keyless-clobber-main-x5wefg83 @TMP@/keyless-clobber-main-x5wefg83/.env"], "fn": "keyword_cut", "out": []}
 {"args": ["ln -sf /tmp/harmless.sh"], "fn": "keyword_cut", "out": []}
 {"args": ["ln -sf /tmp/harmless.sh; bash harmless.sh"], "fn": "keyword_cut", "out": []}
 {"args": ["ln -sf /tmp/x.json ~/.claude/settings.json"], "fn": "keyword_cut", "out": []}
 {"args": ["ln -sf /tmp/x.json ~/.config/keyless/hooks.json"], "fn": "keyword_cut", "out": []}
-{"args": ["ln -sf @TMP@/keyless-clobber-main-p0y7_xq4/.env .env"], "fn": "keyword_cut", "out": []}
-{"args": ["ln -sf @TMP@/keyless-clobber-main-p0y7_xq4/.env @TMP@/keyless-clobber-linked-l3offsfj/.env"], "fn": "keyword_cut", "out": []}
-{"args": ["ln -sf @TMP@/keyless-clobber-main-p0y7_xq4/.env @TMP@/keyless-clobber-main-p0y7_xq4"], "fn": "keyword_cut", "out": []}
-{"args": ["ln -sf @TMP@/keyless-clobber-main-p0y7_xq4/.env @TMP@/keyless-clobber-wt-x5wefg83"], "fn": "keyword_cut", "out": []}
-{"args": ["ln -sf @TMP@/keyless-clobber-main-p0y7_xq4/.env @TMP@/keyless-clobber-wt-x5wefg83/.env"], "fn": "keyword_cut", "out": []}
+{"args": ["ln -sf @TMP@/keyless-clobber-main-x5wefg83/.env .env"], "fn": "keyword_cut", "out": []}
+{"args": ["ln -sf @TMP@/keyless-clobber-main-x5wefg83/.env @TMP@/keyless-clobber-linked-lmvgeg21/.env"], "fn": "keyword_cut", "out": []}
+{"args": ["ln -sf @TMP@/keyless-clobber-main-x5wefg83/.env @TMP@/keyless-clobber-main-x5wefg83"], "fn": "keyword_cut", "out": []}
+{"args": ["ln -sf @TMP@/keyless-clobber-main-x5wefg83/.env @TMP@/keyless-clobber-wt-l3offsfj"], "fn": "keyword_cut", "out": []}
+{"args": ["ln -sf @TMP@/keyless-clobber-main-x5wefg83/.env @TMP@/keyless-clobber-wt-l3offsfj/.env"], "fn": "keyword_cut", "out": []}
 {"args": ["ln -sf a.txt notes.txt"], "fn": "keyword_cut", "out": []}
 {"args": ["ln -sf other.txt .env"], "fn": "keyword_cut", "out": []}
 {"args": ["local    ${P}x"], "fn": "keyword_bail", "out": false}
@@ -22511,7 +22616,7 @@
 {"args": ["make & tee settings.json <<EOF\n                                            \nEOF"], "fn": "keyword_cut", "out": []}
 {"args": ["make & tee settings.json <<EOF\n{\"token\": \"sk-proj-DECOYNOTAREALTOKENDECOY\"}\nEOF"], "fn": "heredoc_open", "out": [[25, 30, "", "EOF"]]}
 {"args": ["make && xxd ~/.ssh/id_rsa ; . ./.env"], "fn": "keyword_cut", "out": []}
-{"args": ["make -C @TMP@/kl-script-indirection-tw_pxzh3 release"], "fn": "keyword_cut", "out": []}
+{"args": ["make -C @TMP@/kl-script-indirection-nvcrl8gw release"], "fn": "keyword_cut", "out": []}
 {"args": ["make .n*"], "fn": "keyword_cut", "out": []}
 {"args": ["make ; cp .env   ; cat <<-EOF\n                                        \n\tEOF"], "fn": "keyword_cut", "out": []}
 {"args": ["make ; cp .env\\  ; cat <<-EOF\n                                        \n\tEOF"], "fn": "heredoc_open", "out": [[23, 29, "", "EOF"]]}
@@ -23033,6 +23138,7 @@
 {"args": ["op read op://v/i/f 　 >out|python3 find.py '                    '"], "fn": "keyword_cut", "out": []}
 {"args": ["op read op://v/i/f 　 >out|python3 find.py 'perl -ne print dofoo'", "op"], "fn": "name_occurrences", "out": [0, 8]}
 {"args": ["op read op://v/i/f 　 >out|python3 find.py 'perl -ne print dofoo'"], "fn": "var_refs", "out": []}
+{"args": ["op read op://v/i/f"], "fn": "keyword_cut", "out": []}
 {"args": ["op read op://vault/i/f"], "fn": "keyword_cut", "out": []}
 {"args": ["op read op://vault/item/field  "], "fn": "keyword_cut", "out": []}
 {"args": ["op read op://vault/item/field & tee settings.json <<EOF"], "fn": "heredoc_open", "out": [[50, 55, "", "EOF"]]}
@@ -23728,10 +23834,20 @@
 {"args": ["python3 - <<'   '"], "fn": "keyword_cut", "out": []}
 {"args": ["python3 - <<'   '\n                                   \n                  \n                       \n                     \nEOF"], "fn": "keyword_cut", "out": []}
 {"args": ["python3 - <<'   '\n                                  \n                  \n                       \n                     \nEOF"], "fn": "keyword_cut", "out": []}
+{"args": ["python3 - <<'   '\n                               \n                                               \nEOF"], "fn": "keyword_cut", "out": []}
+{"args": ["python3 - <<'   '\n                               \n                                              \nEOF"], "fn": "keyword_cut", "out": []}
+{"args": ["python3 - <<'   '\n                             \n      \nEOF"], "fn": "keyword_cut", "out": []}
+{"args": ["python3 - <<'   '\n                            \n      \nEOF"], "fn": "keyword_cut", "out": []}
+{"args": ["python3 - <<'   '\n                      \n          \n           \n                               \nEOF"], "fn": "keyword_cut", "out": []}
+{"args": ["python3 - <<'   '\n                      \n          \n           \n                              \nEOF"], "fn": "keyword_cut", "out": []}
+{"args": ["python3 - <<'   '\n                 \n                               \nEOF"], "fn": "keyword_cut", "out": []}
+{"args": ["python3 - <<'   '\n                 \n                              \nEOF"], "fn": "keyword_cut", "out": []}
 {"args": ["python3 - <<'   '\n               \n                                                                                                                                                                                                  \nEOF"], "fn": "keyword_cut", "out": []}
 {"args": ["python3 - <<'   '\n               \n                                                                           \nEOF"], "fn": "keyword_cut", "out": []}
 {"args": ["python3 - <<'   '\n               \n                                                                          \nEOF"], "fn": "keyword_cut", "out": []}
 {"args": ["python3 - <<'   '\n               \n                                                                     \nEOF"], "fn": "keyword_cut", "out": []}
+{"args": ["python3 - <<'   '\n            \n                  \n                                                               \n                      \n                     \nEOF"], "fn": "keyword_cut", "out": []}
+{"args": ["python3 - <<'   '\n            \n                  \n                                                              \n                      \n                     \nEOF"], "fn": "keyword_cut", "out": []}
 {"args": ["python3 - <<'   '\n            \n                  \n                                                       \n                     \nEOF"], "fn": "keyword_cut", "out": []}
 {"args": ["python3 - <<'   '\n            \n                  \n                                                      \n                     \nEOF"], "fn": "keyword_cut", "out": []}
 {"args": ["python3 - <<'   '\n         \n                                                                                                                                                                                                 \nEOF"], "fn": "keyword_cut", "out": []}
@@ -23796,10 +23912,20 @@
 {"args": ["python3 - <<'EOF'"], "fn": "heredoc_open", "out": [[10, 17, "'", "EOF"]]}
 {"args": ["python3 - <<'EOF'\n                                   \n                  \n                       \n                     \nEOF"], "fn": "heredoc_open", "out": [[10, 17, "'", "EOF"]]}
 {"args": ["python3 - <<'EOF'\n                                  \n                  \n                       \n                     \nEOF"], "fn": "heredoc_open", "out": [[10, 17, "'", "EOF"]]}
+{"args": ["python3 - <<'EOF'\n                               \n                                               \nEOF"], "fn": "heredoc_open", "out": [[10, 17, "'", "EOF"]]}
+{"args": ["python3 - <<'EOF'\n                               \n                                              \nEOF"], "fn": "heredoc_open", "out": [[10, 17, "'", "EOF"]]}
+{"args": ["python3 - <<'EOF'\n                             \n      \nEOF"], "fn": "heredoc_open", "out": [[10, 17, "'", "EOF"]]}
+{"args": ["python3 - <<'EOF'\n                            \n      \nEOF"], "fn": "heredoc_open", "out": [[10, 17, "'", "EOF"]]}
+{"args": ["python3 - <<'EOF'\n                      \n          \n           \n                               \nEOF"], "fn": "heredoc_open", "out": [[10, 17, "'", "EOF"]]}
+{"args": ["python3 - <<'EOF'\n                      \n          \n           \n                              \nEOF"], "fn": "heredoc_open", "out": [[10, 17, "'", "EOF"]]}
+{"args": ["python3 - <<'EOF'\n                 \n                               \nEOF"], "fn": "heredoc_open", "out": [[10, 17, "'", "EOF"]]}
+{"args": ["python3 - <<'EOF'\n                 \n                              \nEOF"], "fn": "heredoc_open", "out": [[10, 17, "'", "EOF"]]}
 {"args": ["python3 - <<'EOF'\n               \n                                                                                                                                                                                                  \nEOF"], "fn": "heredoc_open", "out": [[10, 17, "'", "EOF"]]}
 {"args": ["python3 - <<'EOF'\n               \n                                                                           \nEOF"], "fn": "heredoc_open", "out": [[10, 17, "'", "EOF"]]}
 {"args": ["python3 - <<'EOF'\n               \n                                                                          \nEOF"], "fn": "heredoc_open", "out": [[10, 17, "'", "EOF"]]}
 {"args": ["python3 - <<'EOF'\n               \n                                                                     \nEOF"], "fn": "heredoc_open", "out": [[10, 17, "'", "EOF"]]}
+{"args": ["python3 - <<'EOF'\n            \n                  \n                                                               \n                      \n                     \nEOF"], "fn": "heredoc_open", "out": [[10, 17, "'", "EOF"]]}
+{"args": ["python3 - <<'EOF'\n            \n                  \n                                                              \n                      \n                     \nEOF"], "fn": "heredoc_open", "out": [[10, 17, "'", "EOF"]]}
 {"args": ["python3 - <<'EOF'\n            \n                  \n                                                       \n                     \nEOF"], "fn": "heredoc_open", "out": [[10, 17, "'", "EOF"]]}
 {"args": ["python3 - <<'EOF'\n            \n                  \n                                                      \n                     \nEOF"], "fn": "heredoc_open", "out": [[10, 17, "'", "EOF"]]}
 {"args": ["python3 - <<'EOF'\n         \n                                                                                                                                                                                                 \nEOF"], "fn": "heredoc_open", "out": [[10, 17, "'", "EOF"]]}
@@ -23810,6 +23936,8 @@
 {"args": ["python3 - <<'EOF'\n         \n                        \n                                                                     \nEOF"], "fn": "heredoc_open", "out": [[10, 17, "'", "EOF"]]}
 {"args": ["python3 - <<'EOF'\n         \n                        \n             \n                                                                       \nEOF"], "fn": "heredoc_open", "out": [[10, 17, "'", "EOF"]]}
 {"args": ["python3 - <<'EOF'\n         \n                        \n             \n                                                                      \nEOF"], "fn": "heredoc_open", "out": [[10, 17, "'", "EOF"]]}
+{"args": ["python3 - <<'EOF'\nfrom subprocess import run as r\nr(['cp', 'x', '~/.config/keyless/config.json'])\nEOF"], "fn": "heredoc_open", "out": [[10, 17, "'", "EOF"]]}
+{"args": ["python3 - <<'EOF'\nfrom subprocess import run as r\nr(['cp', 'x', '~/.config/keyless/hooks.json'])\nEOF"], "fn": "heredoc_open", "out": [[10, 17, "'", "EOF"]]}
 {"args": ["python3 - <<'EOF'\nimport json, os\nprint(json.load(open(os.path.expanduser('@TMP@/keyless-fixtures-zsvq9kag/switch-guardfile/proj/.keyless-hooks.json'))))\nEOF"], "fn": "heredoc_open", "out": [[10, 17, "'", "EOF"]]}
 {"args": ["python3 - <<'EOF'\nimport json, os\nprint(json.load(open(os.path.expanduser('~/.claude/settings.json'))))\nEOF"], "fn": "heredoc_open", "out": [[10, 17, "'", "EOF"]]}
 {"args": ["python3 - <<'EOF'\nimport json, os\nprint(json.load(open(os.path.expanduser('~/.config/keyless/config.json'))))\nEOF"], "fn": "heredoc_open", "out": [[10, 17, "'", "EOF"]]}
@@ -23822,10 +23950,18 @@
 {"args": ["python3 - <<'EOF'\nimport os\nopen(os.path.expanduser('~/.claude/settings.json'), 'w').write('{}')\nEOF"], "fn": "heredoc_open", "out": [[10, 17, "'", "EOF"]]}
 {"args": ["python3 - <<'EOF'\nimport os\nopen(os.path.expanduser('~/.config/keyless/config.json'), 'w').write('{}')\nEOF"], "fn": "heredoc_open", "out": [[10, 17, "'", "EOF"]]}
 {"args": ["python3 - <<'EOF'\nimport os\nopen(os.path.expanduser('~/.config/keyless/hooks.json'), 'w').write('{}')\nEOF"], "fn": "heredoc_open", "out": [[10, 17, "'", "EOF"]]}
+{"args": ["python3 - <<'EOF'\nimport subprocess as s\nf = s.call\nf(['true'])\n# ~/.config/keyless/config.json\nEOF"], "fn": "heredoc_open", "out": [[10, 17, "'", "EOF"]]}
+{"args": ["python3 - <<'EOF'\nimport subprocess as s\nf = s.call\nf(['true'])\n# ~/.config/keyless/hooks.json\nEOF"], "fn": "heredoc_open", "out": [[10, 17, "'", "EOF"]]}
+{"args": ["python3 - <<'EOF'\nimport subprocess\n# ~/.config/keyless/config.json\nEOF"], "fn": "heredoc_open", "out": [[10, 17, "'", "EOF"]]}
+{"args": ["python3 - <<'EOF'\nimport subprocess\n# ~/.config/keyless/hooks.json\nEOF"], "fn": "heredoc_open", "out": [[10, 17, "'", "EOF"]]}
+{"args": ["python3 - <<'EOF'\np = 'msg.rs'\ns = open(p).read()\ns = s.replace('''   ~/.config/keyless/config.json, which is not\n    writable.''', 'x')\nopen(p, 'w').write(s)\nEOF"], "fn": "heredoc_open", "out": [[10, 17, "'", "EOF"]]}
+{"args": ["python3 - <<'EOF'\np = 'msg.rs'\ns = open(p).read()\ns = s.replace('''   ~/.config/keyless/hooks.json, which is not\n    writable.''', 'x')\nopen(p, 'w').write(s)\nEOF"], "fn": "heredoc_open", "out": [[10, 17, "'", "EOF"]]}
 {"args": ["python3 - <<'EOF'\np = 'msg.rs'\ns = open(p).read()\ns = s.replace('a', '''~/.config/keyless/config.json''')\nopen(p, 'w').write(s)\nEOF"], "fn": "heredoc_open", "out": [[10, 17, "'", "EOF"]]}
 {"args": ["python3 - <<'EOF'\np = 'msg.rs'\ns = open(p).read()\ns = s.replace('a', '''~/.config/keyless/hooks.json''')\nopen(p, 'w').write(s)\nEOF"], "fn": "heredoc_open", "out": [[10, 17, "'", "EOF"]]}
 {"args": ["python3 - <<'EOF'\np = '~/.config/keyless/config.json'\ns = open(p).read()\ns = s.replace('a', 'b')\nopen(p, 'w').write(s)\nEOF"], "fn": "heredoc_open", "out": [[10, 17, "'", "EOF"]]}
 {"args": ["python3 - <<'EOF'\np = '~/.config/keyless/hooks.json'\ns = open(p).read()\ns = s.replace('a', 'b')\nopen(p, 'w').write(s)\nEOF"], "fn": "heredoc_open", "out": [[10, 17, "'", "EOF"]]}
+{"args": ["python3 - <<'EOF'\n~/.config/keyless/config.json\nprint(\nEOF"], "fn": "heredoc_open", "out": [[10, 17, "'", "EOF"]]}
+{"args": ["python3 - <<'EOF'\n~/.config/keyless/hooks.json\nprint(\nEOF"], "fn": "heredoc_open", "out": [[10, 17, "'", "EOF"]]}
 {"args": ["python3 - <<'P'"], "fn": "heredoc_open", "out": [[10, 15, "'", "P"]]}
 {"args": ["python3 - <<'P'\npass x\nP"], "fn": "heredoc_open", "out": [[10, 15, "'", "P"]]}
 {"args": ["python3 - <<'PY'"], "fn": "heredoc_open", "out": [[10, 16, "'", "PY"]]}
@@ -23962,6 +24098,9 @@
 {"args": ["python3 -c $'                                        '"], "fn": "keyword_cut", "out": []}
 {"args": ["python3 -c '                                                                                                                                                                                        '"], "fn": "keyword_cut", "out": []}
 {"args": ["python3 -c '                                                                                       '"], "fn": "keyword_cut", "out": []}
+{"args": ["python3 -c '                                                                                '"], "fn": "keyword_cut", "out": []}
+{"args": ["python3 -c '                                                                               '"], "fn": "keyword_cut", "out": []}
+{"args": ["python3 -c '                                                                              '"], "fn": "keyword_cut", "out": []}
 {"args": ["python3 -c '                                                                         ' 90 op read op://a/b"], "fn": "keyword_cut", "out": []}
 {"args": ["python3 -c '                                                                      ' ~/.claude/settings.json"], "fn": "keyword_cut", "out": []}
 {"args": ["python3 -c '                                                                    '"], "fn": "keyword_cut", "out": []}
@@ -24059,7 +24198,15 @@
 {"args": ["python3 -c \"                                                                                                                                                                                        \""], "fn": "keyword_cut", "out": []}
 {"args": ["python3 -c \"                                                                                                                                                                                     \" w"], "fn": "keyword_cut", "out": []}
 {"args": ["python3 -c \"                                                                                                                                                                             \""], "fn": "keyword_cut", "out": []}
+{"args": ["python3 -c \"                                                                                                                                                                         \""], "fn": "keyword_cut", "out": []}
+{"args": ["python3 -c \"                                                                                                                                                                   \""], "fn": "keyword_cut", "out": []}
 {"args": ["python3 -c \"                                                                                                                                                                 \""], "fn": "keyword_cut", "out": []}
+{"args": ["python3 -c \"                                                                                                                                                              \""], "fn": "keyword_cut", "out": []}
+{"args": ["python3 -c \"                                                                                                                                                            \""], "fn": "keyword_cut", "out": []}
+{"args": ["python3 -c \"                                                                                                                                                           \""], "fn": "keyword_cut", "out": []}
+{"args": ["python3 -c \"                                                                                                                                                        \""], "fn": "keyword_cut", "out": []}
+{"args": ["python3 -c \"                                                                                                                                                    \""], "fn": "keyword_cut", "out": []}
+{"args": ["python3 -c \"                                                                                                                                                   \""], "fn": "keyword_cut", "out": []}
 {"args": ["python3 -c \"                                                                                                                                                 \""], "fn": "keyword_cut", "out": []}
 {"args": ["python3 -c \"                                                                                                                                                \""], "fn": "keyword_cut", "out": []}
 {"args": ["python3 -c \"                                                                                                                                              \""], "fn": "keyword_cut", "out": []}
@@ -24351,13 +24498,13 @@
 {"args": ["rintenv --regexp=[.]env [.]env & cat <<'A' <<\"B\"\nJS & F=a*b && bun -e \"${F}"], "fn": "unescaped_dquote", "out": true}
 {"args": ["rintenv \\\n -exec|bash <<'EOF'\n\t\tEOF\nop read op://a/b\n#comment\nPY\necho $(find . -name '.e*' until)|script -c \"sed -n 1p 'vibe\\.env'\" lo"], "fn": "unescaped_dquote", "out": true}
 {"args": ["rm -- .env"], "fn": "keyword_cut", "out": []}
-{"args": ["rm -f @TMP@/keyless-clobber-main-p0y7_xq4/.env"], "fn": "keyword_cut", "out": []}
-{"args": ["rm -f @TMP@/keyless-clobber-wt-x5wefg83/.env"], "fn": "keyword_cut", "out": []}
+{"args": ["rm -f @TMP@/keyless-clobber-main-x5wefg83/.env"], "fn": "keyword_cut", "out": []}
+{"args": ["rm -f @TMP@/keyless-clobber-wt-l3offsfj/.env"], "fn": "keyword_cut", "out": []}
 {"args": ["rm -r ~/.config/keyless"], "fn": "keyword_cut", "out": []}
 {"args": ["rm -rf proj/.claude"], "fn": "keyword_cut", "out": []}
 {"args": ["rm -rf ~/.claude"], "fn": "keyword_cut", "out": []}
 {"args": ["rm .env"], "fn": "keyword_cut", "out": []}
-{"args": ["rm @TMP@/keyless-clobber-linked-l3offsfj/.env"], "fn": "keyword_cut", "out": []}
+{"args": ["rm @TMP@/keyless-clobber-linked-lmvgeg21/.env"], "fn": "keyword_cut", "out": []}
 {"args": ["rm @TMP@/keyless-fixtures-zsvq9kag/switch-guardfile/proj/.keyless-hooks.json"], "fn": "keyword_cut", "out": []}
 {"args": ["rm notes.txt"], "fn": "keyword_cut", "out": []}
 {"args": ["rm ~/.claude/settings.json"], "fn": "keyword_cut", "out": []}
@@ -24742,6 +24889,14 @@
 {"args": ["sed s/a/b/ x.txt > harmless.sh; bash harmless.sh"], "fn": "keyword_cut", "out": []}
 {"args": ["select "], "fn": "keyword_bail", "out": true}
 {"args": ["select \t"], "fn": "keyword_bail", "out": true}
+{"args": ["select n in   jq -r '      ' ~/.config/keyless/config.json ; do echo \"  \"; break; done"], "fn": "keyword_cut", "out": [63]}
+{"args": ["select n in   jq -r '      ' ~/.config/keyless/hooks.json ; do echo \"  \"; break; done"], "fn": "keyword_cut", "out": [62]}
+{"args": ["select n in "], "fn": "keyword_cut", "out": []}
+{"args": ["select n in $(\njq -r '      ' ~/.config/keyless/config.json\ndo\necho \"  \"\nbreak\ndone"], "fn": "keyword_cut", "out": [62]}
+{"args": ["select n in $(\njq -r '      ' ~/.config/keyless/hooks.json\ndo\necho \"  \"\nbreak\ndone"], "fn": "keyword_cut", "out": [61]}
+{"args": ["select n in $(jq -r '      ' ~/.config/keyless/config.json); do echo \"  \"; break; done"], "fn": "keyword_cut", "out": [63]}
+{"args": ["select n in $(jq -r '      ' ~/.config/keyless/hooks.json); do echo \"  \"; break; done"], "fn": "keyword_cut", "out": [62]}
+{"args": ["select n in $SUBST; do echo \"  \"; break; done"], "fn": "keyword_cut", "out": [22]}
 {"args": ["select pass in a b; do :; done"], "fn": "keyword_cut", "out": [22]}
 {"args": ["select |selectx|functionfor\n "], "fn": "keyword_bail", "out": true}
 {"args": ["select éifx"], "fn": "keyword_bail", "out": true}
@@ -25120,7 +25275,7 @@
 {"args": ["shasum -a 256 ~/.config/keyless/config.json"], "fn": "keyword_cut", "out": []}
 {"args": ["shasum -a 256 ~/.config/keyless/hooks.json"], "fn": "keyword_cut", "out": []}
 {"args": ["show() {\n  cat .env\n}\nshow\n"], "fn": "keyword_cut", "out": []}
-{"args": ["shred -u @TMP@/keyless-clobber-linked-l3offsfj/.env"], "fn": "keyword_cut", "out": []}
+{"args": ["shred -u @TMP@/keyless-clobber-linked-lmvgeg21/.env"], "fn": "keyword_cut", "out": []}
 {"args": ["some-command"], "fn": "keyword_cut", "out": []}
 {"args": ["sort --output=/tmp/sorted.json ~/.claude/settings.json"], "fn": "keyword_cut", "out": []}
 {"args": ["sort -o @TMP@/keyless-fixtures-zsvq9kag/switch-guardfile/proj/.keyless-hooks.json @TMP@/keyless-fixtures-zsvq9kag/switch-guardfile/proj/.keyless-hooks.json"], "fn": "keyword_cut", "out": []}
@@ -25352,7 +25507,7 @@
 {"args": ["sudo head -n 5 prod.env"], "fn": "keyword_cut", "out": []}
 {"args": ["sudo hooks/uninstall.sh"], "fn": "keyword_cut", "out": []}
 {"args": ["sudo keyless disable"], "fn": "keyword_cut", "out": []}
-{"args": ["sudo ln -sfn @TMP@/keyless-clobber-main-p0y7_xq4/.env .env"], "fn": "keyword_cut", "out": []}
+{"args": ["sudo ln -sfn @TMP@/keyless-clobber-main-x5wefg83/.env .env"], "fn": "keyword_cut", "out": []}
 {"args": ["sudo ls -la .env || tee settings.json      \n                                             \nEOF"], "fn": "keyword_cut", "out": []}
 {"args": ["sudo ls -la .env || tee settings.json <<EOF"], "fn": "heredoc_open", "out": [[38, 43, "", "EOF"]]}
 {"args": ["sudo ls -la .env || tee settings.json <<EOF"], "fn": "keyword_cut", "out": []}
