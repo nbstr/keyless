@@ -14,6 +14,7 @@
 //! [`names_in`]; a value may not.**
 
 mod forms;
+mod glob;
 mod keys;
 mod names;
 mod sentence;
@@ -22,12 +23,13 @@ pub use forms::{Form, Origin, expansions, expansions_spanned, resolve};
 pub use names::names_in;
 pub use sentence::match_sentence;
 
-use std::cell::RefCell;
+use glob::path_matches;
+
 use std::collections::HashMap;
 
 use serde_json::Value;
 
-use super::pyos::{self, Host, Raised};
+use super::pyos::{Host, Raised};
 
 /// `ALLOW_LIST_REMEDY`: the config the allow-list refusals prescribe, written
 /// once so the key name cannot drift from the loader that reads it. The loader
@@ -47,61 +49,6 @@ pub struct Protection {
     pub origin: Origin,
     pub via: Option<String>,
 }
-
-/// One glob against one path: anchored when it holds a `/`, else against the
-/// basename at any depth.
-fn path_matches(path: &str, pattern: &Value, host: &Host) -> Result<bool, Raised> {
-    let pattern = match pattern {
-        Value::String(text) if text.is_empty() => return Ok(false),
-        Value::String(text) => text,
-        Value::Array(list) if list.is_empty() => return Ok(false),
-        // A non-empty list has no `startswith`: Python raises AttributeError.
-        _ => return Err(Raised("AttributeError: a list entry is not a pattern")),
-    };
-    let pattern = if pattern.starts_with('~') {
-        homed(pattern, host)?
-    } else {
-        pattern.clone()
-    };
-    Ok(if pattern.contains('/') {
-        pyos::fnmatch(path, &pattern)
-    } else {
-        pyos::fnmatch(pyos::basename(path), &pattern)
-    })
-}
-
-thread_local! {
-    static HOMED: RefCell<HashMap<(String, Option<String>), String>> = RefCell::new(HashMap::new());
-}
-
-/// `os.path.expanduser(pattern)`, worked out once per pattern and `HOME`.
-///
-/// A protected pattern is expanded for every form of every candidate it is
-/// matched against (#185). The answer depends on the pattern, on `HOME`, and
-/// for `~user` on the password database, which does not change under a
-/// running process; so `HOME` is part of the key and a process that is handed
-/// two `HOME`s gets each one's answer. An expansion that raises is not kept:
-/// it raises again, as Python's does.
-fn homed(pattern: &str, host: &Host) -> Result<String, Raised> {
-    let key = (pattern.to_owned(), host.home_var.clone());
-    if let Some(done) = HOMED.with(|cell| cell.borrow().get(&key).cloned()) {
-        return Ok(done);
-    }
-    let done = pyos::expanduser(pattern, host)?;
-    HOMED.with(|cell| {
-        let mut kept = cell.borrow_mut();
-        // Bounded like the compiled patterns: a config holds a few dozen,
-        // and only a process handed patterns without end reaches this.
-        if kept.len() >= HOMED_KEPT {
-            kept.clear();
-        }
-        kept.insert(key, done.clone());
-    });
-    Ok(done)
-}
-
-/// How many expansions [`homed`] keeps before it starts again.
-const HOMED_KEPT: usize = 1024;
 
 fn pattern_text(pattern: &Value) -> String {
     match pattern {

@@ -64,10 +64,10 @@ fn resolver_table() {
             compared += 1;
         }
     }
-    // Every case names all nine paths; a table that shrank is a table that
+    // Every case names all thirteen paths; a table that shrank is a table that
     // stopped saying something.
     assert!(cases.len() >= 18, "the table holds {} cases", cases.len());
-    assert_eq!(compared, cases.len() * 9);
+    assert_eq!(compared, cases.len() * 13);
 }
 
 #[test]
