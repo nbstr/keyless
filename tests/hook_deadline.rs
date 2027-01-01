@@ -111,6 +111,9 @@ fn bash(event: &str, command: &str) -> Vec<u8> {
 
 const SLOW: (&str, &str) = ("KEYLESS_HOOK_TEST_SLOW_CHECK", "30000");
 
+/// The limit the crash cases register, in seconds.
+const CRASH_LIMIT: &str = "30";
+
 #[test]
 fn a_call_slower_than_the_deadline_is_refused_after_it_and_before_the_limit() {
     let sandbox = Sandbox::new("deadline-slow");
@@ -210,11 +213,16 @@ fn a_call_judged_in_time_gets_the_verdict_it_always_got() {
 
 #[test]
 fn a_crash_still_fails_open_with_the_deadline_armed() {
+    // A limit far above any start-up, so the crash comes before the deadline
+    // however loaded the host: at half a second the watchdog could answer
+    // first, and the run then said nothing about the crash. A timer still
+    // armed after the crash is made to fire anyway: the Python fixture stays
+    // up until it has (`slow_engine.py`).
     let sandbox = Sandbox::new("deadline-crash");
     let crashed = rust(
         &sandbox,
         "PreToolUse",
-        "0.5",
+        CRASH_LIMIT,
         &[("KEYLESS_TEST_PANIC", "hook-engine")],
         &bash("PreToolUse", "cat .env"),
     );
@@ -230,10 +238,19 @@ fn a_crash_still_fails_open_with_the_deadline_armed() {
 
     let python_crash = python(
         &sandbox,
-        "0.5",
+        CRASH_LIMIT,
         &[("KEYLESS_HOOK_TEST_CRASH", "raise")],
         &bash("PreToolUse", "ls"),
     );
-    assert_eq!(python_crash.output.status.code(), Some(3));
-    assert!(python_crash.output.stdout.is_empty());
+    assert_eq!(
+        python_crash.output.status.code(),
+        Some(3),
+        "{:?}",
+        python_crash.output
+    );
+    assert!(
+        python_crash.output.stdout.is_empty(),
+        "{:?}",
+        python_crash.output
+    );
 }

@@ -10,8 +10,9 @@ drive both engines with the same environment.
                                         opinion
     KEYLESS_HOOK_TEST_CRASH=raise       the check raises SystemExit(3) past the
                                         engine's per-check isolation, and the
-                                        interpreter then takes a second to shut
-                                        down, so a timer left armed would fire
+                                        interpreter then stays up until any
+                                        timer still armed has fired, so one left
+                                        armed answers and one disarmed does not
     KEYLESS_HOOK_TEST_CRASH=abort       the check aborts the interpreter
 
 Every argument is passed to the engine as `keyless_engine.py` passes it.
@@ -23,6 +24,7 @@ STARTED = time.monotonic()
 
 import atexit  # noqa: E402
 import os  # noqa: E402
+import signal  # noqa: E402
 import sys  # noqa: E402
 
 HOOKS = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
@@ -37,11 +39,21 @@ def _slow(_payload, _cfg):
         time.sleep(int(delay) / 1000.0)
     crash = os.environ.get("KEYLESS_HOOK_TEST_CRASH", "")
     if crash == "raise":
-        atexit.register(time.sleep, 1.0)
+        atexit.register(_outlive_the_timer)
         raise SystemExit(3)
     if crash == "abort":
         os.abort()
     return None
+
+
+def _outlive_the_timer():
+    """Stay up for as long as the deadline's timer still has to run, and a
+    little more. Asked of the timer itself rather than guessed: a fixed pause
+    races the interpreter's start-up on a loaded host, while a timer disarmed
+    on the way out of the crash reads zero and costs nothing here."""
+    remaining, _interval = signal.getitimer(signal.ITIMER_REAL)
+    if remaining > 0:
+        time.sleep(remaining + 1.0)
 
 
 registry._CACHE = ([("KL-TEST-SLOW", "PreToolUse", registry.BLOCK, _slow),
