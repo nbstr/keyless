@@ -147,3 +147,26 @@ fn shlex_splits_as_python_does() {
     assert_eq!(shlex::split("'open"), None);
     assert_eq!(shlex::split("trailing\\"), None);
 }
+
+#[test]
+fn every_pointer_setup_writes_is_a_keyless_handler() {
+    use crate::cmd::setup::register::pointer::Pointer;
+    // The commands setup itself builds, so a pointer setup starts writing in
+    // another shape cannot slip out from under KL-SWITCH unnoticed. A path
+    // with a space is written quoted, and still names the binary.
+    for bin in ["/opt/homebrew/bin/keyless", "/opt/a b/bin/keyless"] {
+        for pointer in Pointer::ALL {
+            let command = pointer.command(std::path::Path::new(bin), pointer.seconds());
+            let doc = serde_json::json!({"hooks": {pointer.event(): [{"hooks": [
+                {"type": "command", "command": command, "timeout": pointer.seconds()}
+            ]}]}})
+            .to_string();
+            assert!(holds_keyless(&doc, &BTreeSet::new()), "{command}");
+            assert_eq!(
+                judge(&doc, "{}", &BTreeSet::new()),
+                Some(Reason::HookEntry),
+                "dropping `{command}`"
+            );
+        }
+    }
+}
