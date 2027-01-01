@@ -933,6 +933,8 @@ fn a_pack_that_only_records_is_never_reported_as_armed() {
         "the guards were not armed to begin with, so switching them to \
          recording-only proves nothing:\n{armed}"
     );
+    // Registered, so the engine rows are there.
+    assert_eq!(state_of(&armed, "engine"), "proven", "{armed}");
 
     std::fs::create_dir_all(machine.switch().parent().expect("a parent")).expect("mkdir");
     std::fs::write(machine.switch(), "{\"observe\": true}\n").expect("write switch");

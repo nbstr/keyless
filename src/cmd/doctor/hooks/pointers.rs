@@ -22,6 +22,13 @@ pub(in crate::cmd::doctor) fn report_pointers(
 ) -> io::Result<i32> {
     let receipt = Receipt::load(&setup.receipt).ok().flatten();
     let mut problems = 0;
+    // Which engine decides matters only where keyless is registered; on a
+    // machine with no entry there is no call for either engine to decide.
+    if let Some(status) = &env.engines
+        && crate::cmd::setup::register::registered(&setup.settings())
+    {
+        problems += super::engines::report_engines(status, style, out)?;
+    }
     if let Some(bin) = &env.binary {
         let found = Found {
             dir: setup.claude_dir.clone(),
