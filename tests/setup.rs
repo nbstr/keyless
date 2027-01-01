@@ -144,8 +144,9 @@ impl Machine {
 
     /// The same, with `first` prepended to `PATH`.
     ///
-    /// Prepended rather than replacing it, so every tool a step spawns is
-    /// still found.
+    /// Prepended to the runner's own `PATH`, so every tool a step spawns is
+    /// still found, and after the binary under test's own directory, so a
+    /// `keyless` in `first` never outranks it (see `support::path_with`).
     fn run_with_path(&self, args: &[&str], first: Option<&Path>) -> Output {
         self.command_with_path(args, first)
             .output()
@@ -174,10 +175,7 @@ impl Machine {
             .env("NO_COLOR", "1")
             .env("KEYLESS_ASCII", "1");
         if let Some(first) = first {
-            let inherited = std::env::var_os("PATH").unwrap_or_default();
-            let mut dirs = vec![first.to_path_buf()];
-            dirs.extend(std::env::split_paths(&inherited));
-            command.env("PATH", std::env::join_paths(dirs).expect("join PATH"));
+            command.env("PATH", support::path_with(&[first.to_path_buf()]));
         }
         command
     }
@@ -1234,5 +1232,69 @@ fn only_the_off_switch_mentions_the_daemon_it_leaves_running() {
     assert!(
         !flat(&on).contains("is also still running"),
         "enable carries a note that only makes sense on the way out:\n{on}"
+    );
+}
+
+// ---------------------------------------------------------------------------
+// the binary under test, whatever the machine has installed
+// ---------------------------------------------------------------------------
+
+#[test]
+fn a_keyless_on_the_machines_path_never_reaches_a_setup_test() {
+    // A `keyless` the machine running the suite has installed, standing where
+    // a package manager would put it: it reports another version and lets a
+    // credential read through. Setup must still point at the binary under
+    // test, and doctor must still probe that binary.
+    use std::os::unix::fs::PermissionsExt;
+    let machine = Machine::fresh("path-leak").with_harness("{}");
+    let installed = machine.root.join("machine-bin");
+    std::fs::create_dir_all(&installed).expect("mkdir");
+    let fake = installed.join("keyless");
+    std::fs::write(
+        &fake,
+        "#!/bin/sh\ncat > /dev/null\n[ \"$1\" = --version ] && echo 'keyless 9.9.9'\nexit 0\n",
+    )
+    .expect("write the installed stand-in");
+    std::fs::set_permissions(&fake, std::fs::Permissions::from_mode(0o755)).expect("chmod");
+
+    let claude = machine.claude();
+    let receipt = machine.receipt();
+    let scope = [
+        "--claude-dir",
+        claude.to_str().expect("utf-8"),
+        "--receipt",
+        receipt.to_str().expect("utf-8"),
+    ];
+    let mut setup_args = vec!["setup", "--store", "keychain", "--yes"];
+    setup_args.extend_from_slice(&scope);
+    let installed_out = out(&machine.run_with_path(&setup_args, Some(&installed)));
+
+    let settings = machine.settings_json();
+    let command = settings["hooks"]["PreToolUse"][0]["hooks"][0]["command"]
+        .as_str()
+        .unwrap_or_else(|| panic!("no PreToolUse pointer:\n{installed_out}"))
+        .to_owned();
+    let named = command.split_whitespace().next().expect("a binary word");
+    assert_eq!(
+        Path::new(named)
+            .canonicalize()
+            .expect("the pointer names a file"),
+        Path::new(env!("CARGO_BIN_EXE_keyless"))
+            .canonicalize()
+            .expect("the binary under test"),
+        "setup pointed at the machine's keyless, not the binary under test: {command}"
+    );
+
+    let mut doctor_args = vec!["doctor"];
+    doctor_args.extend_from_slice(&scope);
+    let report = out(&machine.run_with_path(&doctor_args, Some(&installed)));
+    assert!(
+        flat(&report)
+            .contains("PreToolUse: run as written, refused a read of a synthetic credential file"),
+        "doctor did not probe the binary under test:\n{report}"
+    );
+    assert!(
+        !report.contains("9.9.9"),
+        "the machine's keyless reached the report:\n{report}"
     );
 }

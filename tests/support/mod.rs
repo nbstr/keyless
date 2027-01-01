@@ -63,7 +63,7 @@ pub mod daemon;
 #[allow(unused_imports)]
 pub use backend::Backend;
 #[allow(unused_imports)]
-pub use binary::{keyless_command, keyless_command_at};
+pub use binary::{keyless_command, keyless_command_at, path_with, pinned_bin_dir};
 #[allow(unused_imports)]
 pub use child_witness::{
     echoes, run_with, run_with_tty, witness, witness_env, witnessed, witnessed_env,
