@@ -32,6 +32,9 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 HOOKS_ROOT = os.path.dirname(HERE)
 SLOW = os.path.join(HERE, "slow_engine.py")
 
+# The limit, in seconds, the crash cases register: far above any start-up.
+CRASH_LIMIT = "30"
+
 sys.path.insert(0, HOOKS_ROOT)
 from keyless_hooks import deadline  # noqa: E402
 
@@ -123,11 +126,15 @@ def run():
     s.check("in time: a harmless call stays silent", (code, out, rows), (0, "", []))
 
     # ── a crash still fails open ───────────────────────────────────────────
-    code, out, rows, _ = _spawn(bash("ls"), {"KEYLESS_HOOK_TEST_CRASH": "raise"}, args=("0.5",))
+    # A limit far above any start-up, so the crash comes before the deadline on
+    # a loaded host, and a timer left armed is made to fire by the fixture.
+    code, out, rows, _ = _spawn(bash("ls"), {"KEYLESS_HOOK_TEST_CRASH": "raise"},
+                                args=(CRASH_LIMIT,))
     s.check("crash: no answer, and no deadline answering for it after", (code, out), (3, ""))
     s.check("crash: no KL-DEADLINE row",
             [r["check"] for r in rows if r["check"] == "KL-DEADLINE"], [])
-    code, out, _rows, _ = _spawn(bash("ls"), {"KEYLESS_HOOK_TEST_CRASH": "abort"}, args=("0.5",))
+    code, out, _rows, _ = _spawn(bash("ls"), {"KEYLESS_HOOK_TEST_CRASH": "abort"},
+                                 args=(CRASH_LIMIT,))
     s.check("abort: killed by a signal, nothing on stdout", (code < 0, out), (True, ""))
 
     # ── which limit applies ────────────────────────────────────────────────

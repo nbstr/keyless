@@ -712,7 +712,7 @@ fn a_panicking_check_costs_that_check_alone() {
         &every,
     );
     // Which cases reach the checks at all: a debug build aborts at the top of
-    // the check loop under this switch, so SIGABRT here means the probe ran.
+    // the check loop under this switch, so a signal here means the probe ran.
     let reach = Engine::KeylessWith(
         bin.clone(),
         vec![(REACH_PROBE_ENV.into(), REACH_PROBE_SITE.into())],
