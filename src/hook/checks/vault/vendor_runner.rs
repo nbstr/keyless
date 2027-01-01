@@ -141,8 +141,11 @@ fn runner_message(binary: &str, origin: Option<&str>, note: &str) -> String {
          debug line, an error that quotes its config, or a presence check spelled \
          `${{VAR:-unset}}`, which prints the value whenever it is set. Refused.\n\n\
          {place}{note}{RECIPES}\n\n\
-         The person running this session can change the rule in \
-         ~/.config/keyless/hooks.json, which is not writable from inside a session.",
+         The person running this session can change the row this matched, which \
+         is in `vendor_runners` in ~/.config/keyless/hooks.json, not writable \
+         from inside a session. The `allowed` list in that file is FILE globs \
+         for the protected-file gates and no row here reads it, so putting this \
+         command there changes nothing.",
         note = noted(note)
     )
 }

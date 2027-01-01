@@ -190,3 +190,6 @@ mod runner_tests;
 
 #[path = "bounds_tests.rs"]
 mod bounds_tests;
+
+#[path = "remedy_tests.rs"]
+mod remedy_tests;

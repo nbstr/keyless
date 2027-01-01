@@ -29,6 +29,16 @@ use serde_json::Value;
 
 use super::pyos::{self, Host, Raised};
 
+/// `ALLOW_LIST_REMEDY`: the config the allow-list refusals prescribe, written
+/// once so the key name cannot drift from the loader that reads it. The loader
+/// reads the bare `allowed` as a REPLACEMENT and `allowed_add` as an extension
+/// ([`crate::hook::config`]), so naming the bare key would prescribe a file that
+/// drops every default exemption. The vault gates never print it: no row in
+/// `vault_verbs` or `vendor_runners` reads `allowed`.
+pub const ALLOW_LIST_REMEDY: &str = "`allowed_add` in ~/.config/keyless/hooks.json, or in \
+`.keyless-hooks.json` in the project (the bare `allowed` key REPLACES the defaults rather than \
+extending them)";
+
 /// What [`is_protected`] answers with.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Protection {

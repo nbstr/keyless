@@ -75,8 +75,10 @@ debt: a name-keyed match in a file whose reader expands is no longer substituted
       return to editing on the name.
 
 ── the allow list is the escape hatch, and it is now real ──────────────────────
-The refusal names `allowed`, and consults it. It did not before: the message
-offered a remedy that changed nothing, which is worse than offering none. An
+The refusal names the allow list, and consults it. A message that offers a
+remedy which changes nothing is worse than offering none, and that is why it
+names `allowed_add` (`secretpaths.ALLOW_LIST_REMEDY`): the bare `allowed` key
+replaces the defaults rather than extending them. An
 allowed path downgrades a DENY to a WARN — never to silence, because a path being
 an ordinary place for an example is not evidence that this particular value is
 one.
@@ -248,12 +250,12 @@ def _rewrite_message(target, kinds, shapes, fields, sites, guess_sites=()):
         "If a match was NOT a credential — a variable NAME, a fixture, a test "
         "vector, a public identifier — then the substitution is wrong and the file "
         "on disk is now wrong. Re-write it with that value spelled so it is not "
-        "credential-shaped, or add its path to `allowed` in "
-        "~/.config/keyless/hooks.json, which stops the substitution for that file."
+        "credential-shaped, or add its path to %s, "
+        "which stops the substitution for that file."
         "%s"
         % (CHECK, len(kinds), _named(target), ", ".join(shapes), ", ".join(fields),
            "; ".join(sites) if sites else "unknown", _named(target), _RUN_LINE,
-           tail))
+           secretpaths.ALLOW_LIST_REMEDY, tail))
 
 
 def _unsound_message(target, fields):
@@ -270,11 +272,12 @@ def _unsound_message(target, fields):
         "  * if the value IS a credential, supply it at run time instead:\n"
         "%s\n"
         "  * if it is not, spell it so it is not credential-shaped, or add this "
-        "path to `allowed` in ~/.config/keyless/hooks.json.\n\n"
+        "path to %s.\n\n"
         "Either way the scanner should be reported: this message means a pattern "
         "matched across a line boundary, which `fingerprint._one_line` exists to "
         "prevent."
-        % (CHECK, _named(target), ", ".join(fields), _RUN_LINE))
+        % (CHECK, _named(target), ", ".join(fields), _RUN_LINE,
+           secretpaths.ALLOW_LIST_REMEDY))
 
 
 def _deny_message(target, kinds, shapes):
@@ -297,12 +300,12 @@ def _deny_message(target, kinds, shapes):
         "substitutes it for you and the write proceeds.\n\n"
         "`keyless items` lists what it can bind. If this value is not a "
         "credential — a fixture, a decoy, a public identifier — spell it so it is "
-        "not credential-shaped, or add this path to `allowed` in "
-        "~/.config/keyless/hooks.json (or `.keyless-hooks.json` in the project), "
+        "not credential-shaped, or add this path to %s, "
         "which downgrades this refusal to a note. An operator can disable the "
         "pack for a session with KEYLESS_HOOKS_DISABLE=1 in the settings file's "
         "`env` block."
-        % (CHECK, len(kinds), _named(target), ", ".join(shapes), _RUN_LINE))
+        % (CHECK, len(kinds), _named(target), ", ".join(shapes), _RUN_LINE,
+           secretpaths.ALLOW_LIST_REMEDY))
 
 
 def _warn_message(target, kinds, sites):
