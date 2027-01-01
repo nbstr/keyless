@@ -192,5 +192,14 @@ pub fn statements_of(text: &str, raw: &str) -> Vec<Statement> {
         }
         out.push(statement);
     }
+    // `for n in $(jq … <config>)`: see `loops`.
+    for index in 0..out.len() {
+        if out.get(index).is_some_and(|s| !s.reader)
+            && super::loops::reads_its_list(index, &out)
+            && let Some(stmt) = out.get_mut(index)
+        {
+            stmt.reader = true;
+        }
+    }
     out
 }

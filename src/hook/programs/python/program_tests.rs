@@ -28,18 +28,23 @@ fn imports_become_aliases() {
 }
 
 #[test]
-fn ambiguous_modules_are_refused_by_name_and_package() {
-    assert!(collected("import subprocess").is_err());
-    assert!(collected("import subprocess.x").is_err());
-    assert!(collected("from subprocess import run").is_err());
+fn ambiguous_modules_are_refused_by_name_and_package_once_touched() {
+    assert!(collected("import subprocess\nsubprocess.run(x)").is_err());
+    assert!(collected("import subprocess.x\nsubprocess").is_err());
+    assert!(collected("from subprocess import run\nrun(x)").is_err());
+    assert!(collected("import subprocess as s\nf = s").is_err());
+    assert!(collected("from subprocess import run as r\nr(x)").is_err());
+    // Imported and never touched: it runs nothing.
+    assert!(collected("import subprocess").is_ok());
+    assert!(collected("from subprocess import run\nprint(1)").is_ok());
     assert!(
-        collected("from x import subprocess").is_ok(),
+        collected("from x import subprocess\nsubprocess").is_ok(),
         "x.subprocess is not subprocess"
     );
-    assert!(collected("import subprocessx").is_ok());
+    assert!(collected("import subprocessx\nsubprocessx").is_ok());
     assert!(collected("from os import *").is_err());
-    assert!(refuse_module("logging.handlers").is_err());
-    assert!(refuse_module("").is_ok());
+    assert!(ambiguous_module("logging.handlers"));
+    assert!(!ambiguous_module(""));
 }
 
 #[test]

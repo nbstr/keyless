@@ -155,7 +155,9 @@ fn a_program_that_does_not_parse_writes() {
 
 #[test]
 fn an_ambiguity_writes_whatever_the_namer_says() {
-    assert!(writes("import subprocess", &|_| false));
+    assert!(writes("import subprocess\nsubprocess.run(x)", &|_| false));
+    // Imported and never touched: no ambiguity.
+    assert!(!writes("import subprocess", &|_| false));
     assert!(writes("eval('1')", &|_| false));
     assert!(writes("from os import *", &|_| false));
 }

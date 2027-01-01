@@ -9,6 +9,8 @@
 //!                   onto a substitution, `> $(…)`, every file named is
 //! an interpreter    written only when the PROGRAM writes it — see `programs`
 //! a pure reader     `cat`, `jq`, `grep`, … (`READ_HEADS`, `is_reader`): read
+//! a loop's words    `for n in …` whose variable only readers use (`loops`):
+//!                   read
 //! an operator head  `cp` sources, `dd if=`, `sed` without `-i`, … — read; see
 //!                   `operands`
 //! anything else     written: a program nobody has read is a writer
@@ -20,6 +22,7 @@
 //! `output_operands.py`, where the reasoning is argued.
 
 mod flatten;
+mod loops;
 mod namer;
 mod operands;
 mod outputs;

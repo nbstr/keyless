@@ -1830,8 +1830,8 @@
   "id": "M199-python-ambiguous-modules-allowed",
   "why": "Lets a program import `subprocess`, `ctypes`, `sqlite3` and the rest. A program that runs a command beside a read goes silent.",
   "file": "keyless_hooks/programs/python.py",
-  "find": "        if name == ambiguous or name.startswith(ambiguous + \".\"):\n            raise _Ambiguous()\n",
-  "replace": "        if name == ambiguous or name.startswith(ambiguous + \".\"):\n            pass\n"
+  "find": "    return any(name == ambiguous or name.startswith(ambiguous + \".\")\n               for ambiguous in T.AMBIGUOUS_MODULES)\n",
+  "replace": "    return False\n"
  },
  {
   "id": "M200-python-exec-allowed",
@@ -3370,8 +3370,8 @@
   "id": "MSW3-a-class-replace-is-a-string-replace",
   "why": "`type(p).replace(p, '<guard config>')` moves a file onto the config with two arguments.",
   "file": "keyless_hooks/programs/python.py",
-  "find": "            elif isinstance(node, ast.Name) and node.id == \"type\":\n",
-  "replace": "            elif False:\n"
+  "find": "                if node.id == \"type\":\n",
+  "replace": "                if False:\n"
  },
  {
   "id": "MSERVED1-a-refusal-is-a-silence",
@@ -4072,5 +4072,47 @@
   "find": "        out = out + [x for x in add if isinstance(x, (str, list))]\n",
   "replace": "        out = [x for x in add if isinstance(x, (str, list))]\n",
   "why": "The premise of the allow-list remedy: `<key>_add` EXTENDS. Made to replace, `allowed_add` drops the defaults exactly as the bare key does and the remedy is no longer the safe spelling."
+ },
+ {
+  "id": "H176-loop-words-written",
+  "why": "A `for` loop's word list is a writer again, so `for n in $(jq … <config>); do echo $n; done` is refused as a write to the guard config (#176): `silent, the words a for loop iterates` must red.",
+  "file": "keyless_hooks/statement_writes.py",
+  "find": "        if not stmt.reader and loops.reads_its_list(stmt, out):\n",
+  "replace": "        if False:\n"
+ },
+ {
+  "id": "H176-loop-writer-ignored",
+  "why": "A loop whose variable a writer is handed is read as a reader: `refused, a loop that copies onto its variable` must red.",
+  "file": "keyless_hooks/loops.py",
+  "find": "        if not stmt.reader:\n            return False\n",
+  "replace": "        if False:\n            return False\n"
+ },
+ {
+  "id": "H176-loop-redirect-ignored",
+  "why": "A loop whose variable a redirect writes through is read as a reader: `refused, a loop that redirects onto its variable` must red.",
+  "file": "keyless_hooks/loops.py",
+  "find": "        if any(use.search(target) for target in stmt.redirected):\n",
+  "replace": "        if False:\n"
+ },
+ {
+  "id": "H176-loop-variable-prefix",
+  "why": "`$nx` read as a use of `n`, so a loop beside an unrelated writer is a writer: `silent, a loop whose variable is only a prefix of another's` must red.",
+  "file": "keyless_hooks/loops.py",
+  "find": "    use = re.compile(r\"\\$(?:\\{%s\\}|%s)(?:[^A-Za-z0-9_]|$)\" % (name, name))\n",
+  "replace": "    use = re.compile(r\"\\$(?:\\{%s\\}|%s)\" % (name, name))\n"
+ },
+ {
+  "id": "H176-import-is-a-call",
+  "why": "An ambiguous module counts once imported, touched or not, so a program that imports `subprocess` and only reads the guard file is refused (#176): `silent, subprocess imported and never touched` must red.",
+  "file": "keyless_hooks/programs/python.py",
+  "find": "        if held & used:\n",
+  "replace": "        if held:\n"
+ },
+ {
+  "id": "H176-a-touched-module-is-not-ambiguous",
+  "why": "An ambiguous module the program touches no longer counts, so a program that hands `subprocess.call` around writes what it likes: `refused, subprocess handed around` must red.",
+  "file": "keyless_hooks/programs/python.py",
+  "find": "        if held & used:\n",
+  "replace": "        if False:\n"
  }
 ]

@@ -27,7 +27,8 @@ A program WRITES the path when any of these holds:
     an ambiguity                  `exec`/`eval`/`compile`/`getattr`, dunder
                                   access, a module that runs or writes on its
                                   own terms (`subprocess`, `ctypes`, `sqlite3`,
-                                  `shelve`, `logging`, …), a star import, a
+                                  `shelve`, `logging`, …) that the program
+                                  touches past importing it, a star import, a
                                   judged module handed around as a value,
                                   `os.chdir` beside any write, and a program
                                   that does not parse
@@ -110,20 +111,25 @@ class _Program(object):
     # ── what the program binds ─────────────────────────────────────────────
 
     def _collect(self):
+        # Names an ambiguous module is bound to, and every name the program
+        # reads or binds: the module counts once the program touches it.
+        held = set()
+        used = set()
         for node in ast.walk(self.tree):
             if isinstance(node, ast.Import):
                 for alias in node.names:
-                    _refuse_module(alias.name)
                     local = alias.asname or alias.name.split(".")[0]
+                    if _ambiguous_module(alias.name):
+                        held.add(local)
                     self.aliases[local] = alias.name if alias.asname else local
             elif isinstance(node, ast.ImportFrom):
                 module = node.module or ""
-                _refuse_module(module)
                 for alias in node.names:
                     if alias.name == "*":
                         raise _Ambiguous()
                     full = "%s.%s" % (module, alias.name)
-                    _refuse_module(full)
+                    if _ambiguous_module(module) or _ambiguous_module(full):
+                        held.add(alias.asname or alias.name)
                     self.aliases[alias.asname or alias.name] = full
             elif isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef,
                                    ast.ClassDef)):
@@ -132,8 +138,10 @@ class _Program(object):
                 self.chained.add(id(node.value))
             elif isinstance(node, ast.Call):
                 self.called.add(id(node.func))
-            elif isinstance(node, ast.Name) and node.id == "type":
-                self.names_types = True
+            elif isinstance(node, ast.Name):
+                used.add(node.id)
+                if node.id == "type":
+                    self.names_types = True
             if isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef, ast.Lambda)):
                 # A parameter may be handed the path by any caller.
                 args = node.args
@@ -142,6 +150,8 @@ class _Program(object):
                     self.tainted.add(arg.arg)
             for target, value in _bindings_of(node):
                 self.bindings.setdefault(target, []).append(value)
+        if held & used:
+            raise _Ambiguous()
 
     def _taint(self):
         for _round in range(8):
@@ -403,10 +413,9 @@ class _Program(object):
             self.hit = True
 
 
-def _refuse_module(name):
-    for ambiguous in T.AMBIGUOUS_MODULES:
-        if name == ambiguous or name.startswith(ambiguous + "."):
-            raise _Ambiguous()
+def _ambiguous_module(name):
+    return any(name == ambiguous or name.startswith(ambiguous + ".")
+               for ambiguous in T.AMBIGUOUS_MODULES)
 
 
 def _join(left, right):
