@@ -19,6 +19,7 @@ import test_act_not_word  # noqa: E402
 import test_clobber  # noqa: E402
 import test_adversarial  # noqa: E402
 import test_contract  # noqa: E402
+import test_contract_agent_stores  # noqa: E402
 import test_contract_dest  # noqa: E402
 import test_contract_env  # noqa: E402
 import test_contract_file_read  # noqa: E402
@@ -75,6 +76,7 @@ MIN_CHECKS = {
     "test_act_not_word": 40,
     "test_clobber": 30,
     "test_contract": 8,
+    "test_contract_agent_stores": 100,
     "test_contract_dest": 36,
     "test_contract_env": 27,
     "test_contract_file_read": 65,
@@ -135,7 +137,7 @@ def main():
     layers = [test_contract_file_read, test_contract_vault,
               test_contract_env, test_contract_write,
               test_contract_heredoc, test_fingerprint,
-              test_contract_dest, test_contract,
+              test_contract_dest, test_contract, test_contract_agent_stores,
               # the five false-positive modules, in the order the single
               # module ran them
               test_false_positive_vault, test_false_positive_file,

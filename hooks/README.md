@@ -71,7 +71,7 @@ than a retry or a question.
 
 | id | fires on | verdict |
 |---|---|---|
-| `KL-FILE` | a file whose content is a credential — `.env`, `~/.aws/credentials`, `~/.ssh/id_*`, `.npmrc`, `.claude.json`, … — typed, named relative to a directory the command `cd`s into, or printed by a script file the call runs | **rewrite** on `Read`, **deny** on `Bash`/`Grep` |
+| `KL-FILE` | a file whose content is a credential — `.env`, `~/.aws/credentials`, `~/.ssh/id_*`, `.npmrc`, `.claude.json`, other coding agents' login stores (below), … — typed, named relative to a directory the command `cd`s into, or printed by a script file the call runs | **rewrite** on `Read`, **deny** on `Bash`/`Grep` |
 | `KL-VAULT` | a vault CLI verb that prints plaintext, across 16 stores — typed, or inside a script file the call runs — anywhere but inside `keyless run --sealed` | **deny** |
 | `KL-RUNNER` | a vendor runner — `infisical run`, `op run`, `pass-cli run`, `doppler run`, `railway run` — which hands the store's values to a child whose output nothing filters; also inside any script FILE the call runs (`bash x.sh`, `./x.sh`, `source`, `bash < x.sh`, a `make` target, an `npm run` script, nested to three files; one larger than 256 KiB is skipped and not read), and a script written by the same call that runs it, also through `dd of=`, `curl -oF`, `--output=F` or a copy into a directory (a program the call compiles, `cc -o F … && ./F`, is no script); and a command that unfolds into more command text than one scan reads; and a shell reading its program from a pipe whose producer builds it at run time (`curl … \| sh`, `echo "$CMD" \| bash`). A literal piped program (`echo '<cmd>' \| sh`) is read like a `-c` string. A runner, or such a pipe, inside `keyless run --sealed` is allowed | **deny** |
 | `KL-ENV` | an environment dump — `env`, `printenv`, `set`, `export -p`, and the whole-environment object reaching a printer or serialiser inside an interpreter — also inside `bash -c`, a printed `"$( … )"`, or a script file the call runs | **rewrite** when bare, **deny** when it captures or sits where the mask cannot be spliced |
@@ -402,6 +402,24 @@ only** — `~/.ssh/id_*`, `~/.aws/credentials`, `~/.claude.json`,
 `~/.cckeys.json`, `~/.infisical/.token`, and friends. For those a hard gate is
 strictly better than the hook: it survives a broken hook, `bypassPermissions`,
 `--dangerously-skip-permissions`, and the subagent boundary.
+
+### Other coding agents' login stores
+
+`KL-FILE` protects the login stores of the other coding agents a machine may
+run beside Claude Code, so a session of one cannot read another's credentials
+by path. Only the credential files are named; each agent's settings, hooks and
+MCP configuration beside them stay readable.
+
+| Agent | Protected files | Home moved by |
+| --- | --- | --- |
+| Codex CLI | `~/.codex/auth.json` | `CODEX_HOME` |
+| Gemini CLI | `~/.gemini/oauth_creds.json`, `gemini-credentials.json`, `mcp-oauth-tokens.json`, `a2a-oauth-tokens.json` | `GEMINI_CLI_HOME` (the files sit in `$GEMINI_CLI_HOME/.gemini`) |
+| GitHub Copilot CLI | `~/.copilot/config.json`, `providers.json`, everything under `mcp-oauth-config/` and `mcp-secrets/` | `COPILOT_HOME` |
+| Grok Build | `~/.grok/auth.json`, `mcp_credentials.json` | `GROK_HOME` |
+
+When the agent's variable is set, the same files at the home it names are
+protected too, and the `~/` ones stay protected. The fragment's deny list names
+the same files at their default homes.
 
 **`.env` is deliberately absent, and that is a measured decision.** A permission
 deny *pre-empts* the hook's rewrite. Driven live: with `Read(**/.env)` in the

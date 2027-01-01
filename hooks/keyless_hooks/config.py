@@ -18,7 +18,7 @@ takes down the tool call that happened to be running when it was saved.
 import json
 import os
 
-from . import paths
+from . import agent_stores, paths
 
 __all__ = ["load", "Config"]
 
@@ -47,7 +47,25 @@ DEFAULT_PROTECTED = [
     "*.pem",
     "~/.gnupg/*.key",
     "~/.config/op/*.sqlite",
+    # Other coding agents' login stores, so a session of one cannot read
+    # another's credentials by path. Each is a PATH entry, never a basename:
+    # `auth.json` and `config.json` exist in every other project. Only the
+    # credential files are named; the settings and hooks beside them stay
+    # readable. Each agent's own variable moves its home, and `agent_stores.py`
+    # adds the moved copy; these default ones stay protected either way.
+    "~/.codex/auth.json",
+    "~/.gemini/oauth_creds.json",
+    "~/.gemini/gemini-credentials.json",
+    "~/.gemini/mcp-oauth-tokens.json",
+    "~/.gemini/a2a-oauth-tokens.json",
+    "~/.copilot/config.json",
+    "~/.copilot/providers.json",
+    "~/.copilot/mcp-oauth-config/*",
+    "~/.copilot/mcp-secrets/*",
+    "~/.grok/auth.json",
+    "~/.grok/mcp_credentials.json",
 ]
+
 
 # Names that LOOK protected and are not. This list is the whole reason a
 # `.env.example` can still be read, and it is checked before the protected list
@@ -441,8 +459,9 @@ def _read(path, errors):
 def load(cwd=""):
     """Defaults, then the user file, then the project file. Never raises."""
     errors = []
+    resolved = paths.resolve()
     # The file `keyless disable` writes, by the one rule both engines share.
-    patch = _read(paths.path("hooks_config"), errors)
+    patch = _read(resolved["hooks_config"][0], errors)
     if cwd and os.path.isdir(cwd):
         patch2 = _read(os.path.join(cwd, ".keyless-hooks.json"), errors)
         # Whether the pack runs at all, or only records what it would have
@@ -457,7 +476,8 @@ def load(cwd=""):
             patch[k] = v
 
     return Config(
-        protected=_merge_list(DEFAULT_PROTECTED, patch, "protected"),
+        protected=_merge_list(DEFAULT_PROTECTED + agent_stores.moved(resolved), patch,
+                              "protected"),
         allowed=_merge_list(DEFAULT_ALLOWED, patch, "allowed"),
         non_readers=_merge_list(DEFAULT_NON_READERS, patch, "non_readers"),
         interpreters=_merge_list(DEFAULT_INTERPRETERS, patch, "interpreters"),

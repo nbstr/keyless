@@ -15,12 +15,28 @@
      "/h/.claude",
      "HOME"
     ],
+    "codex_home": [
+     "/h/.codex",
+     "HOME"
+    ],
     "config": [
      "/h/.config/keyless/config.json",
      "HOME"
     ],
     "config_home": [
      "/h/.config",
+     "HOME"
+    ],
+    "copilot_home": [
+     "/h/.copilot",
+     "HOME"
+    ],
+    "gemini_dir": [
+     "/h/.gemini",
+     "HOME"
+    ],
+    "grok_home": [
+     "/h/.grok",
      "HOME"
     ],
     "home": [
@@ -61,12 +77,28 @@
      "/h/.claude",
      "HOME"
     ],
+    "codex_home": [
+     "/h/.codex",
+     "HOME"
+    ],
     "config": [
      "/h/.config/keyless/config.json",
      "HOME"
     ],
     "config_home": [
      "/h/.config",
+     "HOME"
+    ],
+    "copilot_home": [
+     "/h/.copilot",
+     "HOME"
+    ],
+    "gemini_dir": [
+     "/h/.gemini",
+     "HOME"
+    ],
+    "grok_home": [
+     "/h/.grok",
      "HOME"
     ],
     "home": [
@@ -107,12 +139,28 @@
      "/.claude",
      "HOME"
     ],
+    "codex_home": [
+     "/.codex",
+     "HOME"
+    ],
     "config": [
      "/.config/keyless/config.json",
      "HOME"
     ],
     "config_home": [
      "/.config",
+     "HOME"
+    ],
+    "copilot_home": [
+     "/.copilot",
+     "HOME"
+    ],
+    "gemini_dir": [
+     "/.gemini",
+     "HOME"
+    ],
+    "grok_home": [
+     "/.grok",
      "HOME"
     ],
     "home": [
@@ -153,12 +201,28 @@
      "/pw/u/.claude",
      "passwd"
     ],
+    "codex_home": [
+     "/pw/u/.codex",
+     "passwd"
+    ],
     "config": [
      "/pw/u/.config/keyless/config.json",
      "passwd"
     ],
     "config_home": [
      "/pw/u/.config",
+     "passwd"
+    ],
+    "copilot_home": [
+     "/pw/u/.copilot",
+     "passwd"
+    ],
+    "gemini_dir": [
+     "/pw/u/.gemini",
+     "passwd"
+    ],
+    "grok_home": [
+     "/pw/u/.grok",
      "passwd"
     ],
     "home": [
@@ -197,12 +261,28 @@
      "./.claude",
      "cwd"
     ],
+    "codex_home": [
+     "./.codex",
+     "cwd"
+    ],
     "config": [
      "./.config/keyless/config.json",
      "cwd"
     ],
     "config_home": [
      "./.config",
+     "cwd"
+    ],
+    "copilot_home": [
+     "./.copilot",
+     "cwd"
+    ],
+    "gemini_dir": [
+     "./.gemini",
+     "cwd"
+    ],
+    "grok_home": [
+     "./.grok",
      "cwd"
     ],
     "home": [
@@ -244,6 +324,10 @@
      "/h/.claude",
      "HOME"
     ],
+    "codex_home": [
+     "/h/.codex",
+     "HOME"
+    ],
     "config": [
      "/xdg/c/keyless/config.json",
      "XDG_CONFIG_HOME"
@@ -251,6 +335,18 @@
     "config_home": [
      "/xdg/c",
      "XDG_CONFIG_HOME"
+    ],
+    "copilot_home": [
+     "/h/.copilot",
+     "HOME"
+    ],
+    "gemini_dir": [
+     "/h/.gemini",
+     "HOME"
+    ],
+    "grok_home": [
+     "/h/.grok",
+     "HOME"
     ],
     "home": [
      "/h",
@@ -291,12 +387,28 @@
      "/h/.claude",
      "HOME"
     ],
+    "codex_home": [
+     "/h/.codex",
+     "HOME"
+    ],
     "config": [
      "/h/.config/keyless/config.json",
      "HOME"
     ],
     "config_home": [
      "/h/.config",
+     "HOME"
+    ],
+    "copilot_home": [
+     "/h/.copilot",
+     "HOME"
+    ],
+    "gemini_dir": [
+     "/h/.gemini",
+     "HOME"
+    ],
+    "grok_home": [
+     "/h/.grok",
      "HOME"
     ],
     "home": [
@@ -338,12 +450,28 @@
      "/h/.claude",
      "HOME"
     ],
+    "codex_home": [
+     "/h/.codex",
+     "HOME"
+    ],
     "config": [
      "/h/.config/keyless/config.json",
      "HOME"
     ],
     "config_home": [
      "/h/.config",
+     "HOME"
+    ],
+    "copilot_home": [
+     "/h/.copilot",
+     "HOME"
+    ],
+    "gemini_dir": [
+     "/h/.gemini",
+     "HOME"
+    ],
+    "grok_home": [
+     "/h/.grok",
      "HOME"
     ],
     "home": [
@@ -385,12 +513,28 @@
      "/h/.claude",
      "HOME"
     ],
+    "codex_home": [
+     "/h/.codex",
+     "HOME"
+    ],
     "config": [
      "/h/.config/keyless/config.json",
      "HOME"
     ],
     "config_home": [
      "/h/.config",
+     "HOME"
+    ],
+    "copilot_home": [
+     "/h/.copilot",
+     "HOME"
+    ],
+    "gemini_dir": [
+     "/h/.gemini",
+     "HOME"
+    ],
+    "grok_home": [
+     "/h/.grok",
      "HOME"
     ],
     "home": [
@@ -432,12 +576,28 @@
      "/h/.claude",
      "HOME"
     ],
+    "codex_home": [
+     "/h/.codex",
+     "HOME"
+    ],
     "config": [
      "/h/.config/keyless/config.json",
      "HOME"
     ],
     "config_home": [
      "/h/.config",
+     "HOME"
+    ],
+    "copilot_home": [
+     "/h/.copilot",
+     "HOME"
+    ],
+    "gemini_dir": [
+     "/h/.gemini",
+     "HOME"
+    ],
+    "grok_home": [
+     "/h/.grok",
      "HOME"
     ],
     "home": [
@@ -486,6 +646,10 @@
      "/k/claude",
      "KEYLESS_CLAUDE_DIR"
     ],
+    "codex_home": [
+     "/h/.codex",
+     "HOME"
+    ],
     "config": [
      "/k/config.json",
      "KEYLESS_CONFIG"
@@ -493,6 +657,18 @@
     "config_home": [
      "/xdg/c",
      "XDG_CONFIG_HOME"
+    ],
+    "copilot_home": [
+     "/h/.copilot",
+     "HOME"
+    ],
+    "gemini_dir": [
+     "/h/.gemini",
+     "HOME"
+    ],
+    "grok_home": [
+     "/h/.grok",
+     "HOME"
     ],
     "home": [
      "/h",
@@ -533,12 +709,28 @@
      "/h/.claude",
      "HOME"
     ],
+    "codex_home": [
+     "/h/.codex",
+     "HOME"
+    ],
     "config": [
      "/h/.config/keyless/config.json",
      "HOME"
     ],
     "config_home": [
      "/h/.config",
+     "HOME"
+    ],
+    "copilot_home": [
+     "/h/.copilot",
+     "HOME"
+    ],
+    "gemini_dir": [
+     "/h/.gemini",
+     "HOME"
+    ],
+    "grok_home": [
+     "/h/.grok",
      "HOME"
     ],
     "home": [
@@ -583,12 +775,28 @@
      "/h/.claude",
      "HOME"
     ],
+    "codex_home": [
+     "/h/.codex",
+     "HOME"
+    ],
     "config": [
      "/h/.config/keyless/config.json",
      "HOME"
     ],
     "config_home": [
      "/h/.config",
+     "HOME"
+    ],
+    "copilot_home": [
+     "/h/.copilot",
+     "HOME"
+    ],
+    "gemini_dir": [
+     "/h/.gemini",
+     "HOME"
+    ],
+    "grok_home": [
+     "/h/.grok",
      "HOME"
     ],
     "home": [
@@ -630,12 +838,28 @@
      "/cc",
      "CLAUDE_CONFIG_DIR"
     ],
+    "codex_home": [
+     "/h/.codex",
+     "HOME"
+    ],
     "config": [
      "/h/.config/keyless/config.json",
      "HOME"
     ],
     "config_home": [
      "/h/.config",
+     "HOME"
+    ],
+    "copilot_home": [
+     "/h/.copilot",
+     "HOME"
+    ],
+    "gemini_dir": [
+     "/h/.gemini",
+     "HOME"
+    ],
+    "grok_home": [
+     "/h/.grok",
      "HOME"
     ],
     "home": [
@@ -677,12 +901,28 @@
      "/h/.claude",
      "HOME"
     ],
+    "codex_home": [
+     "/h/.codex",
+     "HOME"
+    ],
     "config": [
      "/h/.config/keyless/config.json",
      "HOME"
     ],
     "config_home": [
      "/h/.config",
+     "HOME"
+    ],
+    "copilot_home": [
+     "/h/.copilot",
+     "HOME"
+    ],
+    "gemini_dir": [
+     "/h/.gemini",
+     "HOME"
+    ],
+    "grok_home": [
+     "/h/.grok",
      "HOME"
     ],
     "home": [
@@ -725,12 +965,28 @@
      "/k/claude",
      "KEYLESS_CLAUDE_DIR"
     ],
+    "codex_home": [
+     "/h/.codex",
+     "HOME"
+    ],
     "config": [
      "/h/.config/keyless/config.json",
      "HOME"
     ],
     "config_home": [
      "/h/.config",
+     "HOME"
+    ],
+    "copilot_home": [
+     "/h/.copilot",
+     "HOME"
+    ],
+    "gemini_dir": [
+     "/h/.gemini",
+     "HOME"
+    ],
+    "grok_home": [
+     "/h/.grok",
      "HOME"
     ],
     "home": [
@@ -773,12 +1029,28 @@
      "/flag/claude",
      "--claude-dir"
     ],
+    "codex_home": [
+     "/h/.codex",
+     "HOME"
+    ],
     "config": [
      "/h/.config/keyless/config.json",
      "HOME"
     ],
     "config_home": [
      "/h/.config",
+     "HOME"
+    ],
+    "copilot_home": [
+     "/h/.copilot",
+     "HOME"
+    ],
+    "gemini_dir": [
+     "/h/.gemini",
+     "HOME"
+    ],
+    "grok_home": [
+     "/h/.grok",
      "HOME"
     ],
     "home": [
@@ -820,6 +1092,10 @@
      "/cc",
      "CLAUDE_CONFIG_DIR"
     ],
+    "codex_home": [
+     "/pw/u/.codex",
+     "passwd"
+    ],
     "config": [
      "/xdg/c/keyless/config.json",
      "XDG_CONFIG_HOME"
@@ -827,6 +1103,18 @@
     "config_home": [
      "/xdg/c",
      "XDG_CONFIG_HOME"
+    ],
+    "copilot_home": [
+     "/pw/u/.copilot",
+     "passwd"
+    ],
+    "gemini_dir": [
+     "/pw/u/.gemini",
+     "passwd"
+    ],
+    "grok_home": [
+     "/pw/u/.grok",
+     "passwd"
     ],
     "home": [
      "/pw/u",
@@ -851,6 +1139,265 @@
    },
    "name": "with no HOME the defaults hang off the password database, and the variables still win",
    "passwd": "/pw/u"
+  },
+  {
+   "claude_dir_flag": null,
+   "env": {
+    "CODEX_HOME": "/cx",
+    "COPILOT_HOME": "/cp",
+    "GEMINI_CLI_HOME": "/gm",
+    "GROK_HOME": "/gk",
+    "HOME": "/h"
+   },
+   "expect": {
+    "audit": [
+     "/h/.local/state/keyless/audit.jsonl",
+     "HOME"
+    ],
+    "claude_dir": [
+     "/h/.claude",
+     "HOME"
+    ],
+    "codex_home": [
+     "/cx",
+     "CODEX_HOME"
+    ],
+    "config": [
+     "/h/.config/keyless/config.json",
+     "HOME"
+    ],
+    "config_home": [
+     "/h/.config",
+     "HOME"
+    ],
+    "copilot_home": [
+     "/cp",
+     "COPILOT_HOME"
+    ],
+    "gemini_dir": [
+     "/gm/.gemini",
+     "GEMINI_CLI_HOME"
+    ],
+    "grok_home": [
+     "/gk",
+     "GROK_HOME"
+    ],
+    "home": [
+     "/h",
+     "HOME"
+    ],
+    "hooks_config": [
+     "/h/.config/keyless/hooks.json",
+     "HOME"
+    ],
+    "hooks_state": [
+     "/h/.local/state/keyless",
+     "HOME"
+    ],
+    "receipt": [
+     "/h/.local/state/keyless/setup-receipt.json",
+     "HOME"
+    ],
+    "state_home": [
+     "/h/.local/state",
+     "HOME"
+    ]
+   },
+   "name": "each agent's own variable moves its home (#208)",
+   "passwd": null
+  },
+  {
+   "claude_dir_flag": null,
+   "env": {
+    "CODEX_HOME": "",
+    "COPILOT_HOME": "",
+    "GEMINI_CLI_HOME": "",
+    "GROK_HOME": "",
+    "HOME": "/h"
+   },
+   "expect": {
+    "audit": [
+     "/h/.local/state/keyless/audit.jsonl",
+     "HOME"
+    ],
+    "claude_dir": [
+     "/h/.claude",
+     "HOME"
+    ],
+    "codex_home": [
+     "/h/.codex",
+     "HOME"
+    ],
+    "config": [
+     "/h/.config/keyless/config.json",
+     "HOME"
+    ],
+    "config_home": [
+     "/h/.config",
+     "HOME"
+    ],
+    "copilot_home": [
+     "/h/.copilot",
+     "HOME"
+    ],
+    "gemini_dir": [
+     "/h/.gemini",
+     "HOME"
+    ],
+    "grok_home": [
+     "/h/.grok",
+     "HOME"
+    ],
+    "home": [
+     "/h",
+     "HOME"
+    ],
+    "hooks_config": [
+     "/h/.config/keyless/hooks.json",
+     "HOME"
+    ],
+    "hooks_state": [
+     "/h/.local/state/keyless",
+     "HOME"
+    ],
+    "receipt": [
+     "/h/.local/state/keyless/setup-receipt.json",
+     "HOME"
+    ],
+    "state_home": [
+     "/h/.local/state",
+     "HOME"
+    ]
+   },
+   "name": "an empty agent variable is unset",
+   "passwd": null
+  },
+  {
+   "claude_dir_flag": null,
+   "env": {
+    "CODEX_HOME": "rel/codex",
+    "GEMINI_CLI_HOME": "rel",
+    "HOME": "/h"
+   },
+   "expect": {
+    "audit": [
+     "/h/.local/state/keyless/audit.jsonl",
+     "HOME"
+    ],
+    "claude_dir": [
+     "/h/.claude",
+     "HOME"
+    ],
+    "codex_home": [
+     "rel/codex",
+     "CODEX_HOME"
+    ],
+    "config": [
+     "/h/.config/keyless/config.json",
+     "HOME"
+    ],
+    "config_home": [
+     "/h/.config",
+     "HOME"
+    ],
+    "copilot_home": [
+     "/h/.copilot",
+     "HOME"
+    ],
+    "gemini_dir": [
+     "rel/.gemini",
+     "GEMINI_CLI_HOME"
+    ],
+    "grok_home": [
+     "/h/.grok",
+     "HOME"
+    ],
+    "home": [
+     "/h",
+     "HOME"
+    ],
+    "hooks_config": [
+     "/h/.config/keyless/hooks.json",
+     "HOME"
+    ],
+    "hooks_state": [
+     "/h/.local/state/keyless",
+     "HOME"
+    ],
+    "receipt": [
+     "/h/.local/state/keyless/setup-receipt.json",
+     "HOME"
+    ],
+    "state_home": [
+     "/h/.local/state",
+     "HOME"
+    ]
+   },
+   "name": "a relative agent variable is taken as written",
+   "passwd": null
+  },
+  {
+   "claude_dir_flag": null,
+   "env": {
+    "GROK_HOME": "/gk",
+    "HOME": "/h"
+   },
+   "expect": {
+    "audit": [
+     "/h/.local/state/keyless/audit.jsonl",
+     "HOME"
+    ],
+    "claude_dir": [
+     "/h/.claude",
+     "HOME"
+    ],
+    "codex_home": [
+     "/h/.codex",
+     "HOME"
+    ],
+    "config": [
+     "/h/.config/keyless/config.json",
+     "HOME"
+    ],
+    "config_home": [
+     "/h/.config",
+     "HOME"
+    ],
+    "copilot_home": [
+     "/h/.copilot",
+     "HOME"
+    ],
+    "gemini_dir": [
+     "/h/.gemini",
+     "HOME"
+    ],
+    "grok_home": [
+     "/gk",
+     "GROK_HOME"
+    ],
+    "home": [
+     "/h",
+     "HOME"
+    ],
+    "hooks_config": [
+     "/h/.config/keyless/hooks.json",
+     "HOME"
+    ],
+    "hooks_state": [
+     "/h/.local/state/keyless",
+     "HOME"
+    ],
+    "receipt": [
+     "/h/.local/state/keyless/setup-receipt.json",
+     "HOME"
+    ],
+    "state_home": [
+     "/h/.local/state",
+     "HOME"
+    ]
+   },
+   "name": "an agent variable moves only its own agent's home",
+   "passwd": null
   }
  ]
 }
