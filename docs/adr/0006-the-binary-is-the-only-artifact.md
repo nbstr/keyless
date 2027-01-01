@@ -175,6 +175,29 @@ The order is the shared infrastructure first (the payload, adapter, registry, co
 
 The switchover is staged. In **shadow mode**, set with `"engine": "shadow"` in `hooks.json`, which `KL-SWITCH` already protects, the pointer runs the Rust engine and the Python engine on the same payload, emits the Python engine's answer byte for byte, and appends a row for every disagreement to `hook-shadow.jsonl`: the check, both verdicts, a digest of each message and the payload's shape, never its values. **The flip** makes the Rust engine the only one, once every corpus passes with zero pending cases and the shadow log holds no unlisted disagreement over at least seven days and 20,000 `PreToolUse` calls. The release after the flip deletes the Python engine and leaves the stub above.
 
+### Choosing the engine until the flip
+
+The person's `hooks.json` names the engine with its `engine` key, and `src/hook/engines/` reads it on every call:
+
+| `engine` | What answers |
+| --- | --- |
+| `"python"` | The Python engine, as a child of `keyless hook` |
+| `"shadow"` | The Python engine, with the Rust engine beside it |
+| `"rust"` | The Rust engine, in process |
+| absent, or any other value | `"python"`, until the flip makes it `"rust"` |
+
+- **Only the person's file names the engine.** A project's `.keyless-hooks.json` is in every checkout of its repository, and it cannot choose the engine any more than it can set `enabled` or `observe`.
+- **A missing engine is the Rust engine; a failing one is no opinion.** When the mode needs the Python engine and none is found, or `python3` cannot be started, the Rust engine decides, so a binary on a machine with no pack still guards. Once the Python engine has started, its answer is Python's own fail-open exactly: stdout counts only when it exits 0, and an engine that exits non-zero, dies on a signal or fails to import gives no opinion and the call goes through, with one stderr line saying so. That is not an occasion for the Rust engine to decide instead. In python mode a crash leaves the call unguarded, as this ADR already accepts. A Rust fallback there would make the answer depend on how the Python engine broke, and the soak would then be measuring a mix of the two engines.
+- **The Python engine is `hooks/keyless_engine.py` and nothing else**, under `KEYLESS_PACK_DIR`, then under the `pack_dir` the setup receipt records, each only when absolute. Never `keyless_hook.py`, which is the stub that executes `keyless hook`, so finding it would loop stub, binary, stub until the agent's timeout. Never the working directory and never a guessed checkout, because the call's directory is the session's project.
+- **It runs as its registration ran it:** `python3 <engine> --registered-timeout <s>`, `python3` from `PATH`, the payload on stdin, the same environment and working directory, and its stderr passed through. The `--registered-timeout` value is the call's own limit. The deadline is this process's: at four fifths of the limit from the first statement of `keyless hook`, the child is killed through its own handle and `keyless hook` writes the `KL-DEADLINE` refusal and row. The child's own deadline is measured from its own start, which is later, so it would answer too late.
+- **Shadow mode keeps Python's answer Python's.** The Python child starts first. The Rust engine then runs on a thread of the same process inside `panics::isolate`, so a Rust panic, even outside a check, is recorded as a Rust failure and cannot abort the process that is about to give Python's answer. The Rust engine's decision rows go to a capture rather than `hook-decisions.jsonl`, which holds the Python engine's rows alone. Its names-only views are collected rather than written, so the file the agent is pointed at is the one the Python engine wrote. Python's answer is written the moment it is known. The Rust engine gets until the same deadline, and one still running then is counted as answering with the deadline's refusal, which it would have given alone. The process exits only after the comparison is recorded.
+- **What is compared** is the harness's set: the exit class (`ok`, `failed`, `deadline`), stdout parsed as JSON with every string byte-equal, and the bytes of each view the Rust engine would have written against the file the Python engine left at that path.
+- **What is recorded.** Both go in the hook state directory, beside `hook-decisions.jsonl`:
+  - `hook-shadow.jsonl` gets one row per disagreement, holding: the event; the tool, session and working directory, cut as the decision log cuts them; the facets that differ; the payload's SHA-256 prefix, byte length and shape (each tool-input key with its JSON type and length); and for each engine its exit class, decision, a digest of its answer, the check ids its answer names and its elapsed time. No value from the payload or from either answer is recorded. A row is at most `PIPE_BUF`, and its shape is dropped first. Before an append would take the log past 4 MiB, it is renamed to `hook-shadow.jsonl.1`, replacing the previous one.
+  - `hook-shadow-counts.json` counts every shadow call and every disagreement, per event, from its first call. Rotation never touches it, so the 20,000 `PreToolUse` calls and the seven days are read from it.
+  - Both are changed under `hook-shadow.lock`, waited on for at most 500 ms.
+- **`doctor` reads it all through one function,** `keyless::hook::engines::status::status(&Env) -> EngineStatus`. It returns the configured value, the mode it selects, the plan a call would run, where the Python engine was found or every path tried, and the shadow counters.
+
 ## Considered Options
 
 | Option | Interpreter needed | Per-call cost | Copies outside the binary | Exact uninstall |
