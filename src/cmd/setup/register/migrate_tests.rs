@@ -14,7 +14,13 @@ use super::tests::{BIN, DEFAULTS, GUIDE, POST, PRE, events, h, handlers, no_forw
 
 /// The shapes a Python registration has been written in, each with the
 /// timeout and flag the pointer that replaces it must carry.
-const PYTHON_SHAPES: [(&str, Option<u64>, &str); 6] = [
+const PYTHON_SHAPES: [(&str, Option<u64>, &str); 7] = [
+    // A warm launcher chosen at run time, the default timeout, no flag.
+    (
+        "w=\"${CLAUDE_CONFIG_DIR:-$HOME/.claude}/tools/warmhook/bin/warmhook\"; [ -x \"$w\" ] || w=python3; exec \"$w\" \"${HOME}/projects/keyless/hooks/keyless_hook.py\"",
+        Some(10),
+        "60",
+    ),
     // `hooks/install.py` before the limit moved.
     ("python3 /src/keyless/hooks/keyless_hook.py", Some(10), "60"),
     // `hooks/install.py` after it.

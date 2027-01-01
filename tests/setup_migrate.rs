@@ -142,6 +142,10 @@ fn every_python_entry_shape_migrates_to_the_pointer_and_uninstall_takes_it_back(
             "shell-program",
             "w=/x; [ -x \"$w\" ] || w=python3; exec \"$w\" /k/hooks/keyless_hook.py",
         ),
+        (
+            "warm-launcher",
+            "w=\"${CLAUDE_CONFIG_DIR:-$HOME/.claude}/tools/warmhook/bin/warmhook\"; [ -x \"$w\" ] || w=python3; exec \"$w\" \"${HOME}/projects/keyless/hooks/keyless_hook.py\"",
+        ),
     ];
     for (tag, command) in shapes {
         let machine = Machine::with_settings(&format!("migrate-{tag}"), &python_install(command));
