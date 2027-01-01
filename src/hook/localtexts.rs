@@ -34,8 +34,8 @@ use super::scripts::{SHELLS, ShellOperand, shell_operand};
 use super::shell::lookarounds::heredoc_opens;
 use super::shell::text::{py_strip, sub};
 use super::shell::{
-    Heredoc, LOCAL_SHELLS, executed_view, head_of, heredocs, local_shell_payloads, statement_spans,
-    strip_heredocs, substitution_spans,
+    Heredoc, executed_view, head_of, heredocs, local_shell_payloads, may_hand_a_string,
+    statement_spans, strip_heredocs, substitution_spans,
 };
 
 /// How many levels of nesting are followed.
@@ -112,7 +112,7 @@ fn inside(item: &Text, host: &Host) -> Result<Vec<Text>, Raised> {
         }
         walk = Some(w);
     }
-    if LOCAL_SHELLS.iter().any(|shell| text.contains(shell)) {
+    if may_hand_a_string(text) {
         // A here-document's body is text, not statements of this command.
         let code = strip_heredocs(text);
         let w = match walk {

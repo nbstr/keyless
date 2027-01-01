@@ -39,7 +39,8 @@ from .executed import executed_view
 from .localtexts import FED, SHELL_CODE, SUBSTITUTION, Text, feeds_a_shell
 from .shellglob import LOCAL_SHELLS, local_shell_payloads
 from .shellview import (HEREDOC_OPEN, delegated_heads, head_of, heredocs,
-                        strip_heredocs, stripped, substitution_spans, tokens, words)
+                        strip_heredocs, stripped, substitution_spans, tokens, words,
+                        wrapper_command_strings)
 
 __all__ = ["PASSES", "printed_texts", "prints_operands"]
 
@@ -101,9 +102,12 @@ def printed_texts(text, cwds, depth=0):
         if heads & _ECHOES:
             for start, end in bodies[bisect_left(bodies, (a, 0)):bisect_left(bodies, (b, 0))]:
                 out.extend(printed_texts(text[start:end], walk.at(a), depth + 1))
-        if heads & LOCAL_SHELLS:
+        if heads & LOCAL_SHELLS or wrapper_command_strings(base[a:b]):
+            # `script -qc '…'`, `su -c '…'`: a wrapper's string prints as a
+            # shell's payload does.
             for payload in local_shell_payloads(base[a:b], depth=1):
                 out.extend(_as(SHELL_CODE, printed_texts(payload, walk.at(a), depth + 1)))
+        if heads & LOCAL_SHELLS:
             docs = heredocs(text) if docs is None else docs
             for doc in docs:
                 if doc.spans and text.rfind("\n", 0, doc.spans[0][0] - 1) < a \

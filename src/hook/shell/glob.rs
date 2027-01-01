@@ -17,12 +17,13 @@
 //!       such a call, or a program on this list is found to be missing.
 
 use super::dollar_quotes::quoted_text;
-use super::head::{head_of, rest_after_head};
+use super::head::{head_of, rest_after_head, wrapper_command_strings};
 use super::payloads::code_words;
 use super::quoting::{tokens, unquote, words};
 use super::shellword::shell_value;
 use super::statement::statements;
 use super::text::{Chars, py_strip, sub};
+use super::wrappers::GRAMMAR;
 
 /// Programs that interpret glob metacharacters in their own arguments and can
 /// emit the content of what matched.
@@ -39,6 +40,27 @@ pub const SELF_GLOBBING: &[&str] = &[
 pub const LOCAL_SHELLS: &[&str] = &[
     "bash", "sh", "zsh", "dash", "ksh", "mksh", "fish", "csh", "tcsh", "eval",
 ];
+
+/// `STRING_WRAPPERS`: does the wrapper `name` hand a local shell a command
+/// STRING — `su -c`, `script -c`, `flock -c`, `env -S`, and `watch` and
+/// `parallel`, which join their words? The string is shell code run
+/// here, exactly as a `bash -c` payload is.
+#[must_use]
+pub fn is_string_wrapper(name: &str) -> bool {
+    GRAMMAR.iter().any(|g| {
+        g.wrapper == name
+            && (g.args_are_string || !g.short.strings.is_empty() || !g.long.strings.is_empty())
+    })
+}
+
+/// `may_hand_a_string`: a cheap test that only ever skips.
+#[must_use]
+pub fn may_hand_a_string(text: &str) -> bool {
+    LOCAL_SHELLS.iter().any(|shell| text.contains(shell))
+        || GRAMMAR
+            .iter()
+            .any(|g| is_string_wrapper(g.wrapper) && text.contains(g.wrapper))
+}
 
 /// Heads that run their argument somewhere this cwd does not describe. A glob
 /// in their argument is expanded by this shell, and what it produces is a NAME
@@ -151,6 +173,9 @@ fn value_or_raw(word: &str) -> String {
 /// The code a LOCAL shell is handed, as command text to scan on its own,
 /// nested shells followed to `depth` levels.
 ///
+/// A wrapper's command string (`script -c '<code>'`, `watch '<code>'`)
+/// contributes `<code>`, as [`super::payloads::interpreter_payloads`] reads it.
+///
 /// `bash -c '<code>'` contributes `<code>`: every word that is one quoted
 /// string, `$'…'` decoded. `eval <words>` contributes its words with one level
 /// of quoting removed, which is what `eval` does before it runs them: `eval
@@ -164,6 +189,13 @@ pub fn local_shell_payloads(cmd: &str, depth: usize) -> Vec<String> {
         return out;
     }
     for stmt in statements(cmd) {
+        for scripted in wrapper_command_strings(stmt) {
+            if !py_strip(&scripted).is_empty() {
+                let nested = local_shell_payloads(&scripted, depth - 1);
+                out.push(scripted);
+                out.extend(nested);
+            }
+        }
         let head = head_of(stmt);
         if !runs_local_shell_code(&head, &tokens(stmt)) {
             continue;

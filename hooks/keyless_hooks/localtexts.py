@@ -12,7 +12,7 @@ Three extractors, applied to each other's output:
     $( … ) and back-quoted spans    read on `executed.executed_view`, so the same
                                     characters in single quotes, in a quoted
                                     here-document or behind a backslash are prose
-    bash -c '…', eval …             `shellglob.local_shell_payloads`
+    bash -c '…', eval …, script -c  `shellglob.local_shell_payloads`
     bash <<EOF                      a here-document body fed to a local shell
 
 Each text keeps its here-document bodies; a caller reading operands blanks them.
@@ -30,7 +30,7 @@ import collections
 from .cwdwalk import Walk
 from .executed import executed_view
 from .scripts import SHELLS, _shell_operand
-from .shellglob import LOCAL_SHELLS, local_shell_payloads
+from .shellglob import local_shell_payloads, may_hand_a_string
 from .shellview import (HEREDOC_OPEN, head_of, heredocs, statement_spans,
                         strip_heredocs, substitution_spans)
 
@@ -74,7 +74,7 @@ def _inside(item):
         walk = Walk(text, item.cwds)
         for a, b, _backquoted in substitution_spans(executed_view(text)):
             out.append(Text(SUBSTITUTION, text[a:b], walk.at(a)))
-    if any(shell in text for shell in LOCAL_SHELLS):
+    if may_hand_a_string(text):
         # A here-document's body is text, not statements of this command.
         code = strip_heredocs(text)
         walk = walk or Walk(text, item.cwds)

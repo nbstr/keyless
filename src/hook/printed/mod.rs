@@ -45,7 +45,7 @@ use super::pyos::{Host, Raised};
 use super::shell::text::{py_space, py_strip, sub};
 use super::shell::{
     Heredoc, LOCAL_SHELLS, delegated_heads, head_of, heredocs, local_shell_payloads, stripped,
-    tokens,
+    tokens, wrapper_command_strings,
 };
 use blocks::{blocks, called};
 use redirects::{drops_values, quiet, redirected};
@@ -113,11 +113,16 @@ fn printed_at(text: &str, cwds: &Dirs, depth: usize, host: &Host) -> Result<Vec<
                 )?);
             }
         }
-        if heads.iter().any(|h| LOCAL_SHELLS.contains(&h.as_str())) {
+        let shell = heads.iter().any(|h| LOCAL_SHELLS.contains(&h.as_str()));
+        if shell || !wrapper_command_strings(sub(&base, a, b)).is_empty() {
+            // `script -qc '…'`, `su -c '…'`: a wrapper's string prints as a
+            // shell's payload does.
             for payload in local_shell_payloads(sub(&base, a, b), 1) {
                 let texts = printed_at(&payload, walk.at(a), depth + 1, host)?;
                 out.extend(relabel(Kind::ShellCode, texts));
             }
+        }
+        if shell {
             let docs = docs.get_or_insert_with(|| heredocs(text));
             for doc in docs.iter() {
                 let Some(&(first, _)) = doc.spans.first() else {
