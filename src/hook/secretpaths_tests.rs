@@ -217,7 +217,7 @@ fn a_judge_keeps_nothing_for_the_next_call() {
 #[test]
 fn a_full_expansion_cache_starts_again_and_still_answers() {
     let h = host();
-    for i in 0..super::HOMED_KEPT + 5 {
+    for i in 0..super::glob::HOMED_KEPT + 5 {
         let protected = vec![json!(format!("~/.config/kl-p{i}"))];
         let hit = |cand: &str| {
             is_protected(cand, "/p", &protected, &[], true, &h)
@@ -227,8 +227,8 @@ fn a_full_expansion_cache_starts_again_and_still_answers() {
         assert!(hit(&format!("/h/.config/kl-p{i}")));
         assert!(!hit("/h/.config/kl-q"));
     }
-    let kept = super::HOMED.with(|cell| cell.borrow().len());
-    assert!(kept <= super::HOMED_KEPT, "{kept} expansions kept");
+    let kept = super::glob::kept_expansions();
+    assert!(kept <= super::glob::HOMED_KEPT, "{kept} expansions kept");
 }
 
 /// The directory is part of the question: one candidate asked from two

@@ -135,3 +135,14 @@ fn a_store_basename_elsewhere_is_not_protected() {
         assert!(protected_under(&env, path), "{path}");
     }
 }
+
+#[test]
+fn a_moved_home_named_like_a_glob_protects_itself_and_no_other() {
+    let on = [
+        ("HOME", "/h"),
+        ("KEYLESS_HOOKS_CONFIG", "/nonexistent/hooks.json"),
+        ("CODEX_HOME", "/a/c[x]*"),
+    ];
+    assert!(protected_under(&on, "/a/c[x]*/auth.json"));
+    assert!(!protected_under(&on, "/a/cx1/auth.json"));
+}
