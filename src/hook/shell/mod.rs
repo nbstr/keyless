@@ -99,7 +99,8 @@ pub use arithmetic::arithmetic_end;
 pub use assignment::assignment_split;
 pub use bindings::{Binding, literal_bindings, only_reads_elsewhere, resolve};
 pub use delegation::{
-    DELEGATING_OPERANDS, delegated_head, delegated_heads, delegated_ranges, delegated_spans,
+    DELEGATING_OPERANDS, FD_HEADS, FD_OPERANDS, delegated_head, delegated_heads, delegated_ranges,
+    delegated_spans, may_delegate,
 };
 pub use executed::{
     Starts, WalkPlaces, command_texts, command_texts_in, executed_view, executed_view_with,

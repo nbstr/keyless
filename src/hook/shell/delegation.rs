@@ -14,7 +14,7 @@
 //! `-exec ls {} \; -exec env \;` yields both commands, and an operand inside a
 //! command already found yields the command it runs as well.
 
-use super::head::head_readings;
+use super::head::{head_of, head_readings};
 use super::heredoc::strip_heredocs;
 use super::quoting::words;
 use super::text::{from, sub};
@@ -23,6 +23,26 @@ use super::text::{from, sub};
 /// nothing. `find`'s four are the whole set: the words after each are a command
 /// `find` runs on every match.
 pub const DELEGATING_OPERANDS: &[&str] = &["-exec", "-execdir", "-ok", "-okdir"];
+
+/// `fd`'s: `-x`/`--exec` runs the command once per match, `-X`/`--exec-batch`
+/// once with every match. Keyed on the head as well ([`FD_HEADS`]), because
+/// `-x` is an ordinary flag of nearly every other program.
+pub const FD_OPERANDS: &[&str] = &["-x", "--exec", "-X", "--exec-batch"];
+
+/// The heads whose [`FD_OPERANDS`] delegate.
+pub const FD_HEADS: &[&str] = &["fd", "fdfind"];
+
+/// `operands_for`: is `tok` an operand whose following words are a command,
+/// in a statement headed `head`?
+fn delegates(tok: &str, head: &str) -> bool {
+    DELEGATING_OPERANDS.contains(&tok) || (FD_HEADS.contains(&head) && FD_OPERANDS.contains(&tok))
+}
+
+/// `may_delegate`: a cheap test that only ever skips.
+#[must_use]
+pub fn may_delegate(text: &str) -> bool {
+    text.contains("-exec") || text.contains("-ok") || text.contains("-x") || text.contains("-X")
+}
 
 /// A `;` by every quoting the shell hands `find` as the one character.
 const SEMICOLONS: &[&str] = &["\\;", "';'", "\";\"", ";"];
@@ -34,10 +54,10 @@ const SEMICOLONS: &[&str] = &["\\;", "';'", "\";\"", ";"];
 /// nothing on; a word in front of the head that is one (a wrapper's option
 /// value) can only add a statement, which is the direction a reading may err
 /// in.
-pub fn delegated_ranges(toks: &[&str]) -> Vec<(usize, usize)> {
+pub fn delegated_ranges(toks: &[&str], head: &str) -> Vec<(usize, usize)> {
     let mut out = Vec::new();
     for k in 1..toks.len().saturating_sub(1) {
-        if !toks.get(k).is_some_and(|t| DELEGATING_OPERANDS.contains(t)) {
+        if !toks.get(k).is_some_and(|t| delegates(t, head)) {
             continue;
         }
         let stop = (k + 1..toks.len())
@@ -66,16 +86,16 @@ pub fn delegated_spans(cmd: &str, start: usize, end: usize) -> Vec<(usize, usize
     let stmt = sub(cmd, start, end);
     // The prefilter is on the raw statement, a superset of its stripped view:
     // nearly no statement names an operand, and those pay no heredoc pass.
-    if !stmt.contains("-exec") && !stmt.contains("-ok") {
+    if !may_delegate(stmt) {
         return Vec::new();
     }
     let text = strip_heredocs(stmt);
-    if !text.contains("-exec") && !text.contains("-ok") {
+    if !may_delegate(&text) {
         return Vec::new();
     }
     let spans = words(&text);
     let toks: Vec<&str> = spans.iter().map(|&(a, b)| sub(&text, a, b)).collect();
-    delegated_ranges(&toks)
+    delegated_ranges(&toks, &head_of(&text))
         .into_iter()
         .filter_map(|(a, b)| {
             let (first, _) = *spans.get(a)?;
@@ -95,11 +115,12 @@ pub fn delegated_spans(cmd: &str, start: usize, end: usize) -> Vec<(usize, usize
 /// answer `cat`, and an ambiguous wrapper option yields every candidate.
 pub fn delegated_heads(stmt: &str) -> Vec<String> {
     let mut out: Vec<String> = Vec::new();
-    if !stmt.contains("-exec") && !stmt.contains("-ok") {
+    if !may_delegate(stmt) {
         return out;
     }
+    let head = head_of(stmt);
     for (start, end) in words(stmt) {
-        if !DELEGATING_OPERANDS.contains(&sub(stmt, start, end)) {
+        if !delegates(sub(stmt, start, end), &head) {
             continue;
         }
         for reading in head_readings(from(stmt, end)) {
