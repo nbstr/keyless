@@ -46,6 +46,7 @@ use self::entries::entries;
 use self::judge::{Verdict, checkout_of, is_this_checkout, judge};
 use self::limit::{Limit, limit};
 
+pub(super) mod engines;
 mod entries;
 mod judge;
 mod limit;
@@ -76,6 +77,9 @@ pub struct HookEnv {
     /// Whether to run the pointers on a synthetic input. A probe spawns what
     /// the settings file names, so a report built in a test leaves it off.
     pub probe: bool,
+    /// Which engine decides a call, and the shadow counters. `None` skips the
+    /// engine rows.
+    pub engines: Option<crate::hook::engines::status::EngineStatus>,
 }
 
 impl HookEnv {
@@ -99,6 +103,9 @@ impl HookEnv {
             home: std::env::var_os("HOME").map(PathBuf::from),
             checkout: checkout.is_dir().then(|| checkout.to_path_buf()),
             probe: true,
+            engines: Some(crate::hook::engines::status::status(
+                &crate::hook::env::Env::from_process(),
+            )),
         }
     }
 }

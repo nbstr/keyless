@@ -22,6 +22,9 @@ pub(in crate::cmd::doctor) fn report_pointers(
 ) -> io::Result<i32> {
     let receipt = Receipt::load(&setup.receipt).ok().flatten();
     let mut problems = 0;
+    if let Some(status) = &env.engines {
+        problems += super::engines::report_engines(status, style, out)?;
+    }
     if let Some(bin) = &env.binary {
         let found = Found {
             dir: setup.claude_dir.clone(),
