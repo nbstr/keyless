@@ -108,8 +108,8 @@ pub use executed::{
 };
 pub use expansion::{EXPAND_LIMIT, MAX_GROWTH, expand_local_assignments, expansion};
 pub use glob::{
-    LOCAL_SHELLS, REMOTE_FS, SELF_GLOBBING, keeps_glob, local_shell_payloads,
-    runs_local_shell_code, shell_globs,
+    LOCAL_SHELLS, REMOTE_FS, SELF_GLOBBING, is_string_wrapper, keeps_glob, local_shell_payloads,
+    may_hand_a_string, runs_local_shell_code, shell_globs,
 };
 pub use head::{
     CommandString, Head, HeadWalk, Reading, Walk, Word, head_of, head_or_wrapper, head_readings,

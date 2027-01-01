@@ -24,14 +24,16 @@ debt: `SELF_GLOBBING` is a fixed list. A program missing from it that globs its
       a call, or a program on this list is found to be missing.
 """
 
-__all__ = ["SELF_GLOBBING", "LOCAL_SHELLS", "REMOTE_FS", "shell_globs",
-           "keeps_glob", "runs_local_shell_code", "local_shell_payloads"]
+__all__ = ["SELF_GLOBBING", "LOCAL_SHELLS", "STRING_WRAPPERS", "REMOTE_FS", "shell_globs",
+           "keeps_glob", "runs_local_shell_code", "local_shell_payloads",
+           "may_hand_a_string"]
 
 import re
 
 from .dollar_quotes import quoted_text, shell_value
 from .shellview import (code_words, head_of, rest_after_head, statements, tokens,
-                        unquote, words)
+                        unquote, words, wrapper_command_strings)
+from .wrappers import GRAMMAR, STRING
 
 # Programs that interpret glob metacharacters in their own arguments — a path
 # filter, a pathspec, an include rule — and can emit the content of what matched.
@@ -51,6 +53,19 @@ SELF_GLOBBING = frozenset([
 # filesystem this cwd says nothing about, so they are not here.
 LOCAL_SHELLS = frozenset(["bash", "sh", "zsh", "dash", "ksh", "mksh", "fish",
                           "csh", "tcsh", "eval"])
+
+# Wrappers that hand a local shell a command STRING: `su -c`, `script -c`,
+# `flock -c`, `env -S`, and `watch` and `parallel`, which join their words and
+# run them through `sh -c`. The string is shell code run here, exactly as a
+# `bash -c` payload is, so it is one of `local_shell_payloads`' texts.
+STRING_WRAPPERS = frozenset(
+    name for name, g in GRAMMAR.items()
+    if g.args_are_string or STRING in g.short.values() or STRING in g.long.values())
+
+
+def may_hand_a_string(text):
+    """A cheap test that only ever skips: can `text` hand a shell a string?"""
+    return any(name in text for name in LOCAL_SHELLS | STRING_WRAPPERS)
 
 
 # Heads that run their argument somewhere this cwd does not describe. A glob in
@@ -132,6 +147,8 @@ def keeps_glob(word, heads):
 def local_shell_payloads(cmd, depth=2):
     """The code a LOCAL shell is handed, as command text to be scanned on its own.
 
+    A wrapper's command string (`STRING_WRAPPERS`: `script -c '<code>'`, `watch
+    '<code>'`) contributes `<code>`, as `interpreter_payloads` reads it.
     `bash -c '<code>'` contributes `<code>` — every wholly quoted word, which is
     how the payload is spelled. `eval <words>` contributes its words with one
     level of quoting removed, which is what `eval` itself does before it runs
@@ -141,6 +158,10 @@ def local_shell_payloads(cmd, depth=2):
     if not cmd or depth <= 0:
         return out
     for stmt in statements(cmd):
+        for scripted in wrapper_command_strings(stmt):
+            if scripted.strip():
+                out.append(scripted)
+                out.extend(local_shell_payloads(scripted, depth - 1))
         head = head_of(stmt)
         if not runs_local_shell_code(head, tokens(stmt)):
             continue

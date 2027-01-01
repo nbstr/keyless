@@ -4170,5 +4170,26 @@
   "file": "keyless_hooks/checks/env_dump.py",
   "find": "        texts.extend(local_shell_payloads(cmd))\n",
   "replace": "        pass\n"
+ },
+ {
+  "id": "H234-wrapper-strings-unread",
+  "why": "A wrapper's command string is no local shell payload again, so `script -qc 'cat <credential file>' /dev/null` reaches no KL-FILE: `KL-FILE: script -c` must red.",
+  "file": "keyless_hooks/shellglob.py",
+  "find": "        for scripted in wrapper_command_strings(stmt):\n",
+  "replace": "        for scripted in []:\n"
+ },
+ {
+  "id": "H234-the-prefilter-skips-wrappers",
+  "why": "The cheap test skips a call whose only string is a wrapper's: `KL-FILE: su -c` must red.",
+  "file": "keyless_hooks/shellglob.py",
+  "find": "    return any(name in text for name in LOCAL_SHELLS | STRING_WRAPPERS)\n",
+  "replace": "    return any(name in text for name in LOCAL_SHELLS)\n"
+ },
+ {
+  "id": "H234-a-wrapper-string-prints-nothing",
+  "why": "KL-ENV no longer follows what a wrapper's string prints: `KL-ENV: script -c` must red.",
+  "file": "keyless_hooks/printed.py",
+  "find": "        if heads & LOCAL_SHELLS or wrapper_command_strings(base[a:b]):\n",
+  "replace": "        if heads & LOCAL_SHELLS:\n"
  }
 ]

@@ -63,6 +63,7 @@ import test_switch_declarations  # noqa: E402
 import test_switch_guardfile_programs  # noqa: E402
 import test_switch_settings  # noqa: E402
 import test_switch_settings_programs  # noqa: E402
+import test_wrapper_strings  # noqa: E402
 
 
 # The floor each layer must clear. Deliberately well under the current counts —
@@ -131,6 +132,7 @@ MIN_CHECKS = {
     "test_switch_guardfile_programs": 400,
     "test_switch_settings": 150,
     "test_switch_settings_programs": 120,
+    "test_wrapper_strings": 45,
 }
 
 
@@ -160,6 +162,7 @@ def main():
               test_cwd_walk, test_not_a_path, test_script_reads,
               test_run_config, test_seen_evidence,
               test_delegated_commands, test_shell_string_spellings,
+              test_wrapper_strings,
               test_latency.CONTROLS]
     if not fast:
         layers.append(test_latency)
