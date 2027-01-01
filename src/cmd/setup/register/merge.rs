@@ -206,6 +206,11 @@ pub(crate) fn merge(
             .filter(|(_, handler, _)| *handler == Handler::Python)
             .map(|(site, _, _)| *site)
             .collect();
+        let through = found
+            .iter()
+            .filter(|(_, handler, _)| *handler == Handler::Foreign)
+            .find_map(|(_, _, command)| forwarder(command));
+        let guarded = !ours.is_empty() || !pythons.is_empty();
 
         if let Some((site, named, flag)) = ours.first() {
             if let Some(handler) = handler_at(groups, *site) {
@@ -233,11 +238,7 @@ pub(crate) fn merge(
             if !record.events.iter().any(|known| known == event) {
                 record.events.push(event.to_owned());
             }
-        } else if let Some(through) = found
-            .iter()
-            .filter(|(_, handler, _)| *handler == Handler::Foreign)
-            .find_map(|(_, _, command)| forwarder(command))
-        {
+        } else if let Some(through) = &through {
             notes.push(format!(
                 "{event} reaches the Python pack through {}, line {}, which is not \
                  keyless's to edit. Change that line to run `{}`",
@@ -266,6 +267,18 @@ pub(crate) fn merge(
             if !record.events.iter().any(|known| known == event) {
                 record.events.push(event.to_owned());
             }
+        }
+
+        // A script of somebody's that also runs the pack, beside the entry
+        // setup keeps: named, never edited, since the pointer already guards
+        // the event and the script would run the guards a second time.
+        if guarded && let Some(through) = &through {
+            notes.push(format!(
+                "{event} also reaches the Python pack through {}, line {}, which is not \
+                 keyless's to edit. The pointer already guards {event}, so that line can go",
+                through.file.display(),
+                through.line
+            ));
         }
 
         if !had_event && groups.is_empty() {

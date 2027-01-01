@@ -2,7 +2,7 @@
 //! binary: a shell script named `keyless` whose answers each case chooses.
 
 // debt: one file for every pointer row, all sharing the `Case` fixture.
-//       Upgrade trigger: a second fixture, or the CODE count passes 260.
+//       Upgrade trigger: a second fixture, or the CODE count passes 290.
 
 use std::os::unix::fs::PermissionsExt;
 use std::path::{Path, PathBuf};
@@ -257,4 +257,26 @@ fn another_build_of_the_same_version_is_named_and_a_copy_is_not() {
         .filter(|(_, state, detail)| *state == "stale" && detail.contains("another build"))
         .collect();
     assert_eq!(stale.len(), 3, "{rows:#?}");
+}
+
+#[test]
+fn a_forwarder_beside_a_pointer_is_still_named_red() {
+    let case = Case::new("forwarder-beside");
+    let bin = case.binary(DENY, GUIDE);
+    let script = case.dir.join("post.sh");
+    std::fs::write(&script, "#!/bin/sh\npython3 /k/hooks/keyless_hook.py\n").expect("write");
+    let b = bin.display();
+    case.settings(&format!(
+        r#"{{"hooks": {{"PostToolUse": [
+            {{"hooks": [{{"type": "command", "command": "{b} hook post-tool-use --agent claude-code --registered-timeout 60", "timeout": 60}}]}},
+            {{"hooks": [{{"type": "command", "command": "sh {}"}}]}}
+        ]}}}}"#,
+        script.display()
+    ));
+    let rows = case.rows(&bin, false, None);
+    assert!(
+        rows.iter().any(|(mark, _, detail)| *mark == Mark::Broken
+            && detail.contains(&format!("{}, line 2", script.display()))),
+        "{rows:#?}"
+    );
 }

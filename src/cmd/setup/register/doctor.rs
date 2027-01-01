@@ -114,19 +114,19 @@ pub fn rows_with(found: &Found, bin: &Path, home: Option<&Path>, probe: Probe<'_
                 }
                 _ => None,
             });
+        let keyless_here = ours.is_some()
+            || found_here
+                .iter()
+                .any(|(_, handler, _)| *handler == Handler::Python);
+        // A Python entry gets its own rows from the Python entries' report.
         if let Some((named, command, timeout)) = ours {
             out.extend(pointer_rows(
                 pointer, &named, &command, timeout, bin, probe.run,
             ));
-            continue;
         }
-        if found_here
-            .iter()
-            .any(|(_, handler, _)| *handler == Handler::Python)
-        {
-            // The Python entries' own rows say what that entry comes to.
-            continue;
-        }
+        // A script that runs the Python pack is red wherever it is, beside a
+        // pointer too: its script exits 2 the day the file goes, and while it
+        // is there it runs the guards a second time.
         if let Some(through) = found_here
             .iter()
             .filter(|(_, handler, _)| *handler == Handler::Foreign)
@@ -148,6 +148,9 @@ pub fn rows_with(found: &Found, bin: &Path, home: Option<&Path>, probe: Probe<'_
                     pointer.command(bin, pointer.seconds())
                 )),
             });
+            continue;
+        }
+        if keyless_here {
             continue;
         }
         if probe

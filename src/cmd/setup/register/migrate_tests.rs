@@ -202,3 +202,38 @@ fn unmerge_removes_a_migrated_entry_and_never_a_forwarder_or_a_foreign_handler()
         )]
     );
 }
+
+#[test]
+fn a_forwarder_beside_a_python_entry_is_named_after_the_entry_is_replaced() {
+    let text = r#"{"hooks": {"PostToolUse": [
+        {"hooks": [{"type": "command", "command": "python3 /k/keyless_hook.py", "timeout": 60}]},
+        {"hooks": [{"type": "command", "command": "bash /theirs/followup.sh"}]}
+    ]}}"#;
+    let forwarded = |command: &str| {
+        command.contains("/theirs/followup.sh").then(|| Forwarder {
+            file: PathBuf::from("/theirs/followup.sh"),
+            line: 3,
+        })
+    };
+    let merged = merge(
+        &parse(text).expect("parses"),
+        Path::new(BIN),
+        &ClaudeRecord::default(),
+        DEFAULTS,
+        &forwarded,
+    )
+    .expect("merges");
+    let post: Vec<_> = handlers(&merged.doc)
+        .into_iter()
+        .filter(|(event, _, _)| event == "PostToolUse")
+        .map(|(_, command, _)| command)
+        .collect();
+    assert_eq!(post, [POST, "bash /theirs/followup.sh"]);
+    let said = merged.notes.join("\n");
+    assert!(
+        said.contains(
+            "PostToolUse also reaches the Python pack through /theirs/followup.sh, line 3"
+        ),
+        "{said}"
+    );
+}
