@@ -69,7 +69,7 @@ one of them that also takes a plaintext copy on the way through.
 import os
 
 from .. import served as served_mod
-from ..secretpaths import is_protected, names_in, resolve
+from ..secretpaths import ALLOW_LIST_REMEDY, is_protected, names_in, resolve
 
 CHECK = "KL-DEST"
 
@@ -171,10 +171,11 @@ def _deny_text(target, pattern, names, note, verb):
         "above:\n"
         "%s\n\n"
         "If this path holds no real secret — a fixture, a template, an example — "
-        "add it to `allowed` in ~/.config/keyless/hooks.json and this refusal "
+        "add it to %s, and this refusal "
         "stops for it. The person running this session can disable the whole "
         "pack for a session with KEYLESS_HOOKS_DISABLE=1 in the settings "
         "file's `env` block. A session cannot set its own environment, which "
         "is the point. Re-issuing this write in another spelling will not "
         "produce a different answer."
-        % (CHECK, target, pattern, verb, inventory, target, remedy))
+        % (CHECK, target, pattern, verb, inventory, target, remedy,
+           ALLOW_LIST_REMEDY))

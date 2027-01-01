@@ -153,3 +153,21 @@ fn ln_reads_its_three_shapes() {
     let args = ln_args("-sfn a b");
     assert!(args.force && args.symbolic && args.no_deref);
 }
+
+#[test]
+fn both_refusals_offer_allowed_add_and_never_the_replacing_key() {
+    use super::message::{remove_message, replace_message};
+    use crate::hook::secretpaths::ALLOW_LIST_REMEDY;
+    for message in [
+        replace_message("ln", "/p/.env", ".env"),
+        remove_message("rm", "/p/.env", ".env"),
+    ] {
+        assert!(
+            message.ends_with(&format!(
+                "add it to {ALLOW_LIST_REMEDY}, and this refusal stops for it."
+            )),
+            "{message}"
+        );
+        assert!(!message.contains("to `allowed` in"), "{message}");
+    }
+}

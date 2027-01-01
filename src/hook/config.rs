@@ -25,6 +25,7 @@ use std::path::Path;
 
 use serde_json::{Map, Value};
 
+use super::agent_stores;
 use super::defaults;
 use super::env::Env;
 
@@ -162,8 +163,14 @@ pub fn load(cwd: &str, env: &Env) -> Config {
     }
 
     let base = Config::default();
+    let mut protected = base.protected;
+    protected.extend(
+        agent_stores::moved(&env.paths)
+            .into_iter()
+            .map(Value::String),
+    );
     Config {
-        protected: merge(base.protected, &patch, "protected"),
+        protected: merge(protected, &patch, "protected"),
         allowed: merge(base.allowed, &patch, "allowed"),
         non_readers: merge(base.non_readers, &patch, "non_readers"),
         interpreters: merge(base.interpreters, &patch, "interpreters"),

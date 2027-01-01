@@ -89,7 +89,24 @@ def _named_and_not_written(s, e):
                 ("captured beside another write", "v=$(%s); echo x > /nowhere/other" % read),
                 ("text put into a source file",
                  _heredoc("p = 'msg.rs'\ns = open(p).read()\n"
-                          "s = s.replace('a', \'\'\'%s\'\'\')\nopen(p, 'w').write(s)" % path))):
+                          "s = s.replace('a', \'\'\'%s\'\'\')\nopen(p, 'w').write(s)" % path)),
+                ("a triple-quoted string across lines",
+                 _heredoc("p = 'msg.rs'\ns = open(p).read()\n"
+                          "s = s.replace(\'\'\'   %s, which is not\n"
+                          "    writable.\'\'\', 'x')\nopen(p, 'w').write(s)" % path)),
+                ("the words a for loop iterates",
+                 "for n in $(jq -r '.secrets|keys[]' %s); do echo $n; done" % path),
+                ("the words a select loop offers",
+                 "select n in $(jq -r 'keys[]' %s); do echo \"$n\"; break; done" % path),
+                ("a loop over the path that only reads it",
+                 "for f in %s; do cat \"$f\"; done" % path),
+                ("a loop whose variable is only a prefix of another's",
+                 "for n in %s; do cp x $nx; done" % path),
+                ("subprocess imported and never touched",
+                 "python3 -c 'import subprocess, json; print(json.load(open(\"%s\")))'"
+                 % path),
+                ("the path in a comment beside an unused import",
+                 _heredoc("import subprocess\n# %s" % path))):
             s.check("silent, %s: %s" % (label, path), e.drive(cmd).kind, "silent")
         for label, cmd in (
                 ("a write captured", "v=$(%s)" % write_),
@@ -103,7 +120,25 @@ def _named_and_not_written(s, e):
                           "Path('x').replace(os.path.expanduser('%s'))" % path)),
                 ("a file moved onto it through its class",
                  _heredoc("import os\nfrom pathlib import Path\np = Path('x')\n"
-                          "type(p).replace(p, os.path.expanduser('%s'))" % path))):
+                          "type(p).replace(p, os.path.expanduser('%s'))" % path)),
+                ("a loop that redirects onto its variable",
+                 "for f in %s; do echo {} > $f; done" % path),
+                ("a loop that copies onto its variable",
+                 "for f in %s; do cp x \"${f}\"; done" % path),
+                ("a loop whose variable a program is handed",
+                 "for f in %s; do python3 -c 'import sys; open(sys.argv[1], \"w\")' $f; done"
+                 % path),
+                ("a write inside a loop over other words",
+                 "for n in a; do echo {} > %s; done" % path),
+                ("subprocess called",
+                 "python3 -c 'import subprocess; subprocess.run([\"cp\", \"x\", \"%s\"])'"
+                 % path),
+                ("subprocess called by an imported name",
+                 _heredoc("from subprocess import run as r\nr(['cp', 'x', '%s'])" % path)),
+                ("subprocess handed around",
+                 _heredoc("import subprocess as s\nf = s.call\nf(['true'])\n# %s" % path)),
+                ("a program that does not parse",
+                 _heredoc("%s\nprint(" % path))):
             v = e.drive(cmd)
             s.check("refused, %s: %s" % (label, path), v.kind, "deny")
             s.check_in("by KL-SWITCH, %s: %s" % (label, path), "[KL-SWITCH]", v.message)

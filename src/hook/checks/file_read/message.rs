@@ -5,7 +5,7 @@ use super::super::{listed, note_or_unknown, remedy, strings};
 use super::CHECK;
 use crate::hook::config::Config;
 use crate::hook::pyos::{Host, Raised};
-use crate::hook::secretpaths::{Protection, match_sentence};
+use crate::hook::secretpaths::{ALLOW_LIST_REMEDY, Protection, match_sentence};
 
 /// The refusal. `provenance` says HOW the match was reached and changes no
 /// verdict.
@@ -46,8 +46,8 @@ pub fn deny_text(
          {advice}\n\
          There is no verb that prints a value, so re-issuing this read in another spelling \
          will not produce one.\n\n\
-         The person running this session can exempt a path by adding it to `allowed` in \
-         ~/.config/keyless/hooks.json, or disable this pack for a session by setting \
+         The person running this session can exempt a path by adding it to \
+         {ALLOW_LIST_REMEDY}, or disable this pack for a session by setting \
          KEYLESS_HOOKS_DISABLE=1 in the settings file's `env` block. A session cannot set its \
          own environment, which is the point."
     ))

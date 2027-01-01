@@ -41,7 +41,7 @@ import os
 from ..cwdwalk import Walk, start_of
 from ..executed import command_texts
 from ..ln_operands import ln_args, ln_pairs, points_at_itself
-from ..secretpaths import is_protected, resolve
+from ..secretpaths import ALLOW_LIST_REMEDY, is_protected, resolve
 from ..shellview import head_of, rest_after_head, unquote, words
 
 CHECK = "KL-CLOBBER"
@@ -173,8 +173,8 @@ _PERSON = (
     "Replacing or deleting a credential file loses values that may exist nowhere "
     "else, so it is the decision of the person running this session, made at a "
     "terminal. If this path holds no real secret — a fixture, a template — "
-    "add it to `allowed` in ~/.config/keyless/hooks.json and this refusal stops "
-    "for it.")
+    "add it to %s, and this refusal stops "
+    "for it." % ALLOW_LIST_REMEDY)
 
 
 def _replace_message(verb, path, pattern):

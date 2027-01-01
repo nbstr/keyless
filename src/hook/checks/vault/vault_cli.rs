@@ -107,8 +107,11 @@ fn message(binary: &str, path: &str, alternative: &str, note: &str) -> String {
          There is no flag on this gate and no spelling of the print verb that \
          passes where its output can reach this transcript, and the store's own \
          runner is refused the same way; inside `keyless run --sealed` both run. \
-         The person running this session can change the rule in \
-         ~/.config/keyless/hooks.json, which is not writable from inside a session.",
+         The person running this session can change the row this matched, which \
+         is in `vault_verbs` in ~/.config/keyless/hooks.json, not writable from \
+         inside a session. The `allowed` list in that file is FILE globs for the \
+         protected-file gates and no row here reads it, so putting this command \
+         there changes nothing.",
         note = noted(note)
     )
 }

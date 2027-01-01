@@ -78,7 +78,7 @@ than a retry or a question.
 
 | id | fires on | verdict |
 |---|---|---|
-| `KL-FILE` | a file whose content is a credential — `.env`, `~/.aws/credentials`, `~/.ssh/id_*`, `.npmrc`, `.claude.json`, … — typed, named relative to a directory the command `cd`s into, or printed by a script file the call runs | **rewrite** on `Read`, **deny** on `Bash`/`Grep` |
+| `KL-FILE` | a file whose content is a credential — `.env`, `~/.aws/credentials`, `~/.ssh/id_*`, `.npmrc`, `.claude.json`, other coding agents' login stores (below), … — typed, named relative to a directory the command `cd`s into, or printed by a script file the call runs | **rewrite** on `Read`, **deny** on `Bash`/`Grep` |
 | `KL-VAULT` | a vault CLI verb that prints plaintext, across 16 stores — typed, or inside a script file the call runs — anywhere but inside `keyless run --sealed` | **deny** |
 | `KL-RUNNER` | a vendor runner — `infisical run`, `op run`, `pass-cli run`, `doppler run`, `railway run` — which hands the store's values to a child whose output nothing filters; also inside any script FILE the call runs (`bash x.sh`, `./x.sh`, `source`, `bash < x.sh`, a `make` target, an `npm run` script, nested to three files; one larger than 256 KiB is skipped and not read), and a script written by the same call that runs it, also through `dd of=`, `curl -oF`, `--output=F` or a copy into a directory (a program the call compiles, `cc -o F … && ./F`, is no script); and a command that unfolds into more command text than one scan reads; and a shell reading its program from a pipe whose producer builds it at run time (`curl … \| sh`, `echo "$CMD" \| bash`). A literal piped program (`echo '<cmd>' \| sh`) is read like a `-c` string. A runner, or such a pipe, inside `keyless run --sealed` is allowed | **deny** |
 | `KL-ENV` | an environment dump — `env`, `printenv`, `set`, `export -p`, and the whole-environment object reaching a printer or serialiser inside an interpreter — also inside `bash -c`, a printed `"$( … )"`, or a script file the call runs | **rewrite** when bare, **deny** when it captures or sits where the mask cannot be spliced |
@@ -195,7 +195,8 @@ substitution.
 
 **The refusal's escape hatch is real.** A path on the `allowed` list — where
 examples live — downgrades a deny to a note rather than silencing it. The message
-has always named `allowed`; until now it named a remedy that did nothing.
+names `allowed_add`, the key that adds a path to that list; the bare `allowed`
+key replaces the defaults (see Configure).
 
 `KL-ASSIGN` and `KL-HEREDOC` never substitute, and the reason is worth stating:
 the substitution that is right for a file is dangerous for a command. Rewriting
@@ -410,6 +411,24 @@ only** — `~/.ssh/id_*`, `~/.aws/credentials`, `~/.claude.json`,
 strictly better than the hook: it survives a broken hook, `bypassPermissions`,
 `--dangerously-skip-permissions`, and the subagent boundary.
 
+### Other coding agents' login stores
+
+`KL-FILE` protects the login stores of the other coding agents a machine may
+run beside Claude Code, so a session of one cannot read another's credentials
+by path. Only the credential files are named; each agent's settings, hooks and
+MCP configuration beside them stay readable.
+
+| Agent | Protected files | Home moved by |
+| --- | --- | --- |
+| Codex CLI | `~/.codex/auth.json` | `CODEX_HOME` |
+| Gemini CLI | `~/.gemini/oauth_creds.json`, `gemini-credentials.json`, `mcp-oauth-tokens.json`, `a2a-oauth-tokens.json` | `GEMINI_CLI_HOME` (the files sit in `$GEMINI_CLI_HOME/.gemini`) |
+| GitHub Copilot CLI | `~/.copilot/config.json`, `providers.json`, everything under `mcp-oauth-config/` and `mcp-secrets/` | `COPILOT_HOME` |
+| Grok Build | `~/.grok/auth.json`, `mcp_credentials.json` | `GROK_HOME` |
+
+When the agent's variable is set, the same files at the home it names are
+protected too, and the `~/` ones stay protected. The fragment's deny list names
+the same files at their default homes.
+
 **`.env` is deliberately absent, and that is a measured decision.** A permission
 deny *pre-empts* the hook's rewrite. Driven live: with `Read(**/.env)` in the
 list, the session was told only "denied by permission settings" — no names, no
@@ -450,6 +469,15 @@ Any key takes `_add` to extend the default or the bare name to replace it —
 both, so dropping one default does not mean restating the other twenty. A config
 that will not parse leaves the defaults standing; it never disables the pack, and
 a single row whose regex will not compile disables that row and nothing else.
+
+So the bare key is the one that loses defaults: `{"allowed": ["fixtures/.env"]}`
+is a list of one, and `.env.example` is read as a credential file again, while
+`{"allowed_add": ["fixtures/.env"]}` keeps every default exemption. Every refusal
+that offers the allow list — `KL-FILE`, `KL-DEST`, `KL-CLOBBER`, `KL-HEREDOC`,
+`KL-WRITE` — names `allowed_add`. `allowed` holds FILE globs, read wherever a
+path is judged protected; `KL-VAULT` and `KL-RUNNER` match rows in `vault_verbs` and
+`vendor_runners`, so their refusals name those keys and say the allow list
+changes nothing for them.
 
 `vault_verbs` rows are `[binary, verb-path-regex, alternative, flag-regex]`,
 where the alternative is a different verb that prints no value, or `""`. The pattern is matched against the VERB PATH — the leading
@@ -766,8 +794,8 @@ Measured on Claude Code 2.1.223, not inferred:
 - **A rewrite in a file whose reader expands is still only a repair if the value
   is a secret.** A decoy or a public identifier in a `.env` is substituted away
   exactly like a live key, and the write proceeds, so nothing announces the loss
-  beyond the message. Spell such a value so it is not credential-shaped, or put
-  its file on the `allowed` list.
+  beyond the message. Spell such a value so it is not credential-shaped, or add
+  its file to `allowed_add`.
 - **`settings.json` is writable by a session**, so a gate configured there sits
   inside its own blast radius. Closing that needs a privilege boundary the
   harness does not currently expose. Managed policy settings are the nearest

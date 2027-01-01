@@ -16,9 +16,11 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 
 import harness  # noqa: E402
 import test_act_not_word  # noqa: E402
+import test_allow_list_remedy  # noqa: E402
 import test_clobber  # noqa: E402
 import test_adversarial  # noqa: E402
 import test_contract  # noqa: E402
+import test_contract_agent_stores  # noqa: E402
 import test_contract_dest  # noqa: E402
 import test_contract_env  # noqa: E402
 import test_contract_file_read  # noqa: E402
@@ -73,8 +75,10 @@ import test_switch_settings_programs  # noqa: E402
 # visible per layer rather than per file.
 MIN_CHECKS = {
     "test_act_not_word": 40,
+    "test_allow_list_remedy": 35,
     "test_clobber": 30,
     "test_contract": 8,
+    "test_contract_agent_stores": 100,
     "test_contract_dest": 36,
     "test_contract_env": 27,
     "test_contract_file_read": 65,
@@ -135,7 +139,7 @@ def main():
     layers = [test_contract_file_read, test_contract_vault,
               test_contract_env, test_contract_write,
               test_contract_heredoc, test_fingerprint,
-              test_contract_dest, test_contract,
+              test_contract_dest, test_contract, test_contract_agent_stores,
               # the five false-positive modules, in the order the single
               # module ran them
               test_false_positive_vault, test_false_positive_file,
@@ -152,7 +156,7 @@ def main():
               test_mutate, test_mutate_ledger,
               test_no_value_reaches_a_transcript, test_script_indirection,
               test_sealed_run, test_piped_shell,
-              test_act_not_word, test_paths, test_clobber,
+              test_act_not_word, test_allow_list_remedy, test_paths, test_clobber,
               test_cwd_walk, test_not_a_path, test_script_reads,
               test_run_config, test_seen_evidence,
               test_delegated_commands, test_shell_string_spellings,
