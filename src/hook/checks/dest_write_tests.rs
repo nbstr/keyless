@@ -97,8 +97,9 @@ fn the_refusal_names_the_copy_and_the_in_place_route_byte_for_byte() {
              's|^SOME_HOST=.*|SOME_HOST=new.example|' {path}\n  * Use a value without reading \
              it — what keyless will do for each name above:\n        keyless run -s <NAME> -- \
              <the command that needs it>\n\nIf this path holds no real secret — a fixture, a \
-             template, an example — add it to `allowed` in ~/.config/keyless/hooks.json and \
-             this refusal stops for it. The person running this session can disable the whole \
+             template, an example — add it to `allowed_add` in ~/.config/keyless/hooks.json, \
+             or in `.keyless-hooks.json` in the project (the bare `allowed` key REPLACES the \
+             defaults rather than extending them), and this refusal stops for it. The person running this session can disable the whole \
              pack for a session with KEYLESS_HOOKS_DISABLE=1 in the settings file's `env` \
              block. A session cannot set its own environment, which is the point. Re-issuing \
              this write in another spelling will not produce a different answer."

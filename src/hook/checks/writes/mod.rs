@@ -17,3 +17,8 @@ mod heredoc_text;
 pub mod literal;
 mod literal_text;
 pub mod seen;
+
+#[cfg(test)]
+#[allow(clippy::unwrap_used, clippy::panic)]
+#[path = "remedy_tests.rs"]
+mod remedy_tests;

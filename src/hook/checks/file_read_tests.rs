@@ -190,8 +190,9 @@ fn the_refusal_without_names_is_byte_for_byte_pythons() {
          unknown)\n\nWhat keyless will do for each name above:\n    keyless run -s <NAME> -- \
          <the command you were going to run>\nThere is no verb that prints a value, so \
          re-issuing this read in another spelling will not produce one.\n\nThe person running \
-         this session can exempt a path by adding it to `allowed` in \
-         ~/.config/keyless/hooks.json, or disable this pack for a session by setting \
+         this session can exempt a path by adding it to `allowed_add` in \
+         ~/.config/keyless/hooks.json, or in `.keyless-hooks.json` in the project (the bare \
+         `allowed` key REPLACES the defaults rather than extending them), or disable this pack for a session by setting \
          KEYLESS_HOOKS_DISABLE=1 in the settings file's `env` block. A session cannot set its \
          own environment, which is the point."
     );

@@ -194,12 +194,11 @@ def _deny_message(target, shapes):
         "the file.\n\n"
         "`keyless items` names what it can resolve. If this value is not a "
         "credential — a fixture, a decoy, a public identifier — spell it so it is "
-        "not credential-shaped, or add this path to `allowed` in "
-        "~/.config/keyless/hooks.json (or `.keyless-hooks.json` in the project), "
+        "not credential-shaped, or add this path to %s, "
         "which downgrades this refusal to a note. An operator can disable the "
         "pack for a session with KEYLESS_HOOKS_DISABLE=1 in the settings file's "
         "`env` block."
-        % (CHECK, target, ", ".join(shapes)))
+        % (CHECK, target, ", ".join(shapes), secretpaths.ALLOW_LIST_REMEDY))
 
 
 def _opaque_message(target, shapes):

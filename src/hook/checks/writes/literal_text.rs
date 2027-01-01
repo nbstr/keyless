@@ -2,6 +2,7 @@
 //! the file, the shapes, the fields and the lines, never a value.
 
 use super::literal::CHECK;
+use crate::hook::secretpaths::ALLOW_LIST_REMEDY;
 
 const RUN_LINE: &str = "    keyless run -s <NAME> -- <the command that reads this file>";
 
@@ -58,8 +59,8 @@ pub fn rewrite_message(
          If a match was NOT a credential — a variable NAME, a fixture, a test \
          vector, a public identifier — then the substitution is wrong and the file \
          on disk is now wrong. Re-write it with that value spelled so it is not \
-         credential-shaped, or add its path to `allowed` in \
-         ~/.config/keyless/hooks.json, which stops the substitution for that file.\
+         credential-shaped, or add its path to {ALLOW_LIST_REMEDY}, \
+         which stops the substitution for that file.\
          {tail}",
         shapes = shapes.join(", "),
         fields = fields.join(", "),
@@ -81,7 +82,7 @@ pub fn unsound_message(target: &str, fields: &[String]) -> String {
          \x20 * if the value IS a credential, supply it at run time instead:\n\
          {RUN_LINE}\n\
          \x20 * if it is not, spell it so it is not credential-shaped, or add this \
-         path to `allowed` in ~/.config/keyless/hooks.json.\n\n\
+         path to {ALLOW_LIST_REMEDY}.\n\n\
          Either way the scanner should be reported: this message means a pattern \
          matched across a line boundary, which `fingerprint._one_line` exists to \
          prevent.",
@@ -110,8 +111,7 @@ pub fn deny_message(target: &str, count: usize, shapes: &[String]) -> String {
          substitutes it for you and the write proceeds.\n\n\
          `keyless items` lists what it can bind. If this value is not a \
          credential — a fixture, a decoy, a public identifier — spell it so it is \
-         not credential-shaped, or add this path to `allowed` in \
-         ~/.config/keyless/hooks.json (or `.keyless-hooks.json` in the project), \
+         not credential-shaped, or add this path to {ALLOW_LIST_REMEDY}, \
          which downgrades this refusal to a note. An operator can disable the \
          pack for a session with KEYLESS_HOOKS_DISABLE=1 in the settings file's \
          `env` block.",

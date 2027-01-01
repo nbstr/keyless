@@ -188,7 +188,8 @@ substitution.
 
 **The refusal's escape hatch is real.** A path on the `allowed` list — where
 examples live — downgrades a deny to a note rather than silencing it. The message
-has always named `allowed`; until now it named a remedy that did nothing.
+names `allowed_add`, the key that adds a path to that list; the bare `allowed`
+key replaces the defaults (see Configure).
 
 `KL-ASSIGN` and `KL-HEREDOC` never substitute, and the reason is worth stating:
 the substitution that is right for a file is dangerous for a command. Rewriting
@@ -461,6 +462,15 @@ Any key takes `_add` to extend the default or the bare name to replace it —
 both, so dropping one default does not mean restating the other twenty. A config
 that will not parse leaves the defaults standing; it never disables the pack, and
 a single row whose regex will not compile disables that row and nothing else.
+
+So the bare key is the one that loses defaults: `{"allowed": ["fixtures/.env"]}`
+is a list of one, and `.env.example` is read as a credential file again, while
+`{"allowed_add": ["fixtures/.env"]}` keeps every default exemption. Every refusal
+that offers the allow list — `KL-FILE`, `KL-DEST`, `KL-CLOBBER`, `KL-HEREDOC`,
+`KL-WRITE` — names `allowed_add`. `allowed` holds FILE globs, read wherever a
+path is judged protected; `KL-VAULT` and `KL-RUNNER` match rows in `vault_verbs` and
+`vendor_runners`, so their refusals name those keys and say the allow list
+changes nothing for them.
 
 `vault_verbs` rows are `[binary, verb-path-regex, alternative, flag-regex]`,
 where the alternative is a different verb that prints no value, or `""`. The pattern is matched against the VERB PATH — the leading
@@ -777,8 +787,8 @@ Measured on Claude Code 2.1.223, not inferred:
 - **A rewrite in a file whose reader expands is still only a repair if the value
   is a secret.** A decoy or a public identifier in a `.env` is substituted away
   exactly like a live key, and the write proceeds, so nothing announces the loss
-  beyond the message. Spell such a value so it is not credential-shaped, or put
-  its file on the `allowed` list.
+  beyond the message. Spell such a value so it is not credential-shaped, or add
+  its file to `allowed_add`.
 - **`settings.json` is writable by a session**, so a gate configured there sits
   inside its own blast radius. Closing that needs a privilege boundary the
   harness does not currently expose. Managed policy settings are the nearest

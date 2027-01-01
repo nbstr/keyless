@@ -2,6 +2,7 @@
 //! the destination and the shapes matched, never a value.
 
 use super::heredoc::CHECK;
+use crate::hook::secretpaths::ALLOW_LIST_REMEDY;
 
 pub fn deny_message(target: &str, shapes: &[&str]) -> String {
     format!(
@@ -24,8 +25,7 @@ pub fn deny_message(target: &str, shapes: &[&str]) -> String {
          the file.\n\n\
          `keyless items` names what it can resolve. If this value is not a \
          credential — a fixture, a decoy, a public identifier — spell it so it is \
-         not credential-shaped, or add this path to `allowed` in \
-         ~/.config/keyless/hooks.json (or `.keyless-hooks.json` in the project), \
+         not credential-shaped, or add this path to {ALLOW_LIST_REMEDY}, \
          which downgrades this refusal to a note. An operator can disable the \
          pack for a session with KEYLESS_HOOKS_DISABLE=1 in the settings file's \
          `env` block.",

@@ -15,8 +15,8 @@ import re
 from fnmatch import translate
 from functools import lru_cache
 
-__all__ = ["is_protected", "is_allowed", "names_in", "expansions",
-           "expansions_spanned", "resolve", "Form", "Protection",
+__all__ = ["ALLOW_LIST_REMEDY", "is_protected", "is_allowed", "names_in",
+           "expansions", "expansions_spanned", "resolve", "Form", "Protection",
            "match_sentence"]
 
 # HOW a candidate string reached the filesystem path that matched a pattern.
@@ -338,6 +338,23 @@ def _close_component(part):
             return part[:at] + part[at:].replace("[", "[[]")
         at = part.find("[", end + 1)
     return part
+
+
+# The config the allow-list refusals prescribe, written once because five checks
+# print it and the key name must not drift from the loader that reads it.
+#
+# `config._merge_list` reads the BARE key as a REPLACEMENT and `<key>_add` as an
+# extension, so "add it to `allowed`" prescribes a file that DROPS every default
+# exemption — `.env.example` among them — while `allowed_add` keeps them all.
+# `hooks/tests/test_allow_list_remedy.py` holds the loader to that.
+#
+# The two vault gates do NOT print this. `allowed` is a list of FILE globs read
+# only from here, and no row in `vault_verbs` or `vendor_runners` consults it, so
+# offering it there sends a reader to write a config that changes nothing.
+ALLOW_LIST_REMEDY = (
+    "`allowed_add` in ~/.config/keyless/hooks.json, or in `.keyless-hooks.json` "
+    "in the project (the bare `allowed` key REPLACES the defaults rather than "
+    "extending them)")
 
 
 def is_allowed(candidate, cwd, cfg, expand_globs=True):

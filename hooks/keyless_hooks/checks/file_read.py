@@ -24,7 +24,8 @@ import time
 
 from .. import served as served_mod
 from .. import vaultscan
-from ..secretpaths import is_protected, match_sentence, names_in, resolve
+from ..secretpaths import (ALLOW_LIST_REMEDY, is_protected, match_sentence,
+                           names_in, resolve)
 from ..cwdwalk import Walk, start_of
 from ..executed import flatten_run_substitutions
 from ..filetexts import bind_names, printed_scripts
@@ -198,13 +199,13 @@ def _deny_text(target, pattern, names, note, how, provenance=None):
         "There is no verb that prints a value, so re-issuing this read in "
         "another spelling will not produce one.\n\n"
         "The person running this session can exempt a path by adding it to "
-        "`allowed` in ~/.config/keyless/hooks.json, or disable this pack for a "
+        "%s, or disable this pack for a "
         "session by setting KEYLESS_HOOKS_DISABLE=1 in the settings file's "
         "`env` block. A session cannot set its own environment, which is the "
         "point."
         % (CHECK, target, pattern, how,
            ("How that match was reached: %s\n\n" % provenance) if provenance else "",
-           listed, more, remedy))
+           listed, more, remedy, ALLOW_LIST_REMEDY))
 
 
 # A head holding one of these is not spelled like a program name. It is the

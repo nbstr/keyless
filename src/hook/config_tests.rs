@@ -125,3 +125,25 @@ fn no_project_file_is_read_without_a_directory_to_read_it_from() {
     let cfg = load(missing.to_str().unwrap(), &f.env);
     assert_eq!(cfg.protected, Config::default().protected);
 }
+
+/// The premise of `secretpaths::ALLOW_LIST_REMEDY`: the bare key drops every
+/// default exemption, `allowed_add` keeps them all — from either file.
+#[test]
+fn the_bare_allowed_key_drops_the_defaults_and_allowed_add_keeps_them() {
+    let defaults = Config::default().allowed;
+    assert!(s(&defaults).contains(&".env.example"));
+
+    let f = Fixture::new("allowed-bare");
+    f.user(r#"{"allowed": ["fixtures/.env"]}"#);
+    assert_eq!(s(&f.load().allowed), vec!["fixtures/.env"]);
+
+    let f = Fixture::new("allowed-add");
+    f.user(r#"{"allowed_add": ["fixtures/.env"]}"#);
+    let mut expected = s(&defaults);
+    expected.push("fixtures/.env");
+    assert_eq!(s(&f.load().allowed), expected);
+
+    let f = Fixture::new("allowed-add-project");
+    f.project(r#"{"allowed_add": ["fixtures/.env"]}"#);
+    assert_eq!(s(&f.load().allowed), expected);
+}

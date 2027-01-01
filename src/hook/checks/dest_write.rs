@@ -17,7 +17,7 @@ use crate::hook::call::{Call, ToolKind};
 use crate::hook::config::Config;
 use crate::hook::event::Event;
 use crate::hook::pyos::{Host, Raised};
-use crate::hook::secretpaths::{is_protected, resolve};
+use crate::hook::secretpaths::{ALLOW_LIST_REMEDY, is_protected, resolve};
 use crate::hook::verdict::Opinion;
 
 /// The check's id, which every message opens with.
@@ -131,7 +131,7 @@ fn deny_text(
          \x20 * Use a value without reading it — what keyless will do for each name above:\n\
          {advice}\n\n\
          If this path holds no real secret — a fixture, a template, an example — add it to \
-         `allowed` in ~/.config/keyless/hooks.json and this refusal stops for it. The person \
+         {ALLOW_LIST_REMEDY}, and this refusal stops for it. The person \
          running this session can disable the whole pack for a session with \
          KEYLESS_HOOKS_DISABLE=1 in the settings file's `env` block. A session cannot set its \
          own environment, which is the point. Re-issuing this write in another spelling will \

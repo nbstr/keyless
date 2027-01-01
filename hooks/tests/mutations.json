@@ -4037,5 +4037,40 @@
   "file": "keyless_hooks/checks/file_read.py",
   "find": "    return run or max(re.split(r\"[*?\\[\\]/~]\", pattern), key=len)\n",
   "replace": "    return run\n"
+ },
+ {
+  "id": "MR1-remedy-names-the-replacing-key",
+  "file": "keyless_hooks/secretpaths.py",
+  "find": "    \"`allowed_add` in ~/.config/keyless/hooks.json, or in `.keyless-hooks.json` \"\n",
+  "replace": "    \"`allowed` in ~/.config/keyless/hooks.json, or in `.keyless-hooks.json` \"\n",
+  "why": "The allow-list refusals prescribe the bare `allowed` key, which REPLACES the defaults: a reader who follows it drops every default exemption and `.env.example` is protected again."
+ },
+ {
+  "id": "MR2-clobber-drops-the-shared-remedy",
+  "file": "keyless_hooks/checks/clobber.py",
+  "find": "    \"for it.\" % ALLOW_LIST_REMEDY)\n",
+  "replace": "    \"for it.\" % \"`allowed` in ~/.config/keyless/hooks.json\")\n",
+  "why": "KL-CLOBBER stops printing the shared remedy and names the replacing key on its own, the drift the constant exists to prevent."
+ },
+ {
+  "id": "MR3-vault-offers-the-allow-list",
+  "file": "keyless_hooks/checks/vault_cli.py",
+  "find": "        \"is in `vault_verbs` in ~/.config/keyless/hooks.json, not writable from \"\n",
+  "replace": "        \"is in `allowed_add` in ~/.config/keyless/hooks.json, not writable from \"\n",
+  "why": "KL-VAULT sends its reader to the file allow-list, which no vault row reads: a config written from that advice changes nothing."
+ },
+ {
+  "id": "MR4-runner-offers-the-allow-list",
+  "file": "keyless_hooks/checks/vendor_runner.py",
+  "find": "        \"is in `vendor_runners` in ~/.config/keyless/hooks.json, not writable \"\n",
+  "replace": "        \"is in `allowed_add` in ~/.config/keyless/hooks.json, not writable \"\n",
+  "why": "KL-RUNNER sends its reader to the file allow-list, which no runner row reads: a config written from that advice changes nothing."
+ },
+ {
+  "id": "MR5-add-key-replaces-too",
+  "file": "keyless_hooks/config.py",
+  "find": "        out = out + [x for x in add if isinstance(x, (str, list))]\n",
+  "replace": "        out = [x for x in add if isinstance(x, (str, list))]\n",
+  "why": "The premise of the allow-list remedy: `<key>_add` EXTENDS. Made to replace, `allowed_add` drops the defaults exactly as the bare key does and the remedy is no longer the safe spelling."
  }
 ]
