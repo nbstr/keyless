@@ -14,7 +14,7 @@ use crate::hook::event::Event;
 use crate::hook::pyos::Raised;
 use crate::hook::shell::patterns::var_refs;
 use crate::hook::shell::text::sub;
-use crate::hook::shell::{head_or_wrapper, statements, words};
+use crate::hook::shell::{head_or_wrapper, local_shell_payloads, statements, words};
 use crate::hook::verdict::Opinion;
 
 pub const CHECK: &str = "KL-ENVVAR";
@@ -74,7 +74,13 @@ pub fn decide(call: &Call, cfg: &Config) -> Option<Opinion> {
         return None;
     }
 
-    for stmt in statements(cmd) {
+    // The call's own statements, and those of each shell string it runs:
+    // `sh -c 'echo $NAME'` prints it as surely as the bare statement does.
+    let mut texts = vec![cmd.to_owned()];
+    if cmd.contains('$') || cmd.contains("printenv") {
+        texts.extend(local_shell_payloads(cmd, 2));
+    }
+    for stmt in texts.iter().flat_map(|text| statements(text)) {
         let Some(head) = head_or_wrapper(stmt) else {
             continue;
         };

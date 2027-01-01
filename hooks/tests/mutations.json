@@ -3860,8 +3860,8 @@
   "id": "H190-C7-a-printed-text-runs-where-the-call-starts",
   "why": "KL-FILE and KL-ENV follow a printing string after a `cd` into scripts from where the call starts: `KL-FILE: bash -c after &&` must red.",
   "file": "keyless_hooks/filetexts.py",
-  "find": "        for text, cwds in ([(t.text, t.cwds) for t in printed_texts(top, where)] if printed\n",
-  "replace": "        for text, cwds in ([(t.text, where) for t in printed_texts(top, where)] if printed\n"
+  "find": "            texts = [(t.text, t.cwds) for t in shown]\n",
+  "replace": "            texts = [(t.text, where) for t in shown]\n"
  },
  {
   "id": "H190-C8-a-run-child-is-followed-from-the-start",
@@ -4114,5 +4114,82 @@
   "file": "keyless_hooks/programs/python.py",
   "find": "        if held & used:\n",
   "replace": "        if False:\n"
+ },
+ {
+  "id": "H198-fd-operands-ignored",
+  "why": "`fd -x <verb>` runs the verb on every match and reaches no gate again (#198): `KL-VAULT through fd -x` must red.",
+  "file": "keyless_hooks/delegation.py",
+  "find": "    return DELEGATING_OPERANDS | FD_OPERANDS if head in FD_HEADS else DELEGATING_OPERANDS\n",
+  "replace": "    return DELEGATING_OPERANDS\n"
+ },
+ {
+  "id": "H198-fd-operands-under-any-head",
+  "why": "`-x` is an ordinary flag of nearly every other program; read as `fd`'s operand under any head, `bash -x env` becomes a statement `env`: `statements of bash -x env` must red.",
+  "file": "keyless_hooks/delegation.py",
+  "find": "    return DELEGATING_OPERANDS | FD_OPERANDS if head in FD_HEADS else DELEGATING_OPERANDS\n",
+  "replace": "    return DELEGATING_OPERANDS | FD_OPERANDS\n"
+ },
+ {
+  "id": "H198-the-prefilter-skips-fd",
+  "why": "The cheap test skips a statement that holds only `fd`'s operands: `KL-VAULT through fd -x` must red.",
+  "file": "keyless_hooks/delegation.py",
+  "find": "    return \"-exec\" in text or \"-ok\" in text or \"-x\" in text or \"-X\" in text\n",
+  "replace": "    return \"-exec\" in text or \"-ok\" in text\n"
+ },
+ {
+  "id": "H198-parallel-is-no-wrapper",
+  "why": "`parallel <verb> ::: x` runs the verb and is read as a statement headed `parallel`: `KL-VAULT through parallel` must red.",
+  "file": "keyless_hooks/wrappers.py",
+  "find": "    \"parallel\": Grammar(\n",
+  "replace": "    \"parallel_\": Grammar(\n"
+ },
+ {
+  "id": "H199-printed-pipes-unread",
+  "why": "KL-FILE and KL-ENV no longer follow a program piped into a shell into the script it runs (#199): `KL-ENV: echo into sh` must red.",
+  "file": "keyless_hooks/filetexts.py",
+  "find": "            for offset, kind, program, sealed in piped_programs_at(top):\n",
+  "replace": "            for offset, kind, program, sealed in []:\n"
+ },
+ {
+  "id": "H199-a-pipe-whose-shell-prints-nothing",
+  "why": "A shell whose output is redirected away prints nothing of the script it runs: `KL-ENV silent: the shell's output redirected away` must red.",
+  "file": "keyless_hooks/filetexts.py",
+  "find": "                if kind == LITERAL and not sealed and shown[0].text[offset:offset + 1].strip():\n",
+  "replace": "                if kind == LITERAL and not sealed:\n"
+ },
+ {
+  "id": "H199-run-pipes-unread",
+  "why": "KL-SWITCH no longer follows a program piped into a shell into the script it runs (#199): `KL-SWITCH: echo into sh` must red.",
+  "file": "keyless_hooks/filetexts.py",
+  "find": "                for offset, kind, program, sealed in piped_programs_at(view):\n",
+  "replace": "                for offset, kind, program, sealed in []:\n"
+ },
+ {
+  "id": "H200-shell-strings-unread",
+  "why": "KL-ENVVAR no longer reads a variable printed inside a shell string (#200): `KL-ENVVAR: sh -c, single-quoted` must red.",
+  "file": "keyless_hooks/checks/env_dump.py",
+  "find": "        texts.extend(local_shell_payloads(cmd))\n",
+  "replace": "        pass\n"
+ },
+ {
+  "id": "H234-wrapper-strings-unread",
+  "why": "A wrapper's command string is no local shell payload again, so `script -qc 'cat <credential file>' /dev/null` reaches no KL-FILE: `KL-FILE: script -c` must red.",
+  "file": "keyless_hooks/shellglob.py",
+  "find": "        for scripted in wrapper_command_strings(stmt):\n",
+  "replace": "        for scripted in []:\n"
+ },
+ {
+  "id": "H234-the-prefilter-skips-wrappers",
+  "why": "The cheap test skips a call whose only string is a wrapper's: `KL-FILE: su -c` must red.",
+  "file": "keyless_hooks/shellglob.py",
+  "find": "    return any(name in text for name in LOCAL_SHELLS | STRING_WRAPPERS)\n",
+  "replace": "    return any(name in text for name in LOCAL_SHELLS)\n"
+ },
+ {
+  "id": "H234-a-wrapper-string-prints-nothing",
+  "why": "KL-ENV no longer follows what a wrapper's string prints: `KL-ENV: script -c` must red.",
+  "file": "keyless_hooks/printed.py",
+  "find": "        if heads & LOCAL_SHELLS or wrapper_command_strings(base[a:b]):\n",
+  "replace": "        if heads & LOCAL_SHELLS:\n"
  }
 ]

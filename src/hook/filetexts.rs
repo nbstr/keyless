@@ -43,9 +43,11 @@ use super::pyos::{Host, Raised};
 use super::scriptpaths::{MAX_SCRIPT_BYTES, read};
 use super::scripts::{Reading, scripts_in};
 use super::secretpaths::is_protected;
-use super::shell::text::sub;
+use super::shell::text::{from, py_space, sub};
 use super::shell::{Names, command_texts_in, expansion};
-use super::vaultscan::{Use, innermost_child, kept_scan, keyless_run_tail};
+use super::vaultscan::{
+    Piped, Use, innermost_child, kept_scan, keyless_run_tail, piped_programs_at,
+};
 
 /// How many files deep a call is followed.
 const DEPTH: usize = 3;
@@ -193,14 +195,45 @@ fn holding(
     Ok(out)
 }
 
-/// `_call_texts`: the call's own command lines that print, and the child of
-/// each unsealed `keyless run`, each with the directories it runs in.
+/// The program each literal printer hands a shell in `view`: `echo 'bash x.sh'
+/// | sh`, `eval "$(echo 'bash x.sh')"` (`piped`). A sealed one prints nothing,
+/// so it counts only where output does not matter.
+fn push_piped(view: &str, walk: &Walk, printed: bool, pending: &mut Vec<(String, Dirs)>) {
+    for (offset, piped, sealed) in piped_programs_at(view) {
+        if let Piped::Literal(program) = piped
+            && !(sealed && printed)
+        {
+            pending.push((program, walk.at(offset).clone()));
+        }
+    }
+}
+
+/// `_call_texts`: the call's own command lines that print, the child of each
+/// unsealed `keyless run` and the program each literal printer pipes into a
+/// shell, each with the directories it runs in.
 fn call_texts(cmd: &str, start: &str, host: &Host) -> Result<Vec<(String, Dirs)>, Raised> {
     let mut out: Vec<(String, Dirs)> = Vec::new();
     let mut known: HashSet<(String, Dirs)> = HashSet::new();
     let mut pending: Vec<(String, Dirs)> = vec![(cmd.to_owned(), vec![start.to_owned()])];
     while let Some((top, place)) = pending.pop() {
-        for text in printed_texts(&top, &place, host)? {
+        let shown = printed_texts(&top, &place, host)?;
+        // A producer piped into a shell is no printing statement, so the
+        // printing view has blanked it: read the pipes off the call itself,
+        // where the shell that runs the program prints.
+        let first = shown.first().map_or("", |t| t.text.as_str());
+        let top_walk = Walk::new(&top, &place, host)?;
+        for (offset, piped, sealed) in piped_programs_at(&top) {
+            if let Piped::Literal(program) = piped
+                && !sealed
+                && from(first, offset)
+                    .chars()
+                    .next()
+                    .is_some_and(|c| !py_space(c))
+            {
+                pending.push((program, top_walk.at(offset).clone()));
+            }
+        }
+        for text in shown {
             let expanded = expansion(&text.text);
             for view in std::iter::once(Some(text.text.clone())).chain(std::iter::once(expanded)) {
                 let Some(view) = view else {
@@ -217,6 +250,7 @@ fn call_texts(cmd: &str, start: &str, host: &Host) -> Result<Vec<(String, Dirs)>
                         pending.push((child, ran.clone()));
                     }
                 }
+                push_piped(&view, &walk, true, &mut pending);
                 out.push((view, text.cwds.clone()));
             }
         }
@@ -334,6 +368,7 @@ fn run_call_texts(
                         pending.push((child, ran.clone()));
                     }
                 }
+                push_piped(&view, &walk, false, &mut pending);
                 out.push((view, cwds.clone()));
             }
         }

@@ -40,28 +40,31 @@ fn a_wrapper_value_after_exec_is_not_the_program() {
 #[test]
 fn the_command_after_an_operand_runs_to_its_terminator() {
     assert_eq!(
-        delegated_ranges(&["find", ".", "-exec", "env", "\\;"]),
+        delegated_ranges(&["find", ".", "-exec", "env", "\\;"], "find"),
         vec![(3, 4)]
     );
     for semicolon in ["\\;", "';'", "\";\"", ";"] {
         assert_eq!(
-            delegated_ranges(&["find", "-ok", "op", "read", "x", semicolon, "-print"]),
+            delegated_ranges(
+                &["find", "-ok", "op", "read", "x", semicolon, "-print"],
+                "find"
+            ),
             vec![(2, 5)],
             "{semicolon}"
         );
     }
     assert_eq!(
-        delegated_ranges(&["find", "-execdir", "cat", "{}", "+"]),
+        delegated_ranges(&["find", "-execdir", "cat", "{}", "+"], "find"),
         vec![(2, 4)],
         "`{{}}` stays in the command, `+` ends it"
     );
     assert_eq!(
-        delegated_ranges(&["find", "-exec", "echo", "+", "x"]),
+        delegated_ranges(&["find", "-exec", "echo", "+", "x"], "find"),
         vec![(2, 5)],
         "`+` ends nothing unless straight after `{{}}`"
     );
     assert_eq!(
-        delegated_ranges(&["find", "-exec", "env"]),
+        delegated_ranges(&["find", "-exec", "env"], "find"),
         vec![(2, 3)],
         "no terminator: to the end"
     );
@@ -70,13 +73,16 @@ fn the_command_after_an_operand_runs_to_its_terminator() {
 #[test]
 fn every_operand_yields_its_command_and_none_starts_one() {
     assert_eq!(
-        delegated_ranges(&["find", "-exec", "ls", "{}", ";", "-exec", "env", ";"]),
+        delegated_ranges(
+            &["find", "-exec", "ls", "{}", ";", "-exec", "env", ";"],
+            "find"
+        ),
         vec![(2, 4), (6, 7)]
     );
-    assert!(delegated_ranges(&["-exec", "env", ";"]).is_empty());
-    assert!(delegated_ranges(&["find", "-exec", ";"]).is_empty());
-    assert!(delegated_ranges(&["find", ".", "-exec"]).is_empty());
-    assert!(delegated_ranges(&["find", "-name", "x"]).is_empty());
+    assert!(delegated_ranges(&["-exec", "env", ";"], "find").is_empty());
+    assert!(delegated_ranges(&["find", "-exec", ";"], "find").is_empty());
+    assert!(delegated_ranges(&["find", ".", "-exec"], "find").is_empty());
+    assert!(delegated_ranges(&["find", "-name", "x"], "find").is_empty());
 }
 
 #[test]
@@ -99,4 +105,23 @@ fn a_delegated_command_is_a_statement_of_its_own() {
         vec!["find . -name '-exec'"],
         "a quoted operand name is a word, not the operand: nothing follows it"
     );
+}
+
+#[test]
+fn fd_exec_operands_delegate_only_under_fd() {
+    assert_eq!(
+        delegated_ranges(&["fd", "-x", "op", "read", "x"], "fd"),
+        vec![(2, 5)]
+    );
+    assert_eq!(
+        delegated_ranges(
+            &["fdfind", "--exec-batch", "env", "\\;", "-e", "py"],
+            "fdfind"
+        ),
+        vec![(2, 3)]
+    );
+    assert!(delegated_ranges(&["bash", "-x", "script.sh"], "bash").is_empty());
+    assert!(delegated_ranges(&["tar", "-X", "list", "-x"], "tar").is_empty());
+    assert_eq!(delegated_heads("fd -X cat {}"), vec!["cat".to_owned()]);
+    assert!(delegated_heads("bash -x cat").is_empty());
 }

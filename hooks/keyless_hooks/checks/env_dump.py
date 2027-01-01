@@ -25,6 +25,7 @@ from ..cwdwalk import start_of
 from ..executed import command_texts
 from ..filetexts import printed_scripts
 from ..printed import printed_texts
+from ..shellglob import local_shell_payloads
 from ..shellview import (delegated_spans, head_or_wrapper, option_values,
                          statement_spans, statements, words)
 
@@ -516,7 +517,12 @@ def run_named_var(payload, cfg):
     if not cmd:
         return None
 
-    for stmt in statements(cmd):
+    # The call's own statements, and those of each shell string it runs:
+    # `sh -c 'echo $NAME'` prints it as surely as the bare statement does.
+    texts = [cmd]
+    if "$" in cmd or "printenv" in cmd:
+        texts.extend(local_shell_payloads(cmd))
+    for stmt in (stmt for text in texts for stmt in statements(text)):
         first, _s, ve = _first_word(stmt)
         if first not in _PRINTERS:
             continue

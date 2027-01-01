@@ -70,6 +70,7 @@ def run():
         with open(os.path.join(root, ENV), "w") as fh:
             fh.write("SOME_NAME=decoy\n")
         _fires_per_gate(s, root, lab, home)
+        _fd_and_parallel(s, root, lab, home)
         _refused_never_rewritten(s)
         _silent_where_nothing_is_read(s)
         _the_splitter(s)
@@ -100,10 +101,6 @@ def _fires_per_gate(s, root, lab, home):
         s.check("control %s: the plain command" % gate, v.kind, kind)
         s.check_in("control %s: by the gate" % gate, "[%s]" % gate, v.message)
         for label, shape in SHAPES:
-            if gate == "KL-ENVVAR" and "sh -c" in shape:
-                # A variable named inside a single-quoted shell string is not
-                # read by KL-ENVVAR typed bare either (`sh -c 'echo $X'`).
-                continue
             cmd = shape.format(c=plain)
             v = drive(bash(cmd, cwd=cwd), env=env)
             s.check("%s through %s" % (gate, label), v.kind, kind)
@@ -122,6 +119,36 @@ def _fires_per_gate(s, root, lab, home):
         v = drive(bash(shape.format(c="env")))
         s.check("KL-ENV through %s" % label, v.kind, "deny")
         s.check_in("KL-ENV through %s: by the gate" % label, "[KL-ENV]", v.message)
+
+
+# `fd`'s exec operands and `parallel`'s command (#198). `fd` appends the match
+# to a command with no `{}`, and `parallel` its argument, so `env` under either
+# runs a file and dumps nothing: KL-ENV is not asked here.
+OTHER_SHAPES = (
+    ("fd -x", "fd -x {c}"),
+    ("fd --exec", "fd .py --exec {c} \\;"),
+    ("fd -X", "fd -X {c}"),
+    ("fdfind --exec-batch", "fdfind --exec-batch {c}"),
+    ("a wrapped fd", "sudo fd -x {c}"),
+    ("parallel", "parallel {c} ::: x"),
+    ("parallel with options", "parallel -j2 --tag {c} ::: x y"),
+)
+
+
+def _fd_and_parallel(s, root, lab, home):
+    for gate, plain, kind, cwd, env in _gates(root, lab, home):
+        if gate in ("KL-ENVVAR", "KL-ASSIGN"):
+            # `$NAME` and an assignment word are expanded by the outer shell,
+            # which none of these change.
+            continue
+        for label, shape in OTHER_SHAPES:
+            v = drive(bash(shape.format(c=plain), cwd=cwd), env=env)
+            s.check("%s through %s" % (gate, label), v.kind, kind)
+    for cmd in ("bash -x script.sh", "tar -x -f a.tar", "tar -X list -cf a.tar .",
+                "fd -e py", "fd -x echo {}", "fd -x wc -l", "fd -X ls -l",
+                "parallel echo ::: a b", "parallel -j4 gzip ::: x.log",
+                "xargs -x echo"):
+        s.check("silent: %s" % cmd, drive(bash(cmd)).kind, "silent")
 
 
 def _refused_never_rewritten(s):
@@ -169,7 +196,10 @@ def _the_splitter(s):
             ("-exec env", ["-exec env"]),
             ("find . -exec \\;", ["find . -exec"]),
             # A real separator still ends the statement first.
-            ("find . -exec env | wc", ["find . -exec env", "env", "wc"])):
+            ("find . -exec env | wc", ["find . -exec env", "env", "wc"]),
+            # `fd`'s operands delegate under `fd` alone.
+            ("fd -x env \\; -e py", ["fd -x env \\; -e py", "env"]),
+            ("bash -x env", ["bash -x env"])):
         s.check("statements of %s" % cmd, statements(cmd), want)
 
 

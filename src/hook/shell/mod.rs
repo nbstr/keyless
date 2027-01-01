@@ -99,7 +99,8 @@ pub use arithmetic::arithmetic_end;
 pub use assignment::assignment_split;
 pub use bindings::{Binding, literal_bindings, only_reads_elsewhere, resolve};
 pub use delegation::{
-    DELEGATING_OPERANDS, delegated_head, delegated_heads, delegated_ranges, delegated_spans,
+    DELEGATING_OPERANDS, FD_HEADS, FD_OPERANDS, delegated_head, delegated_heads, delegated_ranges,
+    delegated_spans, may_delegate,
 };
 pub use executed::{
     Starts, WalkPlaces, command_texts, command_texts_in, executed_view, executed_view_with,
@@ -107,8 +108,8 @@ pub use executed::{
 };
 pub use expansion::{EXPAND_LIMIT, MAX_GROWTH, expand_local_assignments, expansion};
 pub use glob::{
-    LOCAL_SHELLS, REMOTE_FS, SELF_GLOBBING, keeps_glob, local_shell_payloads,
-    runs_local_shell_code, shell_globs,
+    LOCAL_SHELLS, REMOTE_FS, SELF_GLOBBING, is_string_wrapper, keeps_glob, local_shell_payloads,
+    may_hand_a_string, runs_local_shell_code, shell_globs,
 };
 pub use head::{
     CommandString, Head, HeadWalk, Reading, Walk, Word, head_of, head_or_wrapper, head_readings,

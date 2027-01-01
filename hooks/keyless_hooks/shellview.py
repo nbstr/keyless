@@ -21,7 +21,7 @@ import bisect
 import re
 
 from .arithmetic import arithmetic_end as _arithmetic_end
-from .delegation import DELEGATING_OPERANDS, delegated_ranges
+from .delegation import delegated_ranges, may_delegate, operands_for
 from .dollar_quotes import quoted_text, shell_value
 from .heredoc_lex import HEREDOC_OPEN, Heredoc, heredocs
 from .languages import FOREIGN, runs_inline_code
@@ -320,11 +320,11 @@ def delegated_spans(cmd, start, end):
     """(start, end) of each command a delegating operand of this statement runs,
     `delegation.delegated_ranges` over its words."""
     text = strip_heredocs(cmd[start:end])
-    if "-exec" not in text and "-ok" not in text:
+    if not may_delegate(text):
         return []
     spans = words(text)
     return [(start + spans[a][0], start + spans[b - 1][1])
-            for a, b in delegated_ranges([text[x:y] for x, y in spans])]
+            for a, b in delegated_ranges([text[x:y] for x, y in spans], head_of(text))]
 
 
 def _readings_spans(cmd, start, end):
@@ -1210,11 +1210,12 @@ def delegated_heads(stmt):
     cat` both answer `cat`, and an ambiguous wrapper option yields every
     candidate.
     """
-    if not stmt or "-exec" not in stmt and "-ok" not in stmt:
+    if not stmt or not may_delegate(stmt):
         return []
+    operands = operands_for(head_of(stmt))
     out = []
     for start, end in words(stmt):
-        if stmt[start:end] in DELEGATING_OPERANDS:
+        if stmt[start:end] in operands:
             for reading in head_readings(stmt[end:]):
                 if reading.name and reading.name not in out:
                     out.append(reading.name)
